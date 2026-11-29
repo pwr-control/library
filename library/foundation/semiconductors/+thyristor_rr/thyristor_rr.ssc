@@ -26,14 +26,26 @@ component thyristor_rr
 %              through zero with charge still stored (i_s > 0): the
 %              device stays on and carries the reverse current that the
 %              circuit imposes, until the injected charge
-%              qE = (tau + Tm)*i_s is used up. There i = -qM/Tm already:
-%              the current has no step and decays with tau_rr, as in
-%              diode_rr.
+%              qE = (tau + Tm)*i_s is used up. From there the current
+%              decays with tau_rr, as in diode_rr.
 %   re-trigger: forward voltage above Vth while EITHER
 %     (a) EXCESS charge qExc > Qth, or
 %     (b) time - toff < tq  (explicit timer, belt and braces)
 %     toff is the instant the latch opens: in a commutation the peak of
 %     the reverse current, IRM/a after the current zero.
+%
+% Step of the current when the latch opens: i_s falls from Ih to the
+% leakage Goff*v, so the terminal current moves by (tau + Tm)/Tm*Ih
+% towards the reverse direction (0.18 A with the defaults), in a
+% commutation and in a slow extinction alike. An inductive circuit sends
+% it into whatever is across the thyristor, as a FORWARD voltage: about
+% 1 V on a snubber of a few ohm. Above Vth that voltage is the re-trigger
+% condition, and the latch then closes and opens without end (Simscape
+% stops with "Event iteration failed to converge", variable 'on'). It
+% takes more than about (Vth - Vf)*Tm/((tau + Tm)*Ih) across the
+% thyristor, 280 Ohm with the defaults, or no path at all (the voltage
+% would be Ih/Goff). A test circuit without a snubber needs a resistor
+% below that value across the thyristor or across its series inductor.
 %
 % Turn-off before November 2026: the latch opened on i < Ih alone, at the
 % current zero. The stored charge then left as a reverse current that
@@ -66,10 +78,14 @@ component thyristor_rr
 % curves.
 %
 % Default set: 5STP 26N6500 typical, Qrr = 4940 uAs and IRM = 77 A at
-% -1.5 A/us -> tau_rr = 38.5 us, tau = 89.8 us, Tm = 67.3 us (formulas
-% above; not yet checked in simulation). The accompanying document
-% describes and validates the turn-off before November 2026, with its
-% sets A (tau = 100 us, Tm = 190 us) and B (tau = 85 us, Tm = 100 us).
+% -1.5 A/us -> tau_rr = 38.5 us, tau = 89.8 us, Tm = 67.3 us. Checked in
+% simulation (R2026b, variable step, the block alone on 200 V and
+% 133 uH from 2 kA, 100 Ohm across the inductor): at -1.509 A/us
+% IRM = 77.5 A, 51.3 us after the current zero, Qrr = 4.96 mC, tail
+% 38.5 us, within 0.2 % of the formulas at that slope; the latch closes
+% once and opens once. The accompanying document describes and validates
+% the turn-off before November 2026, with its sets A (tau = 100 us,
+% Tm = 190 us) and B (tau = 85 us, Tm = 100 us).
 
   nodes
     a = foundation.electrical.electrical; % A:left

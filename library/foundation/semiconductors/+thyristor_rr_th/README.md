@@ -29,9 +29,8 @@ initial temperature. No electrothermal loop: enter the electrical parameters at 
 
 The latch opens when `i < Ih` and the static current `i_s < Ih`: through a commutation the
 device stays on and carries the reverse current of the circuit until the injected charge is used
-up; there `i = -qM/Tm`, with no step, and the reverse current decays with
-`tau_rr = tau*Tm/(tau + Tm)`. From one datasheet point (IRM, Qrr at |di/dt| = a), ramp ≫ τ, the
-`diode_rr` formulas:
+up; from there the reverse current decays with `tau_rr = tau*Tm/(tau + Tm)`. From one datasheet
+point (IRM, Qrr at |di/dt| = a), ramp ≫ τ, the `diode_rr` formulas:
 
 ```
 IRM = a*tau^2/(tau + Tm),   Qrr = IRM^2/(2*a) + IRM*tau_rr
@@ -42,6 +41,15 @@ Before November 2026 the latch opened on `i < Ih` alone, at the current zero, an
 current started as a step `qM/Tm` (with a snubber: a forward voltage step and a re-fire at every
 solver step). `tau` and `Tm` fitted for that turn-off (`IRM = a*tau^2/Tm`,
 `Qrr = a*tau^3/(tau + Tm)`) are no longer valid.
+
+When the latch opens the static current falls from `Ih` to the leakage and the terminal current
+moves by `(tau + Tm)/Tm*Ih` towards the reverse direction, 0.23 A with the defaults. An inductive
+circuit sends it into whatever is across the thyristor, as a forward voltage: about 1 V on a
+snubber of a few ohm. With more than about `(Vth - Vf)*Tm/((tau + Tm)*Ih)` across the thyristor,
+210 Ω with the defaults, that voltage is above `Vth`, the re-fire condition: the latch then closes
+and opens without end and Simscape stops with "Event iteration failed to converge". A test circuit
+without a snubber needs a resistor below that value across the thyristor or across its series
+inductor (see the header of `thyristor_rr.ssc`).
 
 ## Defaults
 
@@ -55,7 +63,10 @@ Cth = [14.90 30.19 80.83 343.43] J/K; Rth(c-h) = 0.8 K/kW.
 
 - Power step with `H` at constant temperature: Tj − T_H equals the datasheet Foster Zth(t) plus
   `Rch` within 0.1 %.
-- Recovery at −1.5 A/µs from 2 kA: to be run again. The check of the previous turn-off (τ = 115.1 µs,
-  Tm = 218.4 µs) gave IRM 91.5 A, Qrr 6.89 mC (datasheet 91 A, 6.86 mC).
+- Recovery from 2 kA, the block alone on 200 V and 133 µH with 100 Ω across the inductor (variable
+  step, 29 November 2026): slope −1.509 A/µs, IRM 91.7 A 60.6 µs after the current zero, Qrr 6.90 mC,
+  tail 45.1 µs; the formulas at that slope give 91.5 A and 6.90 mC (datasheet 91 A, 6.86 mC at
+  −1.5 A/µs). The latch closes once and opens once. With 1 kΩ across the inductor the run stops at
+  the opening of the latch, see "Recovery parameters".
 - Crowbar discharge 7.5 kA, τ = 2.96 s, on 2 kJ/K: Tj max 82.9 °C at 1.23 s from 40 °C, same as an
   independent integration of the Cauer network.

@@ -30,10 +30,12 @@ component thyristor_rr_th
 % Recovery parameters from one datasheet point (IRM, Qrr at |di/dt| = a).
 % The latch opens when i < Ih and the static current i_s < Ih: through a
 % commutation the device stays on and carries the reverse current of the
-% circuit until the injected charge is used up; there i = -qM/Tm, with no
-% step, and the reverse current decays with the tail constant
-% tau_rr = tau*Tm/(tau + Tm) (see thyristor_rr.ssc). Hence, in the
-% long-ramp limit (ramp >> tau), the diode_rr formulas:
+% circuit until the injected charge is used up; from there the reverse
+% current decays with the tail constant tau_rr = tau*Tm/(tau + Tm) (see
+% thyristor_rr.ssc, also for the small step of the current when the
+% latch opens and the resistance it allows across the thyristor: about
+% 210 Ohm with these defaults). Hence, in the long-ramp limit
+% (ramp >> tau), the diode_rr formulas:
 %   IRM = a*tau^2/(tau + Tm),   Qrr = IRM^2/(2*a) + IRM*tau_rr
 %   tau_rr = Qrr/IRM - IRM/(2*a),  tau = tau_rr + IRM/a,
 %   Tm = tau*tau_rr*a/IRM
@@ -58,8 +60,9 @@ component thyristor_rr_th
 %     1.2e-4 S; an idle device is much colder);
 %   gate and latch: VGT = 2.6 V, IL = 0.7 A, IH = 0.1 A (125 C);
 %   recovery: Qrr = 6860 uAs, IRM = 91 A typ at -1.5 A/us, IT = 2 kA ->
-%     tau_rr = 45.1 us, tau = 105.7 us, Tm = 78.5 us (formulas above; not
-%     yet checked in simulation); tq = 970 us;
+%     tau_rr = 45.1 us, tau = 105.7 us, Tm = 78.5 us (in simulation, at
+%     -1.509 A/us: IRM = 91.7 A, 60.6 us after the current zero,
+%     Qrr = 6.90 mC, within 0.2 % of the formulas); tq = 970 us;
 %   thermal: Rth(j-c) Foster [2.736 0.813 0.338 0.113] K/kW,
 %     [0.9484 0.1155 0.0131 0.0036] s -> Cauer ladder below,
 %     Rth(c-h) = 0.8 K/kW (double side, 120-160 kN).
