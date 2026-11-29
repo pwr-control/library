@@ -28,14 +28,19 @@ component thyristor_rr_th
 %   T0); give the external mass the same initial temperature.
 %
 % Recovery parameters from one datasheet point (IRM, Qrr at |di/dt| = a).
-% This model turns off abruptly when i < Ih: the stored charge at the
-% current zero, qM0 = a*tau^2 (long-ramp limit, ramp >> tau), then drives
-% the reverse current i = -qM/Tm, which decays with the tail constant
-% tau*Tm/(tau + Tm). Hence (NOT the diode_rr formulas):
-%   IRM = a*tau^2/Tm,   Qrr = a*tau^3/(tau + Tm)
-%   c = IRM/a, q = Qrr/a:  tau = (q/c + sqrt((q/c)^2 + 4*q))/2,  Tm = tau^2/c
-% (thyristor_rr set A for the 26N6500, tau = 100 us, Tm = 190 us, gives
-% 79 A and 5.2 mC at 1.5 A/us).
+% The latch opens when i < Ih and the static current i_s < Ih: through a
+% commutation the device stays on and carries the reverse current of the
+% circuit until the injected charge is used up; there i = -qM/Tm, with no
+% step, and the reverse current decays with the tail constant
+% tau_rr = tau*Tm/(tau + Tm) (see thyristor_rr.ssc). Hence, in the
+% long-ramp limit (ramp >> tau), the diode_rr formulas:
+%   IRM = a*tau^2/(tau + Tm),   Qrr = IRM^2/(2*a) + IRM*tau_rr
+%   tau_rr = Qrr/IRM - IRM/(2*a),  tau = tau_rr + IRM/a,
+%   Tm = tau*tau_rr*a/IRM
+% (Before November 2026 the latch opened on i < Ih alone, at the current
+% zero, and the reverse current started as a step qM/Tm: tau and Tm
+% fitted for that turn-off, IRM = a*tau^2/Tm, Qrr = a*tau^3/(tau + Tm),
+% are no longer valid.)
 %
 % Dissipated power, fed into the junction node: P = v*i (the model has no
 % depletion capacitance; during the storage phase of the recovery v*i is
@@ -53,8 +58,8 @@ component thyristor_rr_th
 %     1.2e-4 S; an idle device is much colder);
 %   gate and latch: VGT = 2.6 V, IL = 0.7 A, IH = 0.1 A (125 C);
 %   recovery: Qrr = 6860 uAs, IRM = 91 A typ at -1.5 A/us, IT = 2 kA ->
-%     tau = 115.1 us, Tm = 218.4 us (formulas above; checked in
-%     simulation: 91 A, 6.86 mC); tq = 970 us;
+%     tau_rr = 45.1 us, tau = 105.7 us, Tm = 78.5 us (formulas above; not
+%     yet checked in simulation); tq = 970 us;
 %   thermal: Rth(j-c) Foster [2.736 0.813 0.338 0.113] K/kW,
 %     [0.9484 0.1155 0.0131 0.0036] s -> Cauer ladder below,
 %     Rth(c-h) = 0.8 K/kW (double side, 120-160 kN).
@@ -83,8 +88,8 @@ component thyristor_rr_th
     Vth  = {50,       'V'    };  % Forward voltage threshold for re-trigger
     Il   = {0.7,      'A'    };  % Latching current (125 degC)
     Ih   = {0.1,      'A'    };  % Holding current (125 degC)
-    tau  = {115.1e-6, 's'    };  % Carrier lifetime (transit time)
-    Tm   = {218.4e-6, 's'    };  % Charge cross-over time constant
+    tau  = {105.7e-6, 's'    };  % Carrier lifetime (transit time)
+    Tm   = {78.5e-6,  's'    };  % Charge cross-over time constant
     Qth  = {1e-6,     'C'    };  % Excess-charge re-trigger threshold
     tq   = {970e-6,   's'    };  % Circuit-commutated turn-off time (timer)
     Rth  = {[0.418901e-3 0.410239e-3 1.259032e-3 1.911827e-3], 'K/W'}; % Cauer thermal resistances j-c [R1 ... Rn]
@@ -157,8 +162,8 @@ component thyristor_rr_th
     elsewhen edge((v > Vth) && (on < 0.5) && (toff >= {0,'s'}) && ...
                   ((time - toff < tq) || ((qExc > Qth) && (time - toff < 10*tau))))
       on = 1;                   % tq violation: spontaneous re-fire
-    elsewhen edge((i < Ih) && (on > 0.5))
-      on   = 0;                 % natural commutation below holding
+    elsewhen edge((i < Ih) && (i_s < Ih) && (on > 0.5))
+      on   = 0;                 % below holding and injected charge used up
       toff = time;              % start tq timer
     end
   end
