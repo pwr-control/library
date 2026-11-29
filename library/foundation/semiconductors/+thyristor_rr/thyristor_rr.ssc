@@ -46,6 +46,24 @@ component thyristor_rr
 % thyristor, 280 Ohm with the defaults, or no path at all (the voltage
 % would be Ih/Goff). A test circuit without a snubber needs a resistor
 % below that value across the thyristor or across its series inductor.
+% With a fixed-step local solver the opening is seen up to one step h
+% late instead: the reverse current goes on along the slope a for that
+% time, up to a*h above IRM, and at the opening it falls back to the
+% tail, a step of up to a*h*(1 + tau/Tm) towards LESS reverse current.
+% On a snubber that is a reverse voltage, which cannot fire the device;
+% IRM of a single turn-off depends on where the opening falls in the
+% step.
+%
+% Gate and test circuits: the gate fires on the rising edge of
+% (G > Vgt and v > 0), so a gate already high with forward voltage at
+% the start of the run never fires. The turn-off does not look at the
+% gate, but the turn-on does: a gate still high when the latch opens
+% fires the device again at once, and a firing that leaves the static
+% current below Ih (no path for the current at the firing, as in a bare
+% inductive circuit) opens the latch again at once. In both cases the
+% latch closes and opens without end and the run stops with the error
+% above. In a bridge the gate pulse ends before the turn-off and the
+% discharge of the snubber gives the current at the firing.
 %
 % Turn-off before November 2026: the latch opened on i < Ih alone, at the
 % current zero. The stored charge then left as a reverse current that
