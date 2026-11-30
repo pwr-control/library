@@ -71,7 +71,11 @@ note combines the piecewise-linear static characteristic with the lumped-charge 
 terminal current reproduces the recovery peak, the stored charge and the tail; tq is reproduced
 through a residual-charge re-trigger condition plus an explicit timer. Parameters are extracted in
 full for the ABB 5STP 26N6500 and validated in a six-pulse rectifier, matching the datasheet
-recovered charge within 5 %. Contains `ssc/thyristor_rr.ssc`.
+recovered charge within 5 %. Contains `ssc/thyristor_rr.ssc`. The note and its `ssc` copy describe
+the turn-off on `i < Ih` alone (abrupt, at the current zero); since November 2026 the library block
+also waits for the injected charge to be used up and takes its tau and Tm from the `diode_rr`
+formulas (header of `thyristor_rr.ssc`), so the parameter sets and the validation of the note no
+longer describe the block.
 
 ### `tvs_clamp`
 Bidirectional TVS stack (N series × M parallel) for IGBT active clamping: symmetric avalanche with

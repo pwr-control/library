@@ -4,7 +4,7 @@ component thyristor_rr
 % Piecewise-linear SCR static characteristic + Lauritzen-Ma lumped
 % charge model for reverse recovery, plus latching/holding logic.
 % Defaults: ABB 5STP 26N6500 (6.5 kV / 2880 A phase-control thyristor),
-% typical values at Tvj = 125 degC, validated in a six-pulse bridge.
+% typical values at Tvj = 125 degC.
 %
 % Static PWL characteristic (as in Thyristor (Piecewise Linear)):
 %   on:  i_s = (v - Vf*(1 - Ron*Goff))/Ron
@@ -19,11 +19,60 @@ component thyristor_rr
 %
 % Latching logic (event variable 'on'):
 %   turn ON  : gate signal G > Vgt while v > 0
-%   turn OFF : i < Ih  (gate state is IRRELEVANT: a real thyristor
-%              commutates naturally even with the gate still high)
+%   turn OFF : i < Ih AND i_s < Ih (gate state is IRRELEVANT: a real
+%              thyristor commutates naturally even with the gate still
+%              high). In a slow extinction i_s = i and the latch opens at
+%              the holding current. In a commutation the current passes
+%              through zero with charge still stored (i_s > 0): the
+%              device stays on and carries the reverse current that the
+%              circuit imposes, until the injected charge
+%              qE = (tau + Tm)*i_s is used up. From there the current
+%              decays with tau_rr, as in diode_rr.
 %   re-trigger: forward voltage above Vth while EITHER
 %     (a) EXCESS charge qExc > Qth, or
 %     (b) time - toff < tq  (explicit timer, belt and braces)
+%     toff is the instant the latch opens: in a commutation the peak of
+%     the reverse current, IRM/a after the current zero.
+%
+% Step of the current when the latch opens: i_s falls from Ih to the
+% leakage Goff*v, so the terminal current moves by (tau + Tm)/Tm*Ih
+% towards the reverse direction (0.18 A with the defaults), in a
+% commutation and in a slow extinction alike. An inductive circuit sends
+% it into whatever is across the thyristor, as a FORWARD voltage: about
+% 1 V on a snubber of a few ohm. Above Vth that voltage is the re-trigger
+% condition, and the latch then closes and opens without end (Simscape
+% stops with "Event iteration failed to converge", variable 'on'). It
+% takes more than about (Vth - Vf)*Tm/((tau + Tm)*Ih) across the
+% thyristor, 280 Ohm with the defaults, or no path at all (the voltage
+% would be Ih/Goff). A test circuit without a snubber needs a resistor
+% below that value across the thyristor or across its series inductor.
+% With a fixed-step local solver the opening is seen up to one step h
+% late instead: the reverse current goes on along the slope a for that
+% time, up to a*h above IRM, and at the opening it falls back to the
+% tail, a step of up to a*h*(1 + tau/Tm) towards LESS reverse current.
+% On a snubber that is a reverse voltage, which cannot fire the device;
+% IRM of a single turn-off depends on where the opening falls in the
+% step.
+%
+% Gate and test circuits: the gate fires on the rising edge of
+% (G > Vgt and v > 0), so a gate already high with forward voltage at
+% the start of the run never fires. The turn-off does not look at the
+% gate, but the turn-on does: a gate still high when the latch opens
+% fires the device again at once, and a firing that leaves the static
+% current below Ih (no path for the current at the firing, as in a bare
+% inductive circuit) opens the latch again at once. In both cases the
+% latch closes and opens without end and the run stops with the error
+% above. In a bridge the gate pulse ends before the turn-off and the
+% discharge of the snubber gives the current at the firing.
+%
+% Turn-off before November 2026: the latch opened on i < Ih alone, at the
+% current zero. The stored charge then left as a reverse current that
+% started as a step qM/Tm. The circuit inductance cannot follow a step:
+% it closed through the snubber as a FORWARD voltage step (Rs*qM/Tm),
+% which within tq is the re-trigger condition, so with a snubber the
+% latch opened and closed at every solver step until qM/Tm had come down
+% to the circuit current. tau and Tm fitted for that turn-off
+% (IRM = a*tau^2/Tm, Qrr = a*tau^3/(tau + Tm)) are no longer valid.
 %
 % IMPORTANT - excess charge:
 %   In the blocking state qM does NOT decay to zero: it settles at the
@@ -34,13 +83,27 @@ component thyristor_rr
 %   excess charge qExc = qM - tau*Goff*v, which is zero in any steady
 %   state and equals the residual recovery charge during turn-off.
 %
-% Parameter sets (see accompanying document):
-%   A (default, validated): tau = 100 us, Tm = 190 us
-%       -> Qrr within 5 % of datasheet, tail 66 us, IRM ~20 % low
-%   B (IRM-centred alternative): tau = 85 us, Tm = 100 us
-%       -> IRM and Qrr both centred, tail shortens to ~46 us
-%   The two-charge model has only two degrees of freedom and cannot
-%   match IRM, Qrr and the tail constant simultaneously.
+% Recovery parameters from one datasheet point (IRM, Qrr at |di/dt| = a),
+% the diode_rr formulas (long-ramp limit, ramp >> tau):
+%   IRM = a*tau^2/(tau + Tm) = a*(tau - tau_rr), reached IRM/a after the
+%         current zero
+%   Qrr = IRM^2/(2*a) + IRM*tau_rr = a*(tau^2 - tau_rr^2)/2
+%   tau_rr = Qrr/IRM - IRM/(2*a),  tau = tau_rr + IRM/a,
+%   Tm = tau*tau_rr*a/IRM
+% IRM and Qrr of the model grow in proportion to a, those of a device
+% less than that: take the datasheet point closest to the di/dt of the
+% application, or read IRM and Qrr at that di/dt from the datasheet
+% curves.
+%
+% Default set: 5STP 26N6500 typical, Qrr = 4940 uAs and IRM = 77 A at
+% -1.5 A/us -> tau_rr = 38.5 us, tau = 89.8 us, Tm = 67.3 us. Checked in
+% simulation (R2026b, variable step, the block alone on 200 V and
+% 133 uH from 2 kA, 100 Ohm across the inductor): at -1.509 A/us
+% IRM = 77.5 A, 51.3 us after the current zero, Qrr = 4.96 mC, tail
+% 38.5 us, within 0.2 % of the formulas at that slope; the latch closes
+% once and opens once. The accompanying document describes and validates
+% the turn-off before November 2026, with its sets A (tau = 100 us,
+% Tm = 190 us) and B (tau = 85 us, Tm = 100 us).
 
   nodes
     a = foundation.electrical.electrical; % A:left
@@ -60,8 +123,8 @@ component thyristor_rr
     Vth  = {50,      'V'    };  % Forward voltage threshold for re-trigger
     Il   = {0.25,    'A'    };  % Latching current (125 degC)
     Ih   = {0.075,   'A'    };  % Holding current (125 degC)
-    tau  = {100e-6,  's'    };  % Carrier lifetime (transit time)
-    Tm   = {190e-6,  's'    };  % Charge cross-over time constant
+    tau  = {89.8e-6, 's'    };  % Carrier lifetime (transit time)
+    Tm   = {67.3e-6, 's'    };  % Charge cross-over time constant
     Qth  = {1e-6,  'C'    };    % Excess-charge re-trigger threshold
     tq   = {800e-6,  's'    };  % Circuit-commutated turn-off time (timer)
   end
@@ -107,8 +170,8 @@ component thyristor_rr
     elsewhen edge((v > Vth) && (on < 0.5) && (toff >= {0,'s'}) && ...
                   ((time - toff < tq) || ((qExc > Qth) && (time - toff < 10*tau))))
       on = 1;                   % tq violation: spontaneous re-fire
-    elsewhen edge((i < Ih) && (on > 0.5))
-      on   = 0;                 % natural commutation below holding
+    elsewhen edge((i < Ih) && (i_s < Ih) && (on > 0.5))
+      on   = 0;                 % below holding and injected charge used up
       toff = time;              % start tq timer
     end
   end
