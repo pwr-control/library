@@ -1,0 +1,159 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component half_bridge_three_level_npc_mos_simple_2th
+% Half Bridge NPC MOSFET Simple 2th
+% Power stage of the masked block half_bridge_three_level_npc_mos_simple_2th of
+% masked_models/semiconductors_bridges/half_bridge: three-level NPC half bridge of 4 cells
+% bridges_ssc.cells.mos_simple_2th_cell, all with the same parameters, and 2 clamp
+% diode cells bridges_ssc.cells.clamp_diode_th_cell.
+%
+% Devices, collector (drain) -> emitter (source), and clamp diodes, anode -> cathode:
+%   Q1  udc(+) -> upper inner node of leg u
+%   Q2  upper inner node of leg u -> u
+%   Q3  u -> lower inner node of leg u
+%   Q4  lower inner node of leg u -> udc(-)
+%   D1  np -> upper inner node of leg u (clamp diode)
+%   D2  lower inner node of leg u -> np (clamp diode)
+%
+% Gate input G [4x1], dimensionless, order Q1..Q4 (elements cmd_gate_Q1 .. cmd_gate_Q4 of the
+% bus gate_commands of the masked block).
+% Output M [46x1], dimensionless: the 9 values of the cell (output M of
+% bridges_ssc.cells.mos_simple_2th_cell) of Q1, then of Q2, ..., Q4, then the 5 values
+% of the clamp diode cell (output M of bridges_ssc.cells.clamp_diode_th_cell) of D1, ..., D2.
+%
+% Written by update_semiconductors_bridges.m (masked_models/semiconductors_bridges):
+% change the cell or that function, not this file.
+
+  nodes
+    dcp = foundation.electrical.electrical; % udc(+):left
+    np  = foundation.electrical.electrical; % np:left
+    dcm = foundation.electrical.electrical; % udc(-):left
+    u   = foundation.electrical.electrical; % u:right
+  end
+
+  inputs
+    G = {zeros(4, 1), '1'}; % G:left
+  end
+
+  outputs
+    M = {zeros(46, 1), '1'}; % M:right
+  end
+
+  parameters
+    % --- conduction ---
+    Rds_on   = {2.6,    'mOhm'    }; % On-state resistance at Tj_ref
+    alpha_R  = {0,      '1/K'     }; % Rds_on temperature coefficient (0 disables it)
+    Roff     = {1e7,    'Ohm'     }; % Off-state resistance
+    Vf       = {4.5,    'V'       }; % Diode knee voltage
+    Rd       = {0.185,  'mOhm'    }; % Diode differential resistance
+    two_die  = {0,      '1'       }; % Diode die: 1 = separate die (Hd), 0 = body diode (Ht)
+    % --- gate ---
+    G_th     = {0.5,    '1'       }; % Gate threshold (on when g > G_th)
+    % --- switching energies ---
+    Eon_ref  = {24,     'mJ'      }; % Turn-on energy at Iref, Vref
+    Eoff_ref = {8,      'mJ'      }; % Turn-off energy at Iref, Vref
+    Err_ref  = {1.1,    'mJ'      }; % Diode recovery energy at Iref, Vref
+    Iref     = {450,    'A'       }; % Reference current of the energies
+    Vref     = {600,    'V'       }; % Reference voltage of the energies
+    ki       = {1,      '1'       }; % Current exponent of the energy scaling
+    kv       = {1,      '1'       }; % Voltage exponent of the energy scaling
+    Vth_off  = {50,     'V'       }; % Turn-off / recovery detection threshold
+    Vth_on   = {25,     'V'       }; % Turn-on detection threshold (< Vth_off)
+    V_sm     = {10,     'V'       }; % Smoothing width of the blocking detector
+    % --- numerics and snubber ---
+    tau_s    = {0.1,    'us'      }; % Sample-and-hold time constant (<< dead time)
+    tau_v    = {10,     'us'      }; % Blocking voltage estimator time constant
+    tau_p    = {200,    'us'      }; % Energy-to-power lag time constant (2-5 x Tsw)
+    i_eps    = {1e-3,   'A'       }; % Current smoothing
+    Csn      = {12e-12, 'F'       }; % RC snubber capacitance
+    Rsn      = {2200,   'Ohm'     }; % RC snubber resistance
+    % --- thermal network ---
+    Rth_jh_t = {0.116,  'K/W'     }; % Thermal resistance junction-heatsink, transistor die
+    Rth_ha_t = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, transistor die
+    Rth_jh_d = {0.116,  'K/W'     }; % Thermal resistance junction-heatsink, diode die
+    Rth_ha_d = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, diode die
+    Cth_j    = {0.2,    'J/K'     }; % Junction thermal mass of each die
+    m_hs     = {1,      'kg'      }; % Heatsink mass seen by each die
+    c_hs     = {900,    'J/(kg*K)'}; % Specific heat of the heatsink
+  end
+
+  parameters (Conversion = absolute)
+    Tj_ref   = {398.15, 'K'       }; % Reference junction temperature of Rds_on
+    Tamb     = {313.15, 'K'       }; % Ambient temperature
+  end
+
+  parameters
+    % --- clamp diodes ---
+    Vf_cl     = {4.5,   'V'   }; % Clamp diode knee voltage
+    Rd_cl     = {0.185, 'mOhm'}; % Clamp diode differential resistance
+    Err_cl    = {1.1,   'mJ'  }; % Clamp diode recovery energy at Ic_ref, Vdc_ref
+    Rth_jh_cl = {0.116, 'K/W' }; % Thermal resistance junction-heatsink, clamp diode die
+    Rth_ha_cl = {0.05,  'K/W' }; % Thermal resistance heatsink-ambient, clamp diode die
+  end
+
+  for k = 1:4
+    components (ExternalAccess = observe)
+      Q(k) = bridges_ssc.cells.mos_simple_2th_cell(Rds_on = Rds_on, alpha_R = alpha_R, ...
+                                                   Roff = Roff, Vf = Vf, Rd = Rd, ...
+                                                   two_die = two_die, G_th = G_th, ...
+                                                   Eon_ref = Eon_ref, Eoff_ref = Eoff_ref, ...
+                                                   Err_ref = Err_ref, Iref = Iref, Vref = Vref, ...
+                                                   ki = ki, kv = kv, Vth_off = Vth_off, ...
+                                                   Vth_on = Vth_on, V_sm = V_sm, tau_s = tau_s, ...
+                                                   tau_v = tau_v, tau_p = tau_p, i_eps = i_eps, ...
+                                                   Csn = Csn, Rsn = Rsn, Rth_jh_t = Rth_jh_t, ...
+                                                   Rth_ha_t = Rth_ha_t, Rth_jh_d = Rth_jh_d, ...
+                                                   Rth_ha_d = Rth_ha_d, Cth_j = Cth_j, ...
+                                                   m_hs = m_hs, c_hs = c_hs, Tj_ref = Tj_ref, ...
+                                                   Tamb = Tamb);
+    end
+  end
+
+  for k = 1:2
+    components (ExternalAccess = observe)
+      D(k) = bridges_ssc.cells.clamp_diode_th_cell(Vf = Vf_cl, Rd = Rd_cl, Goff = 1/Roff, ...
+                                                   Err_ref = Err_cl, I_ref = Iref, V_ref = Vref, ...
+                                                   ki = ki, kv = kv, V_rr_th = Vth_off, ...
+                                                   tau_s = tau_s, tau_p = tau_p, Csn = Csn, ...
+                                                   Rsn = Rsn, Rth_jh = Rth_jh_cl, ...
+                                                   Rth_ha = Rth_ha_cl, Cth_j = Cth_j, ...
+                                                   m_hs = m_hs, c_hs = c_hs, Tamb = Tamb);
+    end
+  end
+
+  for k = 1:4
+    connections
+      connect(G(k), Q(k).g);
+    end
+  end
+
+  connections
+    connect(dcp, Q(1).D);   % Q1 of each leg
+    connect(dcm, Q(4).S);   % Q4 of each leg
+    connect(np, D(1).A, D(2).K);    % clamp diodes of each leg
+    connect(u, Q(2).S, Q(3).D);   % leg u: Q2, Q3
+    connect(Q(1).S, Q(2).D, D(1).K);   % upper inner node of leg u: Q1, Q2, D1
+    connect(Q(3).S, Q(4).D, D(2).A);   % lower inner node of leg u: Q3, Q4, D2
+    connect([Q(1).M; Q(2).M; Q(3).M; Q(4).M; D(1).M; D(2).M], M);
+  end
+end

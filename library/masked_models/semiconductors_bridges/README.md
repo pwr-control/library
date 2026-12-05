@@ -12,12 +12,15 @@ folder holds exactly one family of bridges with one interface, all built by
 | T-type, ideal switch    | `half_bridge/half_bridge_three_level_ttype_ideal_switch`  | `full_bridge/full_bridge_three_level_ttype_ideal_switch`  | `three_phase_bridge/three_phase_bridge_three_level_ttype_ideal_switch`  |
 | T-type, MOSFET          | `half_bridge/half_bridge_three_level_ttype_mos_simple_2th`| `full_bridge/full_bridge_three_level_ttype_mos_simple_2th`| `three_phase_bridge/three_phase_bridge_three_level_ttype_mos_simple_2th`|
 | T-type, IGBT            | `half_bridge/half_bridge_three_level_ttype_igbt_simple_2th`| `full_bridge/full_bridge_three_level_ttype_igbt_simple_2th`| `three_phase_bridge/three_phase_bridge_three_level_ttype_igbt_simple_2th`|
+| NPC, ideal switch       | `half_bridge/half_bridge_three_level_npc_ideal_switch`    | `full_bridge/full_bridge_three_level_npc_ideal_switch`    | `three_phase_bridge/three_phase_bridge_three_level_npc_ideal_switch`    |
+| NPC, MOSFET             | `half_bridge/half_bridge_three_level_npc_mos_simple_2th`  | `full_bridge/full_bridge_three_level_npc_mos_simple_2th`  | `three_phase_bridge/three_phase_bridge_three_level_npc_mos_simple_2th`  |
+| NPC, IGBT               | `half_bridge/half_bridge_three_level_npc_igbt_simple_2th` | `full_bridge/full_bridge_three_level_npc_igbt_simple_2th` | `three_phase_bridge/three_phase_bridge_three_level_npc_igbt_simple_2th` |
 
 The block inside each library has the same name as the file. It holds one Simscape language
 component, `bridges_ssc.<name>` of
 [`foundation/pwr_electronics/+bridges_ssc`](../../foundation/pwr_electronics/+bridges_ssc), with the
-whole power stage (all switch cells, snubbers and thermal networks), and one MATLAB Function for
-the measurements; see [Inside a block](#inside-a-block). Three device families:
+whole power stage (all switch cells, clamp diodes, snubbers and thermal networks), and one MATLAB
+Function for the measurements; see [Inside a block](#inside-a-block). Three device families:
 
 - **ideal switch** — Simscape Foundation *Switch* (controlled switch) with an antiparallel
   piecewise-linear *Diode* and an RC snubber. Fast, no losses; it measures current and voltage of
@@ -31,33 +34,40 @@ the measurements; see [Inside a block](#inside-a-block). Three device families:
   (knee + slope conduction, Eon/Eoff/Err scaled from one datasheet point, two thermal ports),
   same thermal network.
 
+The NPC bridges add two clamp diodes per leg: piecewise-linear diodes with the diode data and
+snubber of the switch cells in the ideal switch bridges, loss-oriented diodes (knee + slope,
+recovery energy scaled from one datasheet point) with their own thermal network in the 2th
+bridges (mask group *Clamp diodes*, [below](#clamp-diodes-of-the-npc-2th-bridges)).
+
 The bridges need `foundation/pwr_electronics` on the MATLAB path (`bridges_ssc_lib.slx` and the
 package `+bridges_ssc`) and, for the 2th families, `foundation/semiconductors` (packages
 `+igbt_simple_2th`, `+mos_simple_2th`); both are there when the repository is on the path with its
-subfolders. The 18 bridges use nothing from MathWorks beyond Simscape Foundation. The 23 legacy
+subfolders. The 27 bridges use nothing from MathWorks beyond Simscape Foundation. The 23 legacy
 models in the folder root (Simscape Electrical devices, see
 [below](#legacy-models-in-the-folder-root)) are kept for now because the models of
 `modelization-and-control` still link them; the new names carry `two_level` /
-`three_level_ttype` so that none of them collides with a legacy file.
+`three_level_ttype` / `three_level_npc` so that none of them collides with a legacy file.
 
 Folder layout:
 
 ```
 semiconductors_bridges/
-├── half_bridge/          6 libraries + README (device numbering, ports)
-├── full_bridge/          6 libraries + README
-├── three_phase_bridge/   6 libraries + README
-├── private/              code of the MATLAB Function blocks (bridge_meas_ideal.m, bridge_meas_2th.m)
+├── half_bridge/          9 libraries + README (device numbering, ports)
+├── full_bridge/          9 libraries + README
+├── three_phase_bridge/   9 libraries + README
+├── private/              code of the MATLAB Function blocks (bridge_meas_ideal.m, bridge_meas_2th.m,
+│                         bridge_meas_2th_npc.m)
 ├── test/                 test_semiconductors_bridges.slx + param/run scripts + README
 ├── tools/                Python generator of the test model
-├── update_semiconductors_bridges.m   builds the 18 bridge components and the 18 libraries
+├── update_semiconductors_bridges.m   builds the 27 bridge components and the 27 libraries
 └── *.slx                 23 legacy models (unchanged, to be removed once modelization-and-control
                           has been moved to the new bridges)
 
 foundation/pwr_electronics/
-├── +bridges_ssc/         the 18 bridge components (written by update_semiconductors_bridges.m)
-│   └── +cells/           the three switch cells (written by hand)
-└── bridges_ssc_lib.slx   built by ssc_build bridges_ssc, linked by the 18 libraries
+├── +bridges_ssc/         the 27 bridge components (written by update_semiconductors_bridges.m)
+│   └── +cells/           the three switch cells, the two clamp diode cells of the NPC bridges and
+│                         the clamp diode device clamp_diode_th (written by hand)
+└── bridges_ssc_lib.slx   built by ssc_build bridges_ssc, linked by the 27 libraries
 ```
 
 ## Common interface
@@ -69,8 +79,8 @@ foundation/pwr_electronics/
 | `gate_commands` | Simulink bus in      | left  | from the PWM modulators of [`../modulators`](../modulators), see below |
 | `m`             | Simulink bus out     | right | measurements, flat bus, element names below                           |
 | `udc(+)`        | electrical           | left  | LConn1                                                                 |
-| `np`            | electrical           | left  | LConn2, T-type only: dc-link midpoint (neutral point)                 |
-| `udc(-)`        | electrical           | left  | LConn2 (two-level) or LConn3 (T-type)                                 |
+| `np`            | electrical           | left  | LConn2, three-level (T-type, NPC) only: dc-link midpoint (neutral point) |
+| `udc(-)`        | electrical           | left  | LConn2 (two-level) or LConn3 (three-level)                            |
 | `u` / `uac(+)`, `uac(-)` / `u`, `v`, `w` | electrical | right | ac terminals: RConn1.. (half / full / three-phase)        |
 
 No dc-link capacitor is included: connect the dc terminals to a source or to the dc link
@@ -93,14 +103,33 @@ Q2 and Q3 are in anti-series with common emitter (source); Q2 is on the `np` sid
 convention is used by `foundation/pwr_electronics/+ideal_bridges`, by the three-level modulators
 (Q1/Q3 and Q2/Q4 complementary) and by `afe_single_phase_ttype`.
 
+NPC legs have four devices in series from `udc(+)` to `udc(-)`, numbered as the T-type devices
+(Q1..Q4, Q5..Q8, Q9..Q12 in leg order), and two clamp diodes per leg, D1..D2 for the first leg,
+D3..D4 for the second, D5..D6 for the third:
+
+| NPC element | Position                                                   | Leg state when on       |
+|-------------|------------------------------------------------------------|-------------------------|
+| Q1          | `udc(+)` → upper inner node x1 (collector on `udc(+)`)     | P (with Q2)             |
+| Q2          | x1 → ac terminal (collector on x1)                         | P (with Q1), O (with Q3) |
+| Q3          | ac terminal → lower inner node x2 (collector on the ac terminal) | O (with Q2), N (with Q4) |
+| Q4          | x2 → `udc(-)` (collector on x2)                            | N (with Q3)             |
+| D1 (odd)    | `np` → x1 (anode on `np`)                                  | O, positive output current (with Q2) |
+| D2 (even)   | x2 → `np` (cathode on `np`)                                | O, negative output current (with Q3) |
+
+The states are those of the T-type leg (P = Q1 + Q2, O = Q2 + Q3, N = Q3 + Q4), so the NPC
+bridges read the same gate bus as the T-type bridges and are driven by the same modulators. The
+three-level modulators never go directly between P and N and switch one complementary pair at a
+time, so the outer device of a half always turns off before the inner one, as the NPC leg needs.
+Commutations and loss distribution: [half_bridge README](half_bridge/README.md#npc-leg-neutral-point-clamped).
+
 | Bridge                        | Modulator (`../modulators`)                              | Bus elements read from `gate_commands`                                        |
 |-------------------------------|----------------------------------------------------------|-------------------------------------------------------------------------------|
-| `half_bridge_*`               | `half_bridge_PWM_generator_with_TRGO`                    | `gate_cmd_Q1`, `gate_cmd_Q2`                                                  |
-| `full_bridge_*`               | `single_phase_pwm_modulator`                             | `gate_cmd_Q1..Q4` (Q1/Q2 leg `uac(+)`, Q3/Q4 leg `uac(-)`)                    |
-| `three_phase_bridge_*`        | `three_phase_pwm_modulator`                              | `gate_cmd_Q1..Q6` (Q1/Q2 u, Q3/Q4 v, Q5/Q6 w)                                 |
-| `half_bridge_ttype_*`         | `single_phase_three_levels_PWM_modulator`, sub-bus `gate_cmds_ph1` | `cmd_gate_Q1..Q4`                                                   |
-| `full_bridge_ttype_*`         | `single_phase_three_levels_PWM_modulator`                | `gate_cmds_ph1.cmd_gate_Q1..Q4` → Q1..Q4, `gate_cmds_ph2.cmd_gate_Q1..Q4` → Q5..Q8 |
-| `three_phase_bridge_ttype_*`  | `three_phase_three_levels_PWM_modulator`                 | `gate_cmds_phu/phv/phw.cmd_gate_Q1..Q4` → Q1..Q4 / Q5..Q8 / Q9..Q12            |
+| `half_bridge_two_level_*`     | `half_bridge_PWM_generator_with_TRGO`                    | `gate_cmd_Q1`, `gate_cmd_Q2`                                                  |
+| `full_bridge_two_level_*`     | `single_phase_pwm_modulator`                             | `gate_cmd_Q1..Q4` (Q1/Q2 leg `uac(+)`, Q3/Q4 leg `uac(-)`)                    |
+| `three_phase_bridge_two_level_*` | `three_phase_pwm_modulator`                           | `gate_cmd_Q1..Q6` (Q1/Q2 u, Q3/Q4 v, Q5/Q6 w)                                 |
+| `half_bridge_three_level_{ttype,npc}_*` | `single_phase_three_levels_PWM_modulator`, sub-bus `gate_cmds_ph1` | `cmd_gate_Q1..Q4`                                    |
+| `full_bridge_three_level_{ttype,npc}_*` | `single_phase_three_levels_PWM_modulator`      | `gate_cmds_ph1.cmd_gate_Q1..Q4` → Q1..Q4, `gate_cmds_ph2.cmd_gate_Q1..Q4` → Q5..Q8 |
+| `three_phase_bridge_three_level_{ttype,npc}_*` | `three_phase_three_levels_PWM_modulator` | `gate_cmds_phu/phv/phw.cmd_gate_Q1..Q4` → Q1..Q4 / Q5..Q8 / Q9..Q12        |
 
 The gate commands are the voltages produced by the modulators (`pos_cmd_gate` / `neg_cmd_gate`,
 typically +15 / −10 V). The ideal switch closes when the command is above `Vth`, the MOSFET when
@@ -117,6 +146,13 @@ Flat bus, one group of elements per device k:
 | igbt_simple_2th   | `igbt_current_Qk` [A], `igbt_voltage_Qk` [V], `igbt_ploss_Qk` [W], `igbt_JH_temp_Qk` [K], `igbt_HA_temp_Qk` [K], `diode_current_Qk` [A], `diode_ploss_Qk` [W], `diode_JH_temp_Qk` [K], `diode_HA_temp_Qk` [K] |
 | mos_simple_2th    | as above with `mosfet_` instead of `igbt_`                                                                                         |
 
+The NPC bridges continue, after the devices, with one group of elements per clamp diode k:
+
+| Family            | Elements per clamp diode k                                                                                                         |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| ideal switch      | `clamp_current_Dk` [A], `clamp_voltage_Dk` [V]                                                                                     |
+| igbt_simple_2th, mos_simple_2th | `clamp_current_Dk` [A], `clamp_voltage_Dk` [V], `clamp_ploss_Dk` [W], `clamp_JH_temp_Dk` [K], `clamp_HA_temp_Dk` [K]  |
+
 Conventions: the ideal switch current is the terminal current from collector to emitter
 (negative when the diode conducts); for the 2th devices `*_current` is the transistor current
 (outputs `it` of the components; the MOSFET channel current is negative in synchronous
@@ -126,7 +162,10 @@ the diode share of the collector-emitter current, **negative** when the diode co
 collector-emitter (drain-source) voltage; `*_ploss` is the dissipated power of the die (output
 `Pt` / `Pd` of the component, already averaged by `time_constant_ploss_m`); `*_JH_temp` is the
 junction-to-heatsink temperature difference and `*_HA_temp` the heatsink-to-ambient one, both in
-kelvin (add them to `Tambient_m` for the junction temperature).
+kelvin (add them to `Tambient_m` for the junction temperature). `clamp_current_Dk` is the forward
+current of the clamp diode (anode to cathode, positive when it conducts), `clamp_voltage_Dk` its
+reverse voltage (cathode − anode, positive when it blocks); `clamp_ploss`, `clamp_JH_temp` and
+`clamp_HA_temp` as for the device dies.
 
 ### Inside a block
 
@@ -141,7 +180,8 @@ m ← Bus Creator ← Demux ← MATLAB Function ← meas (PS-Simulink) ← M
 
 - **`power_stage`**: one block, a library link to `bridges_ssc_lib/<name>`; every parameter of
   the component is set to the mask variable of the same meaning (table below), in the units of the
-  mask. The component is an array of switch cells `Q(1..n)` connected by the topology; each cell
+  mask. The component is an array of switch cells `Q(1..n)` (and, in the NPC bridges, an array
+  of clamp diode cells `D(1..2·legs)`) connected by the topology; each switch cell
   (`foundation/pwr_electronics/+bridges_ssc/+cells`) holds what the subsystem `Qk` of the former
   Simulink bridges held:
   - **ideal switch**: Foundation *Controlled Switch* (R_closed = `Rds_on`, threshold `Vth`,
@@ -162,17 +202,31 @@ m ← Bus Creator ← Demux ← MATLAB Function ← meas (PS-Simulink) ← M
     `mass_heatsink_m = M/N` and `rth_*_HA_m = N·R_HA`. The mass parameters are per die, the
     junction mass is given in J/K (`JunctionTermalMass_m`) and converted internally.
 
+  The clamp diode cells of the NPC bridges are, for the ideal switch bridges,
+  `+cells/ideal_clamp_diode_cell` (Foundation PWL *Diode* with `Vdon_diode`, `Rdon_diode`,
+  Goff = 1e-8 S, the RC snubber of the switch cells and a current sensor) and, for the 2th bridges,
+  `+cells/clamp_diode_th_cell`: the device `+cells/clamp_diode_th` (knee + slope conduction,
+  recovery energy scaled from `Err_clamp_m` at the reference current and voltage of the switch
+  mask, charged when the commutation reverse biases the diode and turned into power with
+  `time_constant_ploss_m`), the RC snubber and the same thermal network as a device die, with
+  `rth_clamp_JH_m`, `rth_clamp_HA_m`.
+
   The component output `M` holds, per device, current and voltage (ideal switch) or the nine
-  quantities of the bus with absolute temperatures (2th), dimensionless in SI units.
-- **MATLAB Function** (`bridge_meas_ideal`, `bridge_meas_2th`, code in [`private/`](private)):
-  passes the ideal switch measurements through; for the 2th bridges turns the absolute
-  temperatures into the differences junction − heatsink (`*_JH_temp`) and heatsink − ambient
-  (`*_HA_temp`, with the mask parameter `Tambient_m`). Inherited sample time.
+  quantities of the bus with absolute temperatures (2th), then, per clamp diode, current and
+  voltage (ideal switch) or the five quantities of the bus with absolute temperatures (2th),
+  dimensionless in SI units.
+- **MATLAB Function** (`bridge_meas_ideal`, `bridge_meas_2th`, `bridge_meas_2th_npc`, code in
+  [`private/`](private)): passes the ideal switch measurements through; for the 2th bridges turns
+  the absolute temperatures into the differences junction − heatsink (`*_JH_temp`) and heatsink −
+  ambient (`*_HA_temp`, with the mask parameter `Tambient_m`), for the NPC 2th bridges those of the
+  clamp diodes too. Inherited sample time.
 - **Demux + Bus Creator**: one named element per measurement, the bus `m` of the former bridges.
 
 Each bridge counts 5 nonvirtual blocks, whatever the topology and the family (the former Simulink
-bridges: 14 to 228, 1620 for the 18), so the test bench with all 18 bridges runs in one simulation
-with a MATLAB Home licence (at most 1000 nonvirtual blocks per model).
+bridges: 14 to 228, 1620 for the 18). A MATLAB Home licence allows at most 1000 nonvirtual blocks
+per model, and at compile time it also counts the blocks that Simscape adds for each physical
+network (about ten per network): the test bench with 18 bridges ran in one simulation, with the 27
+bridges it is over the limit, so it runs in two simulations (two-level groups, three-level groups).
 
 All states that the circuit does not fix start from high-priority targets: snubbers discharged,
 sample-and-hold and switching-energy states of the devices at their defaults, thermal masses at
@@ -200,7 +254,8 @@ greater than absolute zero" from the junction *Thermal Mass*, about 1 ms into th
 **Use 20 nonlinear iterations for the T-type bridges** (verified with the test bench on
 2026-10-31: 10, 20 and 50 pass, 5 fails; 20 keeps a margin for the steps in which two legs
 commutate together) or switch fixed-cost off. The *Mode iterations* setting (default 2) did not
-need to change.
+need to change. The test bench uses the same 20 iterations for the NPC bridges (all three-level
+cells read `tb.nonlin_iter_ttype`).
 
 ## Mask parameters
 
@@ -269,30 +324,56 @@ models (`afe_inv_psm_param`), so the existing `param.*.igbt` structs map one to 
 With `two_die_m = 0` the diode outputs of `m` stay at zero and the diode thermal parameters are
 unused (the port `Hd` is still connected, as the component requires).
 
+### Clamp diodes of the NPC 2th bridges
+
+The NPC ideal switch bridges have no parameters of their own (the clamp diodes take
+`Vdon_diode`, `Rdon_diode`, `Csnubber`, `Rsnubber`). The NPC 2th bridges add the group *Clamp
+diodes*:
+
+| Parameter         | Component parameter | Meaning                                                   | Unit | Default IGBT | Default MOSFET |
+|-------------------|---------------------|-----------------------------------------------------------|------|--------------|----------------|
+| `v_gamma_clamp_m` | `Vf_cl`             | clamp diode forward voltage (knee)                        | V    | 0.90         | 4.5            |
+| `rd_on_clamp_m`   | `Rd_cl`             | clamp diode series resistance (slope)                     | mOhm | 2.15         | 0.185          |
+| `Err_clamp_m`     | `Err_cl`            | recovery energy at `Ic_ref_m`, `Vdc_ref_m`                | mJ   | 110          | 1.1            |
+| `rth_clamp_JH_m`  | `Rth_jh_cl`         | thermal resistance junction-heatsink of the clamp die     | K/W  | 0.152        | 0.116          |
+| `rth_clamp_HA_m`  | `Rth_ha_cl`         | thermal resistance heatsink-ambient of the clamp die      | K/W  | 0.05         | 0.05           |
+
+The defaults are the free-wheeling (IGBT) or body (MOSFET) diode of the switches: replace them
+with the data of the clamp diodes of the module. The other clamp diode data come from the switch
+mask: reference current and voltage of the energies (`Ic_ref_m`, `Vdc_ref_m`), exponents (`ki_m`,
+`kv_m` for the MOSFET, 1 for the IGBT), blocking detection level (`Vblock_Errf_m` / `Vth_off_m`),
+`time_constant_edge_m`, `time_constant_ploss_m`, off-state conductance (`Gce_off_m` /
+1/`Roff_m`), snubber, `JunctionTermalMass_m`, heatsink and `Tambient_m`. The recovery energy is
+charged when the diode goes from conduction to blocking, with the current held while it was
+conducting (time constant `time_constant_edge_m`) and the blocking voltage it reaches.
+
 ## Test bench
 
-[`test/test_semiconductors_bridges.slx`](test) instantiates the 18 bridges, each with its dc
+[`test/test_semiconductors_bridges.slx`](test) instantiates the 27 bridges, each with its dc
 supply, R-L load, sensors and local solver, in five groups, one per modulator (`modulator_hb`,
-`modulator_1ph`, `modulator_3ph`, `modulator_1ph3L`, `modulator_3ph3L`); a group holds the
-modulation sources, the modulator and the test cells it drives, so a whole group can be commented
-out to shorten a run. `test_semiconductors_bridges_run.m` simulates it and checks the fundamental
-of the load current and voltage of every bridge against the modulation, plus losses and
-temperature rises of the 2th bridges. See [`test/README.md`](test/README.md).
+`modulator_1ph`, `modulator_3ph`, `modulator_1ph3L`, `modulator_3ph3L`; the three-level groups
+drive the T-type and the NPC bridges); a group holds the modulation sources, the modulator and the
+test cells it drives, so a whole group can be commented out to shorten a run.
+`test_semiconductors_bridges_run.m` simulates it in two runs (the two-level groups, then the
+three-level groups: all 27 bridges together are over the block limit of a Home licence) and checks
+the fundamental of the load current and voltage of every bridge against the modulation, plus
+losses and temperature rises of the 2th bridges. See [`test/README.md`](test/README.md).
 
 ## Building the libraries
 
-The 18 libraries, the 18 bridge components and `bridges_ssc_lib.slx` are built in MATLAB by
+The 27 libraries, the 27 bridge components and `bridges_ssc_lib.slx` are built in MATLAB by
 [`update_semiconductors_bridges.m`](update_semiconductors_bridges.m), from this folder:
 
 ```matlab
-update_semiconductors_bridges          % bridge .ssc files, ssc_build bridges_ssc, the 18 libraries
+update_semiconductors_bridges          % bridge .ssc files, ssc_build bridges_ssc, the 27 libraries
 update_semiconductors_bridges('ssc')   % only the bridge .ssc files and bridges_ssc_lib.slx
-update_semiconductors_bridges('slx')   % only the 18 libraries (bridges_ssc_lib.slx already built)
+update_semiconductors_bridges('slx')   % only the 27 libraries (bridges_ssc_lib.slx already built)
 ```
 
 The function holds the mask tables (names, prompts, defaults, groups, the component parameter fed
-by each mask variable) and the topology rules; it writes the bridge components from the three
-cells in `foundation/pwr_electronics/+bridges_ssc/+cells` (their parameter sections are copied),
+by each mask variable) and the topology rules; it writes the bridge components from the cells in
+`foundation/pwr_electronics/+bridges_ssc/+cells` (the parameter sections of the switch cells are
+copied; the clamp diode cells are set from them and from the group *Clamp diodes*),
 compiles the package and builds each library from scratch with the Simulink API (`add_block`, the
 `MATLABFunctionConfiguration` of the MATLAB Function, `Simulink.Mask`). To change a default, a
 prompt or a measurement, edit the function or the cell and run it again; do not edit the bridge
@@ -324,12 +405,13 @@ those models have been moved to the new bridges. Do not use them for new work. C
 | `full_bridge_three_level_ttype_igbt_based_model.slx`                | Simscape Electrical IGBT                                               | `full_bridge/full_bridge_three_level_ttype_igbt_simple_2th`     |
 | `full_bridge_three_level_ttype_mosfet_based_model.slx`              | Simscape Electrical MOSFET                                             | `full_bridge/full_bridge_three_level_ttype_mos_simple_2th`      |
 | `three_phase_inverter_three_level_ttype_igbt_based_model.slx`       | Simscape Electrical IGBT + Diode                                       | `three_phase_bridge/three_phase_bridge_three_level_ttype_igbt_simple_2th` |
-| `full_bridge_three_level_npc_{ideal_switch,igbt,mosfet}_based_model.slx` | NPC topology, outside the matrix (not linked by any model)        | none                                                            |
+| `full_bridge_three_level_npc_{ideal_switch,igbt,mosfet}_based_model.slx` | Foundation switch + diode, Simscape Electrical IGBT / MOSFET, Foundation PWL clamp diodes without losses (not linked by any model) | `full_bridge/full_bridge_three_level_npc_{ideal_switch,igbt_simple_2th,mos_simple_2th}` |
 | `vienna_rectifier_ideal_switch_based_model.slx`                     | Vienna rectifier, outside the matrix                                   | none                                                            |
 | `full_bridge_diode_rectifier.slx`, `three_phase_diode_rectifier.slx`, `three_phase_diode_rectifier_with_thermal_model.slx` | passive rectifiers, outside the matrix | none (gate a bridge off, or the diodes of `foundation/semiconductors`) |
 
-New with the matrix: the six half bridges, the T-type MOSFET three-phase bridge and all the
-`*_2th` versions.
+New with the matrix: the nine half bridges, the T-type MOSFET three-phase bridge, the NPC
+three-phase bridges and all the `*_2th` versions (the NPC 2th bridges also compute the losses and
+temperatures of the clamp diodes).
 
 ### Moving the models of `modelization-and-control`
 
@@ -364,3 +446,4 @@ need an ideal bridge can alternatively use the single-component bridges of
 | 01   | 2026-10-31 | 18 generated libraries in three subfolders, test bench, this README                      |
 | 02   | 2026-10-31 | Names `*_two_level_*` / `*_three_level_ttype_*`; the 23 legacy models stay in the folder root; test grouped per modulator; T-type cells with 20 nonlinear iterations (`tb.nonlin_iter_ttype`), solver notes |
 | 03   | 2026-12-05 | Each block = one Simscape language component (`foundation/pwr_electronics/+bridges_ssc`) + one MATLAB Function, built by `update_semiconductors_bridges.m`; same masks, ports and bus `m`. High-priority initial targets for snubbers, device and thermal states (the former MOSFET half bridge started from non-physical values). The test bench with all 18 bridges fits in one run of a MATLAB Home licence. Python bridge generator removed (the test-model generator stays) |
+| 04   | 2026-12-05 | NPC bridges `*_three_level_npc_*` (9 libraries): clamp diode cells in `+bridges_ssc/+cells`, mask group *Clamp diodes* for the 2th families, `bridge_meas_2th_npc`; same gate bus and modulators as the T-type bridges. Libraries laid out as in the hand-edited `full_bridge_two_level_ideal_switch` (7ecb2dc). Test bench with 27 bridges in two runs (Home licence block limit) |

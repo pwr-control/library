@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """
-generate_test_model.py - writes test/test_semiconductors_bridges.slx: the 18 bridges of
+generate_test_model.py - writes test/test_semiconductors_bridges.slx: the 27 bridges of
 semiconductors_bridges, each in its own test cell with a dc supply, an R-L load, current and
 voltage sensors and a local-solver Solver Configuration, driven by the five PWM modulators of
 masked_models/modulators. The model is organised in five groups, one per modulator: each group
@@ -18,7 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from slxlib import System, SidPool, write_slx, pos, solver_model, DATAIO_MODEL  # noqa: E402
 import sscblocks as sb  # noqa: E402
-from bridge_tables import FAMILIES, TOPOLOGIES, block_name  # noqa: E402
+from bridge_tables import FAMILIES, LEVELS, TOPOLOGIES, block_name, mask_parameters  # noqa: E402
 
 # key -> (library block, m_up, m_low); the order is the order of the groups in the model
 MODULATORS = {
@@ -28,51 +28,54 @@ MODULATORS = {
     "1ph3L": ("single_phase_three_levels_PWM_modulator/single_phase_three_levels_PWM_generator_with_global_TRGO", "1", "-1"),
     "3ph3L": ("three_phase_three_levels_PWM_modulator/three_phase_three_levels_PWM_generator_with_global_TRGO1", "1", "-1"),
 }
-# bridges driven by each modulator: (topology, ttype); the T-type half bridges take leg 1 of
-# the single-phase three-level modulator through a Bus Selector
+# bridges driven by each modulator: (topology, level); the T-type and NPC bridges share the
+# three-level modulators (same gate bus), the three-level half bridges take leg 1 of the
+# single-phase three-level modulator through a Bus Selector
 CELLS_OF = {
-    "hb": [("half_bridge", False)],
-    "1ph": [("full_bridge", False)],
-    "3ph": [("three_phase_bridge", False)],
-    "1ph3L": [("full_bridge", True), ("half_bridge", True)],
-    "3ph3L": [("three_phase_bridge", True)],
+    "hb": [("half_bridge", "two_level")],
+    "1ph": [("full_bridge", "two_level")],
+    "3ph": [("three_phase_bridge", "two_level")],
+    "1ph3L": [("full_bridge", "three_level_ttype"), ("half_bridge", "three_level_ttype"),
+              ("full_bridge", "three_level_npc"), ("half_bridge", "three_level_npc")],
+    "3ph3L": [("three_phase_bridge", "three_level_ttype"), ("three_phase_bridge", "three_level_npc")],
 }
 TB_FAMILY = {"ideal_switch": "ideal", "igbt_simple_2th": "igbt", "mos_simple_2th": "mos"}
 COLUMN = {"ideal_switch": 0, "igbt_simple_2th": 1, "mos_simple_2th": 2}
 PHASES = (("u", "0"), ("v", "-2*pi/3"), ("w", "2*pi/3"))
 
 
-def mask_values(family):
-    """(mask parameter, tb expression) for a bridge of the given family."""
+def mask_values(level, family):
+    """(mask parameter, tb expression) for a bridge of the given level and family."""
     f = TB_FAMILY[family]
     out = []
-    for name in FAMILIES[family]:
+    for name in mask_parameters(level, family):
         field = name[:-2] if name.endswith("_m") else name
         out.append((name, f"tb.{f}.{field}"))
     return out
 
 
-def test_cell(sids, topology, ttype, family):
+def test_cell(sids, topology, level, family):
     """Bridge + supply + load + sensors + logging. Inport: gate_commands."""
-    name = block_name(topology, ttype, family)
+    name = block_name(topology, level, family)
     legs = TOPOLOGIES[topology]["legs"]
-    n_left = 3 if ttype else 2
+    n_left = LEVELS[level]["n_dc"]
+    three_level = n_left == 3
     n_right = legs
     s = System(sids, location="[100, 100, 1300, 700]")
     gate = s.inport("gate_commands", 1, pos(40, 193, 30, 14))
     h = 40 + 36 * max(n_left + 1, n_right + 1)
     br = s.library_ref(name, f"{name}/{name}",
                        {"in": 1, "out": 1, "lconn": n_left, "rconn": n_right},
-                       pos(360, 120, 230, h), mask_values(family))
+                       pos(360, 120, 230, h), mask_values(level, family))
     s.sig(f"{gate}#out:1", f"{br}#in:1")
     tw_m = s.to_workspace(f"{name}_m", f"{name}_m", pos(700, 110, 120, 30), sample_time="tb.ts_log")
     s.sig(f"{br}#out:1", f"{tw_m}#in:1")
 
-    split = ttype or topology == "half_bridge"
+    split = three_level or topology == "half_bridge"
     udcp, udcm = f"{br}#lconn:1", f"{br}#lconn:{n_left}"
     ref = sb.electrical_reference(s, "Electrical Reference", pos(150, 500, 30, 30))
     solver = s.solver_configuration("Solver Configuration", pos(40, 420, 50, 32),
-                                    nonlin_iter="tb.nonlin_iter_ttype" if ttype else "tb.nonlin_iter",
+                                    nonlin_iter="tb.nonlin_iter_ttype" if three_level else "tb.nonlin_iter",
                                     mode_iter="tb.mode_iter")
     if split:
         v1 = sb.dc_voltage(s, "Vdc1", pos(170, 120, 30, 50), "tb.Vdc/2", rotation="90")
@@ -80,7 +83,7 @@ def test_cell(sids, topology, ttype, family):
         mid0 = [f"{v1}#rconn:1", f"{v2}#lconn:1", f"{ref}#lconn:1", f"{solver}#rconn:1"]
         s.conn(f"{v1}#lconn:1", udcp)
         s.conn(f"{v2}#rconn:1", udcm)
-        if ttype:
+        if three_level:
             mid0.append(f"{br}#lconn:2")
         ret_node = mid0            # return of the single-phase load / ground of the measurement
     else:
@@ -167,11 +170,11 @@ def modulator_group(sids, key):
     # --- test cells, one column per family, one row per bridge type
     cells = []
     dst_bus, dst_leg1 = [], []
-    for row, (topology, ttype) in enumerate(CELLS_OF[key]):
+    for row, (topology, level) in enumerate(CELLS_OF[key]):
         for family in FAMILIES:
-            name = block_name(topology, ttype, family)
+            name = block_name(topology, level, family)
             sid = sids()
-            child = test_cell(sids, topology, ttype, family)
+            child = test_cell(sids, topology, level, family)
             x = 800 + 330 * COLUMN[family]
             y = 60 + 110 * row
             s.subsystem(f"test_{name}", pos(x, y, 260, 60), {"in": 1}, child, sid=sid)
@@ -204,7 +207,7 @@ def build_model(out_dir):
     path = os.path.join(out_dir, "test_semiconductors_bridges.slx")
     write_slx(path, root, is_library=False, model_name="test_semiconductors_bridges",
               solver_xml=solver_model("tb.t_stop", "auto"), dataio_xml=DATAIO_MODEL,
-              description=("Test bench of library/masked_models/semiconductors_bridges: the 18 "
+              description=("Test bench of library/masked_models/semiconductors_bridges: the 27 "
                            "bridges with dc supply, R-L load and the five PWM modulators, one "
                            "group per modulator. Run test_semiconductors_bridges_run.m (parameters "
                            "in test_semiconductors_bridges_param.m, struct tb). Generated by "

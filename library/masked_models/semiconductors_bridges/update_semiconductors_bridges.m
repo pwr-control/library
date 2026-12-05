@@ -1,36 +1,47 @@
 function update_semiconductors_bridges(step)
-%UPDATE_SEMICONDUCTORS_BRIDGES  Build the 18 bridge libraries of masked_models/semiconductors_bridges:
+%UPDATE_SEMICONDUCTORS_BRIDGES  Build the 27 bridge libraries of masked_models/semiconductors_bridges:
 %   each masked block holds one Simscape language component (the whole power stage: all the switch
-%   cells with their snubbers and thermal networks) and one MATLAB Function (the measurements).
+%   cells, and the clamp diode cells of the NPC bridges, with their snubbers and thermal networks) and
+%   one MATLAB Function (the measurements).
 %
-%   update_semiconductors_bridges           % all: the 18 bridge components, ssc_build, the 18 libraries
-%   update_semiconductors_bridges('ssc')    % only the 18 bridge components and ssc_build
-%   update_semiconductors_bridges('slx')    % only the 18 libraries (bridges_ssc_lib.slx already built)
+%   update_semiconductors_bridges           % all: the 27 bridge components, ssc_build, the 27 libraries
+%   update_semiconductors_bridges('ssc')    % only the 27 bridge components and ssc_build
+%   update_semiconductors_bridges('slx')    % only the 27 libraries (bridges_ssc_lib.slx already built)
+%
+%   Bridges: half / full / three-phase bridge x two-level / three-level T-type / three-level NPC x
+%   ideal switch / mos_simple_2th / igbt_simple_2th.
 %
 %   Sources
-%     ../../foundation/pwr_electronics/+bridges_ssc/+cells/  the three switch cells, written by hand:
-%         ideal_switch_cell.ssc, igbt_simple_2th_cell.ssc, mos_simple_2th_cell.ssc
-%     ../../foundation/pwr_electronics/+bridges_ssc/         the 18 bridge components, WRITTEN BY THIS
-%         FUNCTION from the cells (their parameter sections are copied) and from the topology rules
-%         below: change a cell or this function, not the bridge files
-%     private/bridge_meas_ideal.m, private/bridge_meas_2th.m  code of the MATLAB Function blocks
+%     ../../foundation/pwr_electronics/+bridges_ssc/+cells/  the cells, written by hand: switch cells
+%         ideal_switch_cell.ssc, igbt_simple_2th_cell.ssc, mos_simple_2th_cell.ssc; clamp diode cells
+%         of the NPC bridges ideal_clamp_diode_cell.ssc, clamp_diode_th_cell.ssc (device
+%         clamp_diode_th.ssc)
+%     ../../foundation/pwr_electronics/+bridges_ssc/         the 27 bridge components, WRITTEN BY THIS
+%         FUNCTION from the switch cells (their parameter sections are copied), the clamp parameters
+%         of the families below and the topology rules below: change a cell or this function, not
+%         the bridge files
+%     private/bridge_meas_ideal.m, private/bridge_meas_2th.m, private/bridge_meas_2th_npc.m  code of
+%         the MATLAB Function blocks
 %   ssc_build compiles the package into ../../foundation/pwr_electronics/bridges_ssc_lib.slx; it needs
 %   library/foundation/semiconductors (igbt_simple_2th, mos_simple_2th) on the path, added here when
 %   missing (with library/foundation/pwr_electronics). Commit the .ssc files, bridges_ssc_lib.slx and the
-%   18 libraries together.
+%   27 libraries together.
 %
 %   Library <topology>/<name>.slx, one masked block <name> (block name = file name), inside:
 %     gate_commands (Inport) -> Bus Selector (gate signals Q1..Qn) -> Mux -> gates (Simulink-PS
 %       Converter, dimensionless) -> input G of power_stage
 %     power_stage: Simscape block of the component bridges_ssc.<name> (library link to bridges_ssc_lib),
 %       every parameter set to a mask variable
-%     output M of power_stage -> meas (PS-Simulink Converter, dimensionless) -> bridge_meas_ideal or
-%       bridge_meas_2th (MATLAB Function, inherited sample time) -> Demux -> Bus Creator (one named
-%       element per measurement) -> m (Outport)
+%     output M of power_stage -> meas (PS-Simulink Converter, dimensionless) -> bridge_meas_ideal,
+%       bridge_meas_2th or bridge_meas_2th_npc (MATLAB Function, inherited sample time) -> Demux ->
+%       Bus Creator (one named element per measurement) -> m (Outport)
 %     Connection Ports udc(+), [np], udc(-) (left) and the ac terminals (right) on the nodes of power_stage
 %   The mask parameters (names, prompts, defaults, groups), the ports, the elements of the bus m, the
-%   icon and the Help are the ones of the former Simulink bridges, so the models that link the blocks
-%   keep working. Each library is built from scratch: the existing .slx is replaced.
+%   icon and the Help of the two-level and T-type bridges are the ones of the former Simulink bridges,
+%   so the models that link the blocks keep working; the NPC bridges have the ports and the gate bus of
+%   the T-type bridges, the mask of the T-type bridges plus the group Clamp diodes (2th families) and
+%   the clamp diode measurements at the end of the bus m. Each library is built from scratch: the
+%   existing .slx is replaced.
 
     if nargin < 1
         step = 'all';
@@ -57,19 +68,23 @@ function update_semiconductors_bridges(step)
         fprintf('added to the path: %s\n', pe);
     end
 
-    T = topologies();
-    F = families();
+    T  = topologies();
+    Lv = levels();
+    F  = families();
 
-    % ---- 1. the 18 bridge components and ssc_build
+    % ---- 1. the 27 bridge components and ssc_build
     if any(strcmp(step, {'all', 'ssc'}))
         for f = 1:numel(F)
             cellfile = fullfile(pkgdir, '+cells', [F(f).cell '.ssc']);
             [secs, pnames] = cell_parameters(fileread(cellfile));
             check_mapping(F(f), pnames, cellfile);
+            clampfile = fullfile(pkgdir, '+cells', [F(f).clamp.cell '.ssc']);
+            [~, cnames] = cell_parameters(fileread(clampfile));
+            check_clamp(F(f), cnames, pnames, clampfile);
             for t = 1:numel(T)
-                for ttype = [false true]
-                    name = bridge_name(T(t), ttype, F(f));
-                    write_if_changed(fullfile(pkgdir, [name '.ssc']), bridge_ssc(T(t), ttype, F(f), secs, pnames));
+                for l = 1:numel(Lv)
+                    name = bridge_name(T(t), Lv(l), F(f));
+                    write_if_changed(fullfile(pkgdir, [name '.ssc']), bridge_ssc(T(t), Lv(l), F(f), secs, pnames));
                 end
             end
         end
@@ -83,7 +98,7 @@ function update_semiconductors_bridges(step)
         fprintf('ssc_build %s -> %s\n', pkg, fullfile(pe, [ssclib '.slx']));
     end
 
-    % ---- 2. the 18 libraries
+    % ---- 2. the 27 libraries
     if any(strcmp(step, {'all', 'slx'}))
         assert(exist(ssclib, 'file') == 4, ['update_semiconductors_bridges: %s.slx not found on the path: ' ...
             'run update_semiconductors_bridges(''ssc'') first'], ssclib);
@@ -91,12 +106,12 @@ function update_semiconductors_bridges(step)
         blks = find_system(ssclib, 'LookUnderMasks', 'all', 'FollowLinks', 'on', 'BlockType', 'SimscapeBlock');
         cps  = cellfun(@(b) get_param(b, 'ComponentPath'), blks, 'UniformOutput', false);
         for t = 1:numel(T)
-            for ttype = [false true]
+            for l = 1:numel(Lv)
                 for f = 1:numel(F)
-                    name = bridge_name(T(t), ttype, F(f));
+                    name = bridge_name(T(t), Lv(l), F(f));
                     k = find(strcmp(cps, [pkg '.' name]), 1);
                     assert(~isempty(k), 'update_semiconductors_bridges: block of %s.%s not found in %s', pkg, name, ssclib);
-                    build_library(here, T(t), ttype, F(f), blks{k}, pkg);
+                    build_library(here, T(t), Lv(l), F(f), blks{k}, pkg);
                 end
             end
         end
@@ -115,6 +130,19 @@ function T = topologies()
         'legs',  {1, 2, 3}, ...
         'ac',    {{'u'}, {'uac(+)', 'uac(-)'}, {'u', 'v', 'w'}}, ...
         'acn',   {{'u'}, {'acp', 'acm'}, {'u', 'v', 'w'}});
+end
+
+function Lv = levels()
+%LEVELS  Bridge levels: name (in the block names), titles, switching devices and clamp diodes per leg,
+%   dc ports (block labels, left side, top to bottom).
+    Lv = struct( ...
+        'name',  {'two_level', 'three_level_ttype', 'three_level_npc'}, ...
+        'title', {'two-level', 'three-level T-type', 'three-level NPC'}, ...
+        'Title', {'Two-Level', 'T-Type', 'NPC'}, ...
+        'icon',  {'2 levels', 'T-type 3 levels', 'NPC 3 levels'}, ...
+        'nsw',   {2, 4, 4}, ...
+        'ncl',   {0, 0, 2}, ...
+        'dc',    {{'udc(+)', 'udc(-)'}, {'udc(+)', 'np', 'udc(-)'}, {'udc(+)', 'np', 'udc(-)'}});
 end
 
 function F = families()
@@ -136,8 +164,27 @@ function F = families()
         sprintf('diode_current_Q%d', k), sprintf('diode_ploss_Q%d', k), sprintf('diode_JH_temp_Q%d', k), ...
         sprintf('diode_HA_temp_Q%d', k)};
 
+    % clamp diodes of the NPC bridges. clamp.params: mask parameters of the group Clamp diodes, as
+    % params (the component parameter is declared in the bridge component); clamp.args: {parameter of
+    % the clamp cell, expression of parameters of the bridge component}.
+    clamp_th_params = @(vf, rd, err, jh, p_vf, p_rd, p_err) { ...
+        'v_gamma_clamp_m', p_vf,  vf,  'Vf_cl',  'V';
+        'rd_on_clamp_m',   p_rd,  rd,  'Rd_cl',  'mOhm';
+        'Err_clamp_m',     p_err, err, 'Err_cl', 'mJ';
+        'rth_clamp_JH_m',  'Thermal resistance junction-heatsink, clamp diode die [K/W]', jh,     'Rth_jh_cl', 'K/W';
+        'rth_clamp_HA_m',  'Thermal resistance heatsink-ambient, clamp diode die [K/W]',  '0.05', 'Rth_ha_cl', 'K/W'};
+    clamp_th_desc = ['Clamp diodes D1..D2L, two per leg between np and the inner nodes of the leg: ' ...
+        'loss-oriented diodes (knee + slope, recovery energy scaled from one datasheet point at Ic_ref, ' ...
+        'Vdc_ref and charged when the commutation reverse biases the diode) with RC snubber and their own ' ...
+        'thermal network; the group Clamp diodes holds their conduction, recovery and thermal resistance ' ...
+        'data, the other parameters are those of the switch cells. Bus m, after the devices, per clamp ' ...
+        'diode k: clamp_current (forward), clamp_voltage (reverse), clamp_ploss, clamp_JH_temp, ' ...
+        'clamp_HA_temp.'];
+    sigcl_th = @(k) {sprintf('clamp_current_D%d', k), sprintf('clamp_voltage_D%d', k), ...
+        sprintf('clamp_ploss_D%d', k), sprintf('clamp_JH_temp_D%d', k), sprintf('clamp_HA_temp_D%d', k)};
+
     F = struct('name', {}, 'short', {}, 'Title', {}, 'cell', {}, 'ports', {}, 'nout', {}, 'mfun', {}, ...
-               'mfun_params', {}, 'sigs', {}, 'params', {}, 'groups', {}, 'description', {});
+               'mfun_params', {}, 'sigs', {}, 'params', {}, 'groups', {}, 'description', {}, 'clamp', {});
 
     F(1).name  = 'ideal_switch';
     F(1).short = 'ideal switch';
@@ -161,6 +208,14 @@ function F = families()
         'command is above Vth) with antiparallel piecewise-linear diode and RC snubber. No losses are ' ...
         'computed; the cell measures the device current (positive from collector/drain to emitter/source, ' ...
         'diode current negative) and the device voltage. Bus m: switch_current_Qk, switch_voltage_Qk.'];
+    F(1).clamp = struct('cell', 'ideal_clamp_diode_cell', 'nout', 2, 'mfun', 'bridge_meas_ideal', ...
+        'sigs', @(k) {sprintf('clamp_current_D%d', k), sprintf('clamp_voltage_D%d', k)}, ...
+        'params', {cell(0, 5)}, ...
+        'args', {{'Vf', 'Vf'; 'Rd', 'Rd'; 'Csn', 'Csn'; 'Rsn', 'Rsn'}}, ...
+        'description', ['Clamp diodes D1..D2L, two per leg between np and the inner nodes of the leg: ' ...
+            'piecewise-linear diodes with the diode forward voltage, diode resistance and RC snubber of the ' ...
+            'switch cells. Bus m, after the devices: clamp_current_Dk (forward current, anode to cathode), ' ...
+            'clamp_voltage_Dk (reverse voltage).']);
 
     F(2).name  = 'mos_simple_2th';
     F(2).short = 'mos_simple_2th';
@@ -213,6 +268,17 @@ function F = families()
         'device k: mosfet_current, mosfet_voltage, mosfet_ploss, mosfet_JH_temp, mosfet_HA_temp, diode_current, ' ...
         'diode_ploss, diode_JH_temp, diode_HA_temp (temperatures are differences in K). Default data: ' ...
         'Wolfspeed CAB450M12XM3.'];
+    F(2).clamp = struct('cell', 'clamp_diode_th_cell', 'nout', 5, 'mfun', 'bridge_meas_2th_npc', ...
+        'sigs', sigcl_th, ...
+        'params', {clamp_th_params('4.5', '0.185', '1.1', '0.116', ...
+            'Clamp diode knee voltage [V]', 'Clamp diode differential resistance [mOhm]', ...
+            'Clamp diode recovery energy at Ic_ref, Vdc_ref [mJ]')}, ...
+        'args', {{'Vf', 'Vf_cl'; 'Rd', 'Rd_cl'; 'Goff', '1/Roff'; 'Err_ref', 'Err_cl'; 'I_ref', 'Iref'; ...
+                  'V_ref', 'Vref'; 'ki', 'ki'; 'kv', 'kv'; 'V_rr_th', 'Vth_off'; 'tau_s', 'tau_s'; ...
+                  'tau_p', 'tau_p'; 'Csn', 'Csn'; 'Rsn', 'Rsn'; 'Rth_jh', 'Rth_jh_cl'; 'Rth_ha', 'Rth_ha_cl'; ...
+                  'Cth_j', 'Cth_j'; 'm_hs', 'm_hs'; 'c_hs', 'c_hs'; 'Tamb', 'Tamb'}}, ...
+        'description', [clamp_th_desc ' Default data of the clamp diodes: the body diode of the ' ...
+            'switches (replace them with the data of the clamp diodes of the module).']);
 
     F(3).name  = 'igbt_simple_2th';
     F(3).short = 'igbt_simple_2th';
@@ -254,20 +320,29 @@ function F = families()
         'device k: igbt_current, igbt_voltage, igbt_ploss, igbt_JH_temp, igbt_HA_temp, diode_current, ' ...
         'diode_ploss, diode_JH_temp, diode_HA_temp (temperatures are differences in K). Default data: ' ...
         'Infineon FF450R17ME4 at 125 degC.'];
+    F(3).clamp = struct('cell', 'clamp_diode_th_cell', 'nout', 5, 'mfun', 'bridge_meas_2th_npc', ...
+        'sigs', sigcl_th, ...
+        'params', {clamp_th_params('0.90', '2.15', '110', '0.152', ...
+            'Clamp diode forward voltage (knee) [V]', 'Clamp diode series resistance (slope) [mOhm]', ...
+            'Clamp diode reverse recovery energy at Ic_ref, Vdc_ref [mJ]')}, ...
+        'args', {{'Vf', 'Vf_cl'; 'Rd', 'Rd_cl'; 'Goff', 'Goff'; 'Err_ref', 'Err_cl'; 'I_ref', 'Ic_ref'; ...
+                  'V_ref', 'Vdc_ref'; 'ki', '1'; 'kv', '1'; 'V_rr_th', 'V_rr_th'; 'tau_s', 'tau_s'; ...
+                  'tau_p', 'tau_p'; 'Csn', 'Csn'; 'Rsn', 'Rsn'; 'Rth_jh', 'Rth_jh_cl'; 'Rth_ha', 'Rth_ha_cl'; ...
+                  'Cth_j', 'Cth_j'; 'm_hs', 'm_hs'; 'c_hs', 'c_hs'; 'Tamb', 'Tamb'}}, ...
+        'description', [clamp_th_desc ' Default data of the clamp diodes: the free-wheeling diode of ' ...
+            'the switches (replace them with the data of the clamp diodes of the module).']);
 end
 
-function name = bridge_name(T, ttype, F)
-    if ttype
-        lvl = 'three_level_ttype';
-    else
-        lvl = 'two_level';
-    end
-    name = sprintf('%s_%s_%s', T.name, lvl, F.name);
+function name = bridge_name(T, Lv, F)
+    name = sprintf('%s_%s_%s', T.name, Lv.name, F.name);
 end
 
-function sel = gate_signals(T, ttype)
+function sel = gate_signals(T, Lv)
 %GATE_SIGNALS  Elements of the bus gate_commands read by the Bus Selector, in device order Q1..Qn.
-    if ~ttype
+%   The NPC bridges read the bus of the T-type bridges: the three-level modulators of
+%   masked_models/modulators give per leg P = Q1 + Q2, O = Q2 + Q3, N = Q3 + Q4 (Q1 / Q3 and Q2 / Q4
+%   complementary), the switching states of both topologies.
+    if Lv.nsw == 2
         sel = arrayfun(@(k) sprintf('gate_cmd_Q%d', k), 1:2*T.legs, 'UniformOutput', false);
     elseif T.legs == 1
         sel = arrayfun(@(k) sprintf('cmd_gate_Q%d', k), 1:4, 'UniformOutput', false);
@@ -326,34 +401,64 @@ function check_mapping(F, pnames, cellfile)
         cellfile, strjoin(missing, ', '), strjoin(extra, ', '));
 end
 
-function txt = bridge_ssc(T, ttype, F, secs, pnames)
-%BRIDGE_SSC  Source of the bridge component: nodes, gate input G, measurement output M, the parameters
-%   of the cell, an array of cells Q(1..n) and the connections of the topology.
-    name = bridge_name(T, ttype, F);
-    legs = T.legs;
-    if ttype
-        ndev  = 4*legs;
-        lvlT  = 'T-Type';
-        lvlt  = 'three-level T-type';
-    else
-        ndev  = 2*legs;
-        lvlT  = 'Two-Level';
-        lvlt  = 'two-level';
+function check_clamp(F, cnames, pnames, cellfile)
+%CHECK_CLAMP  Every parameter of the clamp diode cell is set by exactly one argument, the arguments use
+%   only parameters of the bridge component (those of the switch cell and the clamp parameters of the
+%   mask), and the clamp parameters and mask variables are new names.
+    set_ = F.clamp.args(:, 1)';
+    missing = setdiff(cnames, set_);
+    extra   = setdiff(set_, cnames);
+    assert(isempty(missing) && isempty(extra) && numel(unique(set_)) == numel(set_), ...
+        'update_semiconductors_bridges: parameters of %s not set: %s; arguments without parameter: %s', ...
+        cellfile, strjoin(missing, ', '), strjoin(extra, ', '));
+    cl = F.clamp.params(:, 4)';
+    assert(isempty(intersect(cl, pnames)) && isempty(intersect(F.clamp.params(:, 1), F.params(:, 1))), ...
+        'update_semiconductors_bridges: clamp parameters of %s already used by the switch cell or the mask', F.name);
+    known = [pnames, cl];
+    for k = 1:size(F.clamp.args, 1)
+        ids = regexp(F.clamp.args{k, 2}, '[A-Za-z]\w*', 'match');
+        bad = setdiff(ids, known);
+        assert(isempty(bad), ['update_semiconductors_bridges: argument %s = %s of %s uses %s, not a ' ...
+            'parameter of the bridge'], F.clamp.args{k, 1}, F.clamp.args{k, 2}, cellfile, strjoin(bad, ', '));
     end
-    nsig = ndev*F.nout;
+end
+
+function txt = bridge_ssc(T, Lv, F, secs, pnames)
+%BRIDGE_SSC  Source of the bridge component: nodes, gate input G, measurement output M, the parameters
+%   of the cells, an array of switch cells Q(1..n), in the NPC bridges an array of clamp diode cells
+%   D(1..2L), and the connections of the topology.
+    name  = bridge_name(T, Lv, F);
+    legs  = T.legs;
+    ttype = strcmp(Lv.name, 'three_level_ttype');
+    npc   = strcmp(Lv.name, 'three_level_npc');
+    ndev  = Lv.nsw*legs;
+    ncl   = Lv.ncl*legs;
+    nsig  = ndev*F.nout;
+    if npc
+        nsig = nsig + ncl*F.clamp.nout;
+    end
     pC = F.ports{1};
     pE = F.ports{2};
-    sel = gate_signals(T, ttype);
+    sel = gate_signals(T, Lv);
 
     L = mit_header();
     L{end + 1} = '';
     L{end + 1} = sprintf('component %s', name);
-    L{end + 1} = sprintf('%% %s %s %s', T.Title, lvlT, F.Title);
+    L{end + 1} = sprintf('%% %s %s %s', T.Title, Lv.Title, F.Title);
     L{end + 1} = sprintf('%% Power stage of the masked block %s of', name);
-    L{end + 1} = sprintf('%% masked_models/semiconductors_bridges/%s: %s %s of %d cells', T.name, lvlt, T.title, ndev);
-    L{end + 1} = sprintf('%% bridges_ssc.cells.%s, all with the same parameters.', F.cell);
+    L{end + 1} = sprintf('%% masked_models/semiconductors_bridges/%s: %s %s of %d cells', T.name, Lv.title, T.title, ndev);
+    if npc
+        L{end + 1} = sprintf('%% bridges_ssc.cells.%s, all with the same parameters, and %d clamp', F.cell, ncl);
+        L{end + 1} = sprintf('%% diode cells bridges_ssc.cells.%s.', F.clamp.cell);
+    else
+        L{end + 1} = sprintf('%% bridges_ssc.cells.%s, all with the same parameters.', F.cell);
+    end
     L{end + 1} = '%';
-    L{end + 1} = '% Devices, collector (drain) -> emitter (source):';
+    if npc
+        L{end + 1} = '% Devices, collector (drain) -> emitter (source), and clamp diodes, anode -> cathode:';
+    else
+        L{end + 1} = '% Devices, collector (drain) -> emitter (source):';
+    end
     for l = 1:legs
         ac = T.ac{l};
         if ttype
@@ -362,6 +467,15 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
             L{end + 1} = sprintf('%%   Q%-2d np -> common emitter of the neutral pair of leg %s', b + 2, ac);
             L{end + 1} = sprintf('%%   Q%-2d %s -> common emitter of the neutral pair of leg %s', b + 3, ac, ac);
             L{end + 1} = sprintf('%%   Q%-2d %s -> udc(-)', b + 4, ac);
+        elseif npc
+            b = 4*(l - 1);
+            d = 2*(l - 1);
+            L{end + 1} = sprintf('%%   Q%-2d udc(+) -> upper inner node of leg %s', b + 1, ac);
+            L{end + 1} = sprintf('%%   Q%-2d upper inner node of leg %s -> %s', b + 2, ac, ac);
+            L{end + 1} = sprintf('%%   Q%-2d %s -> lower inner node of leg %s', b + 3, ac, ac);
+            L{end + 1} = sprintf('%%   Q%-2d lower inner node of leg %s -> udc(-)', b + 4, ac);
+            L{end + 1} = sprintf('%%   D%-2d np -> upper inner node of leg %s (clamp diode)', d + 1, ac);
+            L{end + 1} = sprintf('%%   D%-2d lower inner node of leg %s -> np (clamp diode)', d + 2, ac);
         else
             b = 2*(l - 1);
             L{end + 1} = sprintf('%%   Q%-2d udc(+) -> %s', b + 1, ac);
@@ -373,7 +487,14 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
         ndev, ndev, sel{1}, sel{end});
     L{end + 1} = '% bus gate_commands of the masked block).';
     L{end + 1} = sprintf('%% Output M [%dx1], dimensionless: the %d values of the cell (output M of', nsig, F.nout);
-    L{end + 1} = sprintf('%% bridges_ssc.cells.%s) of Q1, then of Q2, ..., Q%d.', F.cell, ndev);
+    if npc
+        L{end + 1} = sprintf('%% bridges_ssc.cells.%s) of Q1, then of Q2, ..., Q%d, then the %d values', F.cell, ndev, ...
+            F.clamp.nout);
+        L{end + 1} = sprintf('%% of the clamp diode cell (output M of bridges_ssc.cells.%s) of D1, ..., D%d.', ...
+            F.clamp.cell, ncl);
+    else
+        L{end + 1} = sprintf('%% bridges_ssc.cells.%s) of Q1, then of Q2, ..., Q%d.', F.cell, ndev);
+    end
     L{end + 1} = '%';
     L{end + 1} = '% Written by update_semiconductors_bridges.m (masked_models/semiconductors_bridges):';
     L{end + 1} = '% change the cell or that function, not this file.';
@@ -382,7 +503,7 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
     % ---- ports
     L{end + 1} = '  nodes';
     L{end + 1} = '    dcp = foundation.electrical.electrical; % udc(+):left';
-    if ttype
+    if numel(Lv.dc) == 3
         L{end + 1} = '    np  = foundation.electrical.electrical; % np:left';
     end
     L{end + 1} = '    dcm = foundation.electrical.electrical; % udc(-):left';
@@ -399,12 +520,27 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
     L{end + 1} = sprintf('    M = {zeros(%d, 1), ''1''}; %% M:right', nsig);
     L{end + 1} = '  end';
 
-    % ---- parameters of the cell
+    % ---- parameters of the cell (and of the clamp diodes)
     for s = 1:numel(secs)
         L{end + 1} = ''; %#ok<AGROW>
         L{end + 1} = ['  ' secs(s).header]; %#ok<AGROW>
         L = [L, secs(s).body(:)']; %#ok<AGROW>
         L{end + 1} = '  end'; %#ok<AGROW>
+    end
+    if npc && ~isempty(F.clamp.params)
+        P = F.clamp.params;
+        wn = max(cellfun(@numel, P(:, 4)));
+        wv = max(cellfun(@numel, P(:, 3)));
+        wu = max(cellfun(@numel, P(:, 5))) + 2;
+        L{end + 1} = '';
+        L{end + 1} = '  parameters';
+        L{end + 1} = '    % --- clamp diodes ---';
+        fmt = sprintf('    %%-%ds = {%%-%ds %%-%ds}; %%%% %%s', wn, wv + 1, wu);
+        for k = 1:size(P, 1)
+            L{end + 1} = sprintf(fmt, P{k, 4}, [P{k, 3} ','], ['''' P{k, 5} ''''], ...
+                regexprep(P{k, 2}, '\s*\[[^\]]*\]$', '')); %#ok<AGROW>
+        end
+        L{end + 1} = '  end';
     end
 
     % ---- cells
@@ -416,6 +552,17 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
     L = [L, wrap_list(head, args, ');', 100)];
     L{end + 1} = '    end';
     L{end + 1} = '  end';
+    if npc
+        cargs = cellfun(@(p, e) sprintf('%s = %s', p, e), F.clamp.args(:, 1)', F.clamp.args(:, 2)', ...
+            'UniformOutput', false);
+        head = sprintf('      D(k) = bridges_ssc.cells.%s(', F.clamp.cell);
+        L{end + 1} = '';
+        L{end + 1} = sprintf('  for k = 1:%d', ncl);
+        L{end + 1} = '    components (ExternalAccess = observe)';
+        L = [L, wrap_list(head, cargs, ');', 100)];
+        L{end + 1} = '    end';
+        L{end + 1} = '  end';
+    end
     L{end + 1} = '';
     L{end + 1} = sprintf('  for k = 1:%d', ndev);
     L{end + 1} = '    connections';
@@ -426,6 +573,7 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
 
     % ---- topology
     q = @(k, p) sprintf('Q(%d).%s', k, p);
+    dd = @(k, p) sprintf('D(%d).%s', k, p);
     L{end + 1} = '  connections';
     if ttype
         b = 4*(0:legs - 1);
@@ -442,6 +590,26 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
             L{end + 1} = sprintf('    connect(%s, %s);   %% common emitter of Q%d and Q%d', ...
                 q(x + 2, pE), q(x + 3, pE), x + 2, x + 3); %#ok<AGROW>
         end
+    elseif npc
+        b = 4*(0:legs - 1);
+        d = 2*(0:legs - 1);
+        L = [L, wrap_list('    connect(dcp, ', arrayfun(@(x) q(x + 1, pC), b, 'UniformOutput', false), ...
+            ');   % Q1 of each leg', 100)];
+        L = [L, wrap_list('    connect(dcm, ', arrayfun(@(x) q(x + 4, pE), b, 'UniformOutput', false), ...
+            ');   % Q4 of each leg', 100)];
+        npn = reshape([arrayfun(@(x) dd(x + 1, 'A'), d, 'UniformOutput', false); ...
+                       arrayfun(@(x) dd(x + 2, 'K'), d, 'UniformOutput', false)], 1, []);
+        L = [L, wrap_list('    connect(np, ', npn, ');    % clamp diodes of each leg', 100)];
+        for l = 1:legs
+            x = b(l);
+            y = d(l);
+            L{end + 1} = sprintf('    connect(%s, %s, %s);   %% leg %s: Q%d, Q%d', T.acn{l}, ...
+                q(x + 2, pE), q(x + 3, pC), T.ac{l}, x + 2, x + 3); %#ok<AGROW>
+            L{end + 1} = sprintf('    connect(%s, %s, %s);   %% upper inner node of leg %s: Q%d, Q%d, D%d', ...
+                q(x + 1, pE), q(x + 2, pC), dd(y + 1, 'K'), T.ac{l}, x + 1, x + 2, y + 1); %#ok<AGROW>
+            L{end + 1} = sprintf('    connect(%s, %s, %s);   %% lower inner node of leg %s: Q%d, Q%d, D%d', ...
+                q(x + 3, pE), q(x + 4, pC), dd(y + 2, 'A'), T.ac{l}, x + 3, x + 4, y + 2); %#ok<AGROW>
+        end
     else
         b = 2*(0:legs - 1);
         L = [L, wrap_list('    connect(dcp, ', arrayfun(@(x) q(x + 1, pC), b, 'UniformOutput', false), ...
@@ -454,8 +622,11 @@ function txt = bridge_ssc(T, ttype, F, secs, pnames)
                 q(x + 1, pE), q(x + 2, pC), T.ac{l}, x + 1, x + 2); %#ok<AGROW>
         end
     end
-    L = [L, wrap_list('    connect([', arrayfun(@(k) q(k, 'M'), 1:ndev, 'UniformOutput', false), ...
-        '], M);', 100, '; ')];
+    outs = arrayfun(@(k) q(k, 'M'), 1:ndev, 'UniformOutput', false);
+    if npc
+        outs = [outs, arrayfun(@(k) dd(k, 'M'), 1:ncl, 'UniformOutput', false)];
+    end
+    L = [L, wrap_list('    connect([', outs, '], M);', 100, '; ')];
     L{end + 1} = '  end';
     L{end + 1} = 'end';
     txt = [strjoin(L, newline) newline];
@@ -530,23 +701,31 @@ end
 % ======================================================================================================
 %  Simulink: the masked libraries
 % ======================================================================================================
-function build_library(here, T, ttype, F, ssc_src, pkg)
-    name = bridge_name(T, ttype, F);
+function build_library(here, T, Lv, F, ssc_src, pkg)
+    name = bridge_name(T, Lv, F);
     lib  = name;
     blk  = [lib '/' name];
     file = fullfile(here, T.name, [lib '.slx']);
     legs = T.legs;
-    if ttype
-        ndev = 4*legs;
-        dc   = {'udc(+)', 'np', 'udc(-)'};
-    else
-        ndev = 2*legs;
-        dc   = {'udc(+)', 'udc(-)'};
-    end
+    npc  = strcmp(Lv.name, 'three_level_npc');
+    ndev = Lv.nsw*legs;
+    ncl  = Lv.ncl*legs;
+    dc   = Lv.dc;
+    P    = F.params;                % mask parameters: {variable, prompt, default, component parameter, unit}
+    G    = F.groups;
+    mfun = F.mfun;
     nsig = ndev*F.nout;
+    if npc
+        P    = [P; F.clamp.params];
+        if ~isempty(F.clamp.params)
+            G = [G; {'Clamp diodes', F.clamp.params(:, 1)'}];
+        end
+        mfun = F.clamp.mfun;
+        nsig = nsig + ncl*F.clamp.nout;
+    end
     ndc  = numel(dc);
     nac  = numel(T.ac);
-    src  = fullfile(here, 'private', [F.mfun '.m']);
+    src  = fullfile(here, 'private', [mfun '.m']);
     assert(exist(src, 'file') == 2, 'update_semiconductors_bridges: %s not found', src);
 
     if bdIsLoaded(lib)
@@ -563,8 +742,8 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
     % ---- power stage: every parameter of the component from the mask
     hps = max(220, 60*max(ndc + 1, nac + 1));
     ps = add_block(ssc_src, [blk '/power_stage'], 'Position', [420 60 600 60 + hps]);
-    for k = 1:size(F.params, 1)
-        set_param(ps, F.params{k, 4}, F.params{k, 1}, [F.params{k, 4} '_unit'], F.params{k, 5});
+    for k = 1:size(P, 1)
+        set_param(ps, P{k, 4}, P{k, 1}, [P{k, 4} '_unit'], P{k, 5});
     end
     ph_ps = get_param(ps, 'PortHandles');
     assert(numel(ph_ps.LConn) == ndc + 1 && numel(ph_ps.RConn) == nac + 1, ...
@@ -573,22 +752,22 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
     yG = port_y(ph_ps.LConn(end));
     yM = port_y(ph_ps.RConn(end));
 
-    % ---- gates: bus -> vector -> physical signal
+    % ---- gates: bus -> vector -> physical signal (positions set after the port counts, which resize)
     hsel = max(60, 24*ndev);
     gin = add_block('built-in/Inport', [blk '/gate_commands'], 'Port', '1', ...
-        'Position', [30 yG - 7 60 yG + 7]);
-    bs  = add_block('simulink/Signal Routing/Bus Selector', [blk '/Bus Selector'], ...
-        'Position', [120 yG - hsel/2 125 yG + hsel/2]);
-    set_param(bs, 'OutputSignals', strjoin(gate_signals(T, ttype), ','));
-    mux = add_block('built-in/Mux', [blk '/gates_mux'], 'Inputs', num2str(ndev), 'DisplayOption', 'bar', ...
-        'Position', [220 yG - hsel/2 225 yG + hsel/2]);
+        'Position', [10 yG - 7 40 yG + 7]);
+    bs  = add_block('simulink/Signal Routing/Bus Selector', [blk '/Bus Selector']);
+    set_param(bs, 'OutputSignals', strjoin(gate_signals(T, Lv), ','));
+    set_param(bs, 'Position', [120 yG - hsel/2 125 yG + hsel/2]);
+    mux = add_block('built-in/Mux', [blk '/gates_mux'], 'Inputs', num2str(ndev), 'DisplayOption', 'bar');
+    set_param(mux, 'Position', [220 yG - hsel/2 225 yG + hsel/2]);
     gps = add_block('nesl_utility/Simulink-PS Converter', [blk '/gates'], 'Position', [300 yG - 8 330 yG + 8]);
     set_param(gps, 'Unit', '1', 'FilteringAndDerivatives', 'provide');
 
     % ---- measurements: physical signal -> MATLAB Function -> bus m
     meas = add_block('nesl_utility/PS-Simulink Converter', [blk '/meas'], 'Position', [690 yM - 8 720 yM + 8]);
     set_param(meas, 'Unit', '1');
-    mf = [blk '/' F.mfun];
+    mf = [blk '/' mfun];
     add_block('simulink/User-Defined Functions/MATLAB Function', mf, 'Position', [790 yM - 30 930 yM + 30]);
     cfg = get_param(mf, 'MATLABFunctionConfiguration');
     cfg.FunctionScript = fileread(src);
@@ -607,13 +786,14 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
             delete(alld(k));
         end
     end
-    hbc = max(80, 14*nsig);
-    ytop = yM - hbc/2;
-    dmx = add_block('built-in/Demux', [blk '/meas_demux'], 'Outputs', num2str(nsig), 'DisplayOption', 'bar', ...
-        'Position', [1000 ytop 1005 ytop + hbc]);
-    bc  = add_block('simulink/Signal Routing/Bus Creator', [blk '/m_bus'], 'Inputs', num2str(nsig), ...
-        'Position', [1260 ytop 1265 ytop + hbc]);
-    mout = add_block('built-in/Outport', [blk '/m'], 'Port', '1', 'Position', [1340 yM - 7 1370 yM + 7]);
+    % Demux and Bus Creator: 21 px per element, room for the element name on each line
+    hbc  = max(80, 21*nsig);
+    ytop = yM - floor(hbc/2);
+    dmx = add_block('built-in/Demux', [blk '/meas_demux'], 'Outputs', num2str(nsig), 'DisplayOption', 'bar');
+    set_param(dmx, 'Position', [1000 ytop 1005 ytop + hbc]);
+    bc  = add_block('simulink/Signal Routing/Bus Creator', [blk '/m_bus'], 'Inputs', num2str(nsig));
+    set_param(bc, 'Position', [1260 ytop 1265 ytop + hbc]);
+    mout = add_block('built-in/Outport', [blk '/m'], 'Port', '1', 'Position', [1350 yM - 7 1380 yM + 7]);
 
     % ---- connection ports: dc on the left, ac on the right (numbers over all the physical ports)
     cps_l = zeros(1, ndc);
@@ -646,14 +826,18 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
     add_line(blk, ph_ps.RConn(nac + 1), ph_me.LConn(1), 'autorouting', 'on');
     add_line(blk, ph_me.Outport(1), ph_mf.Inport(1));
     add_line(blk, ph_mf.Outport(1), ph_dm.Inport(1));
-    j = 0;
+    names = {};
     for k = 1:ndev
-        names = F.sigs(k);
-        for s = 1:F.nout
-            j = j + 1;
-            h = add_line(blk, ph_dm.Outport(j), ph_bc.Inport(j));
-            set_param(h, 'Name', names{s});
-        end
+        names = [names, F.sigs(k)]; %#ok<AGROW>
+    end
+    for k = 1:ncl
+        names = [names, F.clamp.sigs(k)]; %#ok<AGROW>
+    end
+    assert(numel(names) == nsig, 'update_semiconductors_bridges: %d bus element names for %d measurements', ...
+        numel(names), nsig);
+    for j = 1:nsig
+        h = add_line(blk, ph_dm.Outport(j), ph_bc.Inport(j));
+        set_param(h, 'Name', names{j});
     end
     h = add_line(blk, ph_bc.Outport(1), port1(mout, 'Inport'));
     set_param(h, 'Name', 'm');
@@ -667,28 +851,26 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
     % ---- mask
     mk = Simulink.Mask.create(blk);
     mk.Type = name;
-    if ttype
-        lvl_txt = 'three-level T-type';
-        mod_txt = 'three-level';
-    else
-        lvl_txt = 'two-level';
+    if Lv.nsw == 2
         mod_txt = 'two-level';
+    else
+        mod_txt = 'three-level';
     end
-    mk.Description = sprintf(['%s, %s, %s devices. %s Ports: gate_commands (bus from the %s PWM modulators ' ...
+    if npc
+        cl_txt = [' ' F.clamp.description];
+    else
+        cl_txt = '';
+    end
+    mk.Description = sprintf(['%s, %s, %s devices. %s%s Ports: gate_commands (bus from the %s PWM modulators ' ...
         'of masked_models/modulators), m (measurement bus), left dc terminals %s, right ac terminals %s. ' ...
         'Device numbering: see %s/README.md. Inside: the Simscape language component %s.%s (all the cells ' ...
         'of the bridge, library/foundation/pwr_electronics/+%s) and the MATLAB Function %s (measurements, ' ...
         'source private/%s.m), built by update_semiconductors_bridges.m.'], ...
-        [upper(T.title(1)) T.title(2:end)], lvl_txt, F.short, F.description, mod_txt, strjoin(dc, ' / '), ...
-        strjoin(T.ac, ' / '), T.name, pkg, name, pkg, F.mfun, F.mfun);
+        [upper(T.title(1)) T.title(2:end)], Lv.title, F.short, F.description, cl_txt, mod_txt, strjoin(dc, ' / '), ...
+        strjoin(T.ac, ' / '), T.name, pkg, name, pkg, mfun, mfun);
     mk.Help = sprintf(['web(''https://github.com/pwr-control/library/blob/dev/library/masked_models/' ...
         'semiconductors_bridges/%s/README.md'', ''-browser'')'], T.name);
-    if ttype
-        lvl_icon = 'T-type 3 levels';
-    else
-        lvl_icon = '2 levels';
-    end
-    icon = ['disp(sprintf(''' T.title '\n' lvl_icon '\n' F.short '''))' newline ...
+    icon = ['disp(sprintf(''' T.title '\n' Lv.icon '\n' F.short '''))' newline ...
             'port_label(''input'', 1, ''gate_commands'')' newline ...
             'port_label(''output'', 1, ''m'')' newline];
     for k = 1:ndc
@@ -698,8 +880,8 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
         icon = [icon sprintf('port_label(''RConn'', %d, ''%s'')\n', k, T.ac{k})]; %#ok<AGROW>
     end
     mk.Display = icon;
-    gname = cell(1, size(F.groups, 1));
-    for g = 1:size(F.groups, 1)
+    gname = cell(1, size(G, 1));
+    for g = 1:size(G, 1)
         if g == 1
             gname{g} = 'ParameterGroupVar';
         else
@@ -709,18 +891,18 @@ function build_library(here, T, ttype, F, ssc_src, pkg)
         if isempty(ctrl)
             ctrl = mk.addDialogControl('group', gname{g});
         end
-        ctrl.Prompt = F.groups{g, 1};
+        ctrl.Prompt = G{g, 1};
     end
-    for k = 1:size(F.params, 1)
-        g = find(cellfun(@(c) any(strcmp(c, F.params{k, 1})), F.groups(:, 2)), 1);
-        assert(~isempty(g), 'update_semiconductors_bridges: mask parameter %s in no group', F.params{k, 1});
-        mk.addParameter('Type', 'edit', 'Name', F.params{k, 1}, 'Prompt', F.params{k, 2}, ...
-            'Value', F.params{k, 3}, 'Container', gname{g});
+    for k = 1:size(P, 1)
+        g = find(cellfun(@(c) any(strcmp(c, P{k, 1})), G(:, 2)), 1);
+        assert(~isempty(g), 'update_semiconductors_bridges: mask parameter %s in no group', P{k, 1});
+        mk.addParameter('Type', 'edit', 'Name', P{k, 1}, 'Prompt', P{k, 2}, ...
+            'Value', P{k, 3}, 'Container', gname{g});
     end
 
     save_system(lib, file);
     close_system(lib, 0);
-    fprintf('%-52s %3d devices, %3d bus elements -> %s\n', name, ndev, nsig, file);
+    fprintf('%-52s %3d devices, %3d bus elements -> %s\n', name, ndev + ncl, nsig, file);
 end
 
 % ------------------------------------------------------------------------------------------------------
