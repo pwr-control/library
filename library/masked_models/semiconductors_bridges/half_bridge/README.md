@@ -67,7 +67,7 @@ clamp diode blocks Vdc/2. Same gate bus as the T-type leg (`cmd_gate_Q1..Q4`, su
 three-level modulators switch one complementary pair at a time with dead time (Q1/Q3 with Q2 on in
 the positive half wave, Q2/Q4 with Q3 on in the negative one) and never go directly between P and
 N, which is what the NPC leg needs: the outer device of a half always turns off before the inner
-one.
+one (true since the correction of the three-level modulators of 2026-12-05).
 
 Where the losses go differs from the T-type leg. For a positive output current in the positive
 half wave the commutation is between Q1 and the clamp diode D1 (with Q2 conducting all the time),

@@ -57,7 +57,16 @@ double-update flag.
 - Carrier-based two-level: `three_phase_pwm_modulator.slx`, `single_phase_pwm_modulator.slx`,
   `half_bridge_PWM_generator_with_TRGO.slx`.
 - Carrier-based three-level: `three_phase_three_levels_PWM_modulator.slx`,
-  `single_phase_three_levels_PWM_modulator.slx`.
+  `single_phase_three_levels_PWM_modulator.slx`. Per leg, `modulator_p` drives the pair Q1/Q3
+  (positive half wave) and `modulator_n` the pair Q4/Q2 (negative half wave), each pair with dead
+  time on both edges. A device is kept on while the other device of its pair cannot turn on in the
+  carrier period: Q3 while m ≤ `dead_time·f` and Q2 while m ≥ −`dead_time·f` (the inner devices
+  stay on over the other half wave and near the zero crossing), Q1 while m > 1 − `dead_time·f` and
+  Q4 while m < −(1 − `dead_time·f`). Before the fix of 2026-12-05 the dead time switched the inner
+  device of the active half wave (Q2 for m > 0, Q3 for m < 0) off for one sample at every carrier
+  peak or valley, so that with the current in phase the leg went from O to N and back (O to P for
+  m < 0) once per period, and for |m| > 1 − `dead_time·f` both devices of the conducting path
+  turned off together.
 - Space vector: `SV_pattern_generator_with_global_TRGO.slx`.
 - DAB phase shift: `dab_single_phase_pwm_modulator.slx`,
   `dab_single_phase_pwm_modulator_with_corrections.slx` (two extra correction inputs),

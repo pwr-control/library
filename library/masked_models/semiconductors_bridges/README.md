@@ -119,7 +119,9 @@ D3..D4 for the second, D5..D6 for the third:
 The states are those of the T-type leg (P = Q1 + Q2, O = Q2 + Q3, N = Q3 + Q4), so the NPC
 bridges read the same gate bus as the T-type bridges and are driven by the same modulators. The
 three-level modulators never go directly between P and N and switch one complementary pair at a
-time, so the outer device of a half always turns off before the inner one, as the NPC leg needs.
+time, so the outer device of a half always turns off before the inner one, as the NPC leg needs
+(since their correction of 2026-12-05: before it, above |m| = 1 − `dead_time·f` Q1 and Q2 turned
+off in the same sample at the carrier peak, see the [modulators](../README.md#modulators)).
 Commutations and loss distribution: [half_bridge README](half_bridge/README.md#npc-leg-neutral-point-clamped).
 
 | Bridge                        | Modulator (`../modulators`)                              | Bus elements read from `gate_commands`                                        |
