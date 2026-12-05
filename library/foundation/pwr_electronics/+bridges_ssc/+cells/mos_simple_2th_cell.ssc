@@ -1,0 +1,172 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component mos_simple_2th_cell
+% MOSFET Simple 2th Cell
+% Switch cell of the mos_simple_2th bridges of
+% masked_models/semiconductors_bridges: device mos_simple_2th
+% (library/foundation/semiconductors) with RC snubber between D and S and
+% one thermal network per die. Each network is junction thermal mass ->
+% Rth junction-heatsink -> heatsink thermal mass -> Rth heatsink-ambient ->
+% ambient temperature source, the two masses starting at the ambient
+% temperature. With two_die = 0 the diode losses go to the transistor die
+% and the diode network carries no heat. Same elements, parameters and
+% measurements as the Simulink cells of the former bridges.
+%
+% Gate input g: dimensionless, compared with G_th inside the device (0 / 1
+% logic or the volts of the gate command, e.g. +15 / -10).
+%
+% Initial state (all high priority): snubber discharged, sample-and-hold,
+% loss filter and switching energy states of the device at zero, blocking
+% voltage estimate vbl at 600 V (its default in mos_simple_2th), masses at
+% the ambient temperature. Left free, the states of the device and of the
+% snubber let the initialization pick non-physical values (kA through the
+% snubber, 1e12 J in the switching energy states, junction temperatures of 1e5 K
+% or below 0 K in the first step).
+%
+% Output M [9x1], dimensionless, SI values:
+%   M(1)  channel current, D -> S [A] (negative in synchronous rectification)
+%   M(2)  voltage D - S [V]
+%   M(3)  transistor die losses [W]
+%   M(4)  transistor junction temperature [K]
+%   M(5)  heatsink temperature of the transistor network [K]
+%   M(6)  diode forward current [A], positive when the diode conducts
+%   M(7)  diode die losses [W] (0 with two_die = 0)
+%   M(8)  diode junction temperature [K]
+%   M(9)  heatsink temperature of the diode network [K]
+% The temperatures are absolute: the MATLAB Function of the masked bridges
+% turns them into the differences junction-heatsink and heatsink-ambient.
+
+  nodes
+    D = foundation.electrical.electrical; % D:left
+    S = foundation.electrical.electrical; % S:right
+  end
+
+  inputs
+    g = {0, '1'}; % g:left
+  end
+
+  outputs
+    M = {zeros(9, 1), '1'}; % M:right
+  end
+
+  parameters
+    % --- conduction ---
+    Rds_on   = {2.6,    'mOhm'    }; % On-state resistance at Tj_ref
+    alpha_R  = {0,      '1/K'     }; % Rds_on temperature coefficient (0 disables it)
+    Roff     = {1e7,    'Ohm'     }; % Off-state resistance
+    Vf       = {4.5,    'V'       }; % Diode knee voltage
+    Rd       = {0.185,  'mOhm'    }; % Diode differential resistance
+    two_die  = {0,      '1'       }; % Diode die: 1 = separate die (Hd), 0 = body diode (Ht)
+    % --- gate ---
+    G_th     = {0.5,    '1'       }; % Gate threshold (on when g > G_th)
+    % --- switching energies ---
+    Eon_ref  = {24,     'mJ'      }; % Turn-on energy at Iref, Vref
+    Eoff_ref = {8,      'mJ'      }; % Turn-off energy at Iref, Vref
+    Err_ref  = {1.1,    'mJ'      }; % Diode recovery energy at Iref, Vref
+    Iref     = {450,    'A'       }; % Reference current of the energies
+    Vref     = {600,    'V'       }; % Reference voltage of the energies
+    ki       = {1,      '1'       }; % Current exponent of the energy scaling
+    kv       = {1,      '1'       }; % Voltage exponent of the energy scaling
+    Vth_off  = {50,     'V'       }; % Turn-off / recovery detection threshold
+    Vth_on   = {25,     'V'       }; % Turn-on detection threshold (< Vth_off)
+    V_sm     = {10,     'V'       }; % Smoothing width of the blocking detector
+    % --- numerics and snubber ---
+    tau_s    = {0.1,    'us'      }; % Sample-and-hold time constant (<< dead time)
+    tau_v    = {10,     'us'      }; % Blocking voltage estimator time constant
+    tau_p    = {200,    'us'      }; % Energy-to-power lag time constant (2-5 x Tsw)
+    i_eps    = {1e-3,   'A'       }; % Current smoothing
+    Csn      = {12e-12, 'F'       }; % RC snubber capacitance
+    Rsn      = {2200,   'Ohm'     }; % RC snubber resistance
+    % --- thermal network ---
+    Rth_jh_t = {0.116,  'K/W'     }; % Thermal resistance junction-heatsink, transistor die
+    Rth_ha_t = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, transistor die
+    Rth_jh_d = {0.116,  'K/W'     }; % Thermal resistance junction-heatsink, diode die
+    Rth_ha_d = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, diode die
+    Cth_j    = {0.2,    'J/K'     }; % Junction thermal mass of each die
+    m_hs     = {1,      'kg'      }; % Heatsink mass seen by each die
+    c_hs     = {900,    'J/(kg*K)'}; % Specific heat of the heatsink
+  end
+
+  parameters (Conversion = absolute)
+    Tj_ref   = {398.15, 'K'       }; % Reference junction temperature of Rds_on
+    Tamb     = {313.15, 'K'       }; % Ambient temperature
+  end
+
+  components (ExternalAccess = observe)
+    dev  = mos_simple_2th.mos_simple_2th(Rds_on = Rds_on, alpha_R = alpha_R, Tj_ref = Tj_ref, ...
+               Roff = Roff, Vf = Vf, Rd = Rd, two_die = two_die, G_th = G_th, ...
+               Eon_ref = Eon_ref, Eoff_ref = Eoff_ref, Err_ref = Err_ref, Iref = Iref, Vref = Vref, ...
+               ki = ki, kv = kv, Vth_off = Vth_off, Vth_on = Vth_on, V_sm = V_sm, ...
+               tau_s = tau_s, tau_v = tau_v, tau_p = tau_p, i_eps = i_eps, ...
+               ith = {value = {0,   'A'}, priority = priority.high}, ...
+               idh = {value = {0,   'A'}, priority = priority.high}, ...
+               vbl = {value = {600, 'V'}, priority = priority.high}, ...
+               Eot = {value = {0,   'J'}, priority = priority.high}, ...
+               Eod = {value = {0,   'J'}, priority = priority.high}, ...
+               Eqt = {value = {0,   'J'}, priority = priority.high}, ...
+               Eqd = {value = {0,   'J'}, priority = priority.high});
+    snub = foundation.electrical.elements.capacitor(c = Csn, r = Rsn, g = {0, '1/Ohm'}, ...
+               vc = {value = {0, 'V'}, priority = priority.high});
+    % thermal network of the transistor die (port Ht)
+    cj_t  = foundation.thermal.elements.mass(mass = Cth_j/c_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rjh_t = foundation.thermal.elements.resistance(resistance = Rth_jh_t);
+    chs_t = foundation.thermal.elements.mass(mass = m_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rha_t = foundation.thermal.elements.resistance(resistance = Rth_ha_t);
+    amb_t = foundation.thermal.sources.temperature(temperature = Tamb);
+    tj_t  = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    ths_t = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    % thermal network of the diode die (port Hd)
+    cj_d  = foundation.thermal.elements.mass(mass = Cth_j/c_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rjh_d = foundation.thermal.elements.resistance(resistance = Rth_jh_d);
+    chs_d = foundation.thermal.elements.mass(mass = m_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rha_d = foundation.thermal.elements.resistance(resistance = Rth_ha_d);
+    amb_d = foundation.thermal.sources.temperature(temperature = Tamb);
+    tj_d  = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    ths_d = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+  end
+
+  connections
+    connect(g, dev.G);
+    connect(D, dev.p, snub.p);
+    connect(S, dev.n, snub.n);
+    % transistor die: junction -> heatsink -> ambient
+    connect(dev.Ht, cj_t.M, rjh_t.A, tj_t.A);
+    connect(rjh_t.B, chs_t.M, rha_t.A, ths_t.A);
+    connect(rha_t.B, amb_t.A);
+    % diode die: junction -> heatsink -> ambient
+    connect(dev.Hd, cj_d.M, rjh_d.A, tj_d.A);
+    connect(rjh_d.B, chs_d.M, rha_d.A, ths_d.A);
+    connect(rha_d.B, amb_d.A);
+  end
+
+  equations
+    M == [dev.it/{1, 'A'}; (D.v - S.v)/{1, 'V'}; dev.Pt/{1, 'W'}; ...
+          tj_t.T/{1, 'K'}; ths_t.T/{1, 'K'}; ...
+          dev.id/{1, 'A'}; dev.Pd/{1, 'W'}; ...
+          tj_d.T/{1, 'K'}; ths_d.T/{1, 'K'}];
+  end
+end

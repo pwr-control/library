@@ -1,7 +1,8 @@
 # semiconductors_bridges — switching cells and bridges
 
 Masked Simulink/Simscape blocks of the converter power stages, one block per `.slx` file. The
-folder holds exactly one family of bridges, built by the same generator with one interface:
+folder holds exactly one family of bridges with one interface, all built by
+[`update_semiconductors_bridges.m`](update_semiconductors_bridges.m):
 
 |                        | half bridge                                   | full bridge                                   | three-phase bridge                                          |
 |------------------------|-----------------------------------------------|-----------------------------------------------|-------------------------------------------------------------|
@@ -12,7 +13,11 @@ folder holds exactly one family of bridges, built by the same generator with one
 | T-type, MOSFET          | `half_bridge/half_bridge_three_level_ttype_mos_simple_2th`| `full_bridge/full_bridge_three_level_ttype_mos_simple_2th`| `three_phase_bridge/three_phase_bridge_three_level_ttype_mos_simple_2th`|
 | T-type, IGBT            | `half_bridge/half_bridge_three_level_ttype_igbt_simple_2th`| `full_bridge/full_bridge_three_level_ttype_igbt_simple_2th`| `three_phase_bridge/three_phase_bridge_three_level_ttype_igbt_simple_2th`|
 
-The block inside each library has the same name as the file. Three device families:
+The block inside each library has the same name as the file. It holds one Simscape language
+component, `bridges_ssc.<name>` of
+[`foundation/pwr_electronics/+bridges_ssc`](../../foundation/pwr_electronics/+bridges_ssc), with the
+whole power stage (all switch cells, snubbers and thermal networks), and one MATLAB Function for
+the measurements; see [Inside a block](#inside-a-block). Three device families:
 
 - **ideal switch** — Simscape Foundation *Switch* (controlled switch) with an antiparallel
   piecewise-linear *Diode* and an RC snubber. Fast, no losses; it measures current and voltage of
@@ -26,9 +31,11 @@ The block inside each library has the same name as the file. Three device famili
   (knee + slope conduction, Eon/Eoff/Err scaled from one datasheet point, two thermal ports),
   same thermal network.
 
-The 2th bridges need the compiled libraries `igbt_simple_2th_lib.slx` / `mos_simple_2th_lib.slx`
-of `foundation/semiconductors` on the MATLAB path. The 18 bridges use nothing from MathWorks beyond
-Simscape Foundation. The 23 legacy models in the folder root (Simscape Electrical devices, see
+The bridges need `foundation/pwr_electronics` on the MATLAB path (`bridges_ssc_lib.slx` and the
+package `+bridges_ssc`) and, for the 2th families, `foundation/semiconductors` (packages
+`+igbt_simple_2th`, `+mos_simple_2th`); both are there when the repository is on the path with its
+subfolders. The 18 bridges use nothing from MathWorks beyond Simscape Foundation. The 23 legacy
+models in the folder root (Simscape Electrical devices, see
 [below](#legacy-models-in-the-folder-root)) are kept for now because the models of
 `modelization-and-control` still link them; the new names carry `two_level` /
 `three_level_ttype` so that none of them collides with a legacy file.
@@ -40,10 +47,17 @@ semiconductors_bridges/
 ├── half_bridge/          6 libraries + README (device numbering, ports)
 ├── full_bridge/          6 libraries + README
 ├── three_phase_bridge/   6 libraries + README
+├── private/              code of the MATLAB Function blocks (bridge_meas_ideal.m, bridge_meas_2th.m)
 ├── test/                 test_semiconductors_bridges.slx + param/run scripts + README
-├── tools/                Python generator of the 18 libraries and of the test model
+├── tools/                Python generator of the test model
+├── update_semiconductors_bridges.m   builds the 18 bridge components and the 18 libraries
 └── *.slx                 23 legacy models (unchanged, to be removed once modelization-and-control
                           has been moved to the new bridges)
+
+foundation/pwr_electronics/
+├── +bridges_ssc/         the 18 bridge components (written by update_semiconductors_bridges.m)
+│   └── +cells/           the three switch cells (written by hand)
+└── bridges_ssc_lib.slx   built by ssc_build bridges_ssc, linked by the 18 libraries
 ```
 
 ## Common interface
@@ -105,33 +119,66 @@ Flat bus, one group of elements per device k:
 
 Conventions: the ideal switch current is the terminal current from collector to emitter
 (negative when the diode conducts); for the 2th devices `*_current` is the transistor current
-and `diode_current` the diode current, both positive when conducting; `*_voltage` is the
+(outputs `it` of the components; the MOSFET channel current is negative in synchronous
+rectification) and `diode_current` the diode current (output `id`): for `igbt_simple_2th` it is
+the diode share of the collector-emitter current, **negative** when the diode conducts, for
+`mos_simple_2th` the forward diode current, positive when it conducts; `*_voltage` is the
 collector-emitter (drain-source) voltage; `*_ploss` is the dissipated power of the die (output
 `Pt` / `Pd` of the component, already averaged by `time_constant_ploss_m`); `*_JH_temp` is the
 junction-to-heatsink temperature difference and `*_HA_temp` the heatsink-to-ambient one, both in
 kelvin (add them to `Tambient_m` for the junction temperature).
 
-### Inside a cell
+### Inside a block
 
-Every device is a subsystem `Qk` (full copy, no links inside the library) with the Simulink
-gate input, the two electrical terminals and the measurement outputs:
+```
+gate_commands → Bus Selector → Mux → gates (Simulink-PS) → G ─┐
+                                                              ▼
+udc(+), [np], udc(-) ══════════ power_stage ══════════ u / uac(+), uac(-) / u, v, w
+                     Simscape component bridges_ssc.<name>
+                                                              │
+m ← Bus Creator ← Demux ← MATLAB Function ← meas (PS-Simulink) ← M
+```
 
-- **ideal switch**: `Switch` (R_closed = `Rds_on`, threshold `Vth`), antiparallel `Diode`
-  (`Vdon_diode`, `Rdon_diode`, Goff = 1e-8 S), `Capacitor` with series resistance as RC snubber
-  (`Csnubber`, `Rsnubber`), current sensor on the collector, voltage sensor across the device.
-- **2th devices**: the component, the RC snubber and the voltage sensor across the terminals;
-  each thermal port (`Ht` transistor die, `Hd` diode die) drives
+- **`power_stage`**: one block, a library link to `bridges_ssc_lib/<name>`; every parameter of
+  the component is set to the mask variable of the same meaning (table below), in the units of the
+  mask. The component is an array of switch cells `Q(1..n)` connected by the topology; each cell
+  (`foundation/pwr_electronics/+bridges_ssc/+cells`) holds what the subsystem `Qk` of the former
+  Simulink bridges held:
+  - **ideal switch**: Foundation *Controlled Switch* (R_closed = `Rds_on`, threshold `Vth`,
+    1e-8 S open), antiparallel PWL *Diode* (`Vdon_diode`, `Rdon_diode`, Goff = 1e-8 S), *Capacitor*
+    with series resistance as RC snubber (`Csnubber`, `Rsnubber`), current sensor on the
+    collector;
+  - **2th devices**: the component (`igbt_simple_2th` takes the gate command in volts), the RC
+    snubber and, for each thermal port (`Ht` transistor die, `Hd` diode die),
 
-  ```
-  H ──┬── Cj = JunctionTermalMass_m ──┐
-      └── Rth_JH ──┬── C_hs = mass_heatsink_m·specific_heat_m
-                   └── Rth_HA ── Tambient_m
-  ```
+    ```
+    H ──┬── Cj = JunctionTermalMass_m ──┐
+        └── Rth_JH ──┬── C_hs = mass_heatsink_m·specific_heat_m
+                     └── Rth_HA ── Tambient_m
+    ```
 
-  with two Temperature Sensors in difference mode (`*_JH_temp`, `*_HA_temp`). Each die has its
-  own heatsink mass and `Rth_HA`: for N dies on one heatsink of mass M and resistance R_HA use
-  `mass_heatsink_m = M/N` and `rth_*_HA_m = N·R_HA`. The mass parameters are per die, the
-  junction mass is given in J/K (`JunctionTermalMass_m`) and converted internally.
+    with absolute temperature sensors on the junction and on the heatsink. Each die has its own
+    heatsink mass and `Rth_HA`: for N dies on one heatsink of mass M and resistance R_HA use
+    `mass_heatsink_m = M/N` and `rth_*_HA_m = N·R_HA`. The mass parameters are per die, the
+    junction mass is given in J/K (`JunctionTermalMass_m`) and converted internally.
+
+  The component output `M` holds, per device, current and voltage (ideal switch) or the nine
+  quantities of the bus with absolute temperatures (2th), dimensionless in SI units.
+- **MATLAB Function** (`bridge_meas_ideal`, `bridge_meas_2th`, code in [`private/`](private)):
+  passes the ideal switch measurements through; for the 2th bridges turns the absolute
+  temperatures into the differences junction − heatsink (`*_JH_temp`) and heatsink − ambient
+  (`*_HA_temp`, with the mask parameter `Tambient_m`). Inherited sample time.
+- **Demux + Bus Creator**: one named element per measurement, the bus `m` of the former bridges.
+
+Each bridge counts 5 nonvirtual blocks, whatever the topology and the family (the former Simulink
+bridges: 14 to 228, 1620 for the 18), so the test bench with all 18 bridges runs in one simulation
+with a MATLAB Home licence (at most 1000 nonvirtual blocks per model).
+
+All states that the circuit does not fix start from high-priority targets: snubbers discharged,
+sample-and-hold and switching-energy states of the devices at their defaults, thermal masses at
+`Tambient_m`. Left free, as in the former Simulink cells, the initialization could pick
+non-physical values (kA in the snubbers, 1e12 J in a switching-energy state): that was the
+cause of the 43426 K junction rise of the former MOSFET half bridge in the test bench.
 
 ### Solver settings
 
@@ -159,14 +206,17 @@ need to change.
 
 ### Ideal switch bridges
 
-| Parameter    | Meaning                                                  | Unit | Default |
-|--------------|----------------------------------------------------------|------|---------|
-| `Rds_on`     | on-state resistance of the switch                         | Ohm  | 1.85e-3 |
-| `Vdon_diode` | diode forward voltage                                     | V    | 0.35    |
-| `Rdon_diode` | diode on-state resistance                                 | Ohm  | 1.85e-3 |
-| `Csnubber`   | RC snubber capacitance                                    | F    | 6e-9    |
-| `Rsnubber`   | RC snubber resistance                                     | Ohm  | 3e3     |
-| `Vth`        | gate threshold (switch closed when the command is above it) | –  | 7.5     |
+| Parameter    | Component parameter | Meaning                                                  | Unit | Default |
+|--------------|---------------------|----------------------------------------------------------|------|---------|
+| `Rds_on`     | `Ron`               | on-state resistance of the switch                         | Ohm  | 1.85e-3 |
+| `Vdon_diode` | `Vf`                | diode forward voltage                                     | V    | 0.35    |
+| `Rdon_diode` | `Rd`                | diode on-state resistance                                 | Ohm  | 1.85e-3 |
+| `Csnubber`   | `Csn`               | RC snubber capacitance                                    | F    | 6e-9    |
+| `Rsnubber`   | `Rsn`               | RC snubber resistance                                     | Ohm  | 3e3     |
+| `Vth`        | `Vth`               | gate threshold (switch closed when the command is above it) | –  | 7.5     |
+
+"Component parameter" is the parameter of the Simscape component `bridges_ssc.<name>` (and of its
+cells) that the mask variable sets.
 
 ### igbt_simple_2th bridges (defaults: Infineon FF450R17ME4 at 125 °C)
 
@@ -184,12 +234,12 @@ need to change.
 | `Vblock_Errf_m`         | `V_rr_th`           | blocking detection level for the Err event           | V     | 50      |
 | `time_constant_edge_m`  | `tau_s`             | sample & hold time constant (≪ on-time)              | us    | 1       |
 | `time_constant_ploss_m` | `tau_p`             | loss averaging time constant (2–5 × Tsw)             | us    | 200     |
-| `Csnubber_m`, `Rsnubber_m` | –                | RC snubber across each device (numerical)            | F, Ohm | 12e-12, 2200 |
-| `rth_switch_JH_m`, `rth_switch_HA_m` | –      | thermal resistances of the IGBT die                  | K/W   | 0.093, 0.05 |
-| `rth_diode_JH_m`, `rth_diode_HA_m` | –        | thermal resistances of the diode die                 | K/W   | 0.152, 0.05 |
-| `JunctionTermalMass_m`  | –                   | junction thermal mass of each die                    | J/K   | 0.81    |
-| `Tambient_m`            | –                   | ambient temperature (also initial temperature)       | degC  | 40      |
-| `mass_heatsink_m`, `specific_heat_m` | –      | heatsink mass per die and specific heat              | kg, J/(K kg) | 1, 900 |
+| `Csnubber_m`, `Rsnubber_m` | `Csn`, `Rsn`     | RC snubber across each device (numerical)            | F, Ohm | 12e-12, 2200 |
+| `rth_switch_JH_m`, `rth_switch_HA_m` | `Rth_jh_t`, `Rth_ha_t` | thermal resistances of the IGBT die  | K/W   | 0.093, 0.05 |
+| `rth_diode_JH_m`, `rth_diode_HA_m` | `Rth_jh_d`, `Rth_ha_d` | thermal resistances of the diode die   | K/W   | 0.152, 0.05 |
+| `JunctionTermalMass_m`  | `Cth_j`             | junction thermal mass of each die                    | J/K   | 0.81    |
+| `Tambient_m`            | `Tamb`              | ambient temperature (also initial temperature)       | degC  | 40      |
+| `mass_heatsink_m`, `specific_heat_m` | `m_hs`, `c_hs` | heatsink mass per die and specific heat      | kg, J/(K kg) | 1, 900 |
 
 The parameter names are those of the IGBT cells already used in the `modelization-and-control`
 models (`afe_inv_psm_param`), so the existing `param.*.igbt` structs map one to one.
@@ -214,7 +264,7 @@ models (`afe_inv_psm_param`), so the existing `param.*.igbt` structs map one to 
 | `tau_v_m`               | `tau_v`             | blocking voltage estimator time constant                     | us    | 10      |
 | `time_constant_ploss_m` | `tau_p`             | energy-to-power lag (2–5 × Tsw)                              | us    | 200     |
 | `i_eps_m`               | `i_eps`             | current smoothing                                            | A     | 1e-3    |
-| `Csnubber_m`, `Rsnubber_m` and the eight thermal parameters | – | as for the IGBT bridges (`rth_*_JH_m` 0.116 K/W, `JunctionTermalMass_m` 0.2 J/K) | | |
+| `Csnubber_m`, `Rsnubber_m` and the eight thermal parameters | as for the IGBT bridges | as for the IGBT bridges (`rth_*_JH_m` 0.116 K/W, `JunctionTermalMass_m` 0.2 J/K) | | |
 
 With `two_die_m = 0` the diode outputs of `m` stay at zero and the diode thermal parameters are
 unused (the port `Hd` is still connected, as the component requires).
@@ -229,15 +279,26 @@ out to shorten a run. `test_semiconductors_bridges_run.m` simulates it and check
 of the load current and voltage of every bridge against the modulation, plus losses and
 temperature rises of the 2th bridges. See [`test/README.md`](test/README.md).
 
-## Regeneration
+## Building the libraries
 
-The libraries and the test model are written by the Python scripts in [`tools/`](tools)
-(`python3 tools/generate_bridges.py`, `python3 tools/generate_test_model.py`,
-`python3 tools/check_slx.py <files>`), without MATLAB: `slxlib.py` writes the `.slx` package
-(block diagram XML, systems, relationships, the binary parts copied byte by byte from files saved
-by Simulink R2026a), `sscblocks.py` holds the Simscape block definitions. Simulink opens the
-generated files directly; saving from Simulink rewrites them in its canonical form. Edit the
-generator and regenerate rather than editing 18 files by hand.
+The 18 libraries, the 18 bridge components and `bridges_ssc_lib.slx` are built in MATLAB by
+[`update_semiconductors_bridges.m`](update_semiconductors_bridges.m), from this folder:
+
+```matlab
+update_semiconductors_bridges          % bridge .ssc files, ssc_build bridges_ssc, the 18 libraries
+update_semiconductors_bridges('ssc')   % only the bridge .ssc files and bridges_ssc_lib.slx
+update_semiconductors_bridges('slx')   % only the 18 libraries (bridges_ssc_lib.slx already built)
+```
+
+The function holds the mask tables (names, prompts, defaults, groups, the component parameter fed
+by each mask variable) and the topology rules; it writes the bridge components from the three
+cells in `foundation/pwr_electronics/+bridges_ssc/+cells` (their parameter sections are copied),
+compiles the package and builds each library from scratch with the Simulink API (`add_block`, the
+`MATLABFunctionConfiguration` of the MATLAB Function, `Simulink.Mask`). To change a default, a
+prompt or a measurement, edit the function or the cell and run it again; do not edit the bridge
+`.ssc` files or the libraries by hand. Commit the `.ssc` files, `bridges_ssc_lib.slx` and the
+libraries together. The test model is written by the Python scripts in [`tools/`](tools)
+(`python3 tools/generate_test_model.py`), see the [tools README](tools/README.md).
 
 ## Legacy models in the folder root
 
@@ -302,3 +363,4 @@ need an ideal bridge can alternatively use the single-component bridges of
 |------|------------|-----------------------------------------------------------------------------------------|
 | 01   | 2026-10-31 | 18 generated libraries in three subfolders, test bench, this README                      |
 | 02   | 2026-10-31 | Names `*_two_level_*` / `*_three_level_ttype_*`; the 23 legacy models stay in the folder root; test grouped per modulator; T-type cells with 20 nonlinear iterations (`tb.nonlin_iter_ttype`), solver notes |
+| 03   | 2026-12-05 | Each block = one Simscape language component (`foundation/pwr_electronics/+bridges_ssc`) + one MATLAB Function, built by `update_semiconductors_bridges.m`; same masks, ports and bus `m`. High-priority initial targets for snubbers, device and thermal states (the former MOSFET half bridge started from non-physical values). The test bench with all 18 bridges fits in one run of a MATLAB Home licence. Python bridge generator removed (the test-model generator stays) |

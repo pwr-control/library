@@ -1,0 +1,85 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component ideal_switch_cell
+% Ideal Switch Cell
+% Switch cell of the ideal_switch bridges of masked_models/semiconductors_bridges:
+% Foundation controlled switch (closed when the gate command g is above Vth,
+% resistance Ron when closed, 1e-8 S when open) with antiparallel
+% piecewise-linear diode (Vf, Rd, 1e-8 S when off) and RC snubber (Csn in
+% series with Rsn) between the collector C and the emitter E. Same elements,
+% parameters and measurements as the Simulink cells of the former bridges.
+%
+% Gate input g: dimensionless (e.g. the +15 / -10 levels of the library
+% modulators, or 0 / 1 with Vth = 0.5).
+%
+% Initial state: snubber capacitor discharged (high priority), as in the
+% Foundation Capacitor block.
+%
+% Output M [2x1], dimensionless, SI values:
+%   M(1)  current from C to E [A]: switch + snubber - diode, negative when
+%         the antiparallel diode conducts
+%   M(2)  voltage C - E [V]
+
+  nodes
+    C = foundation.electrical.electrical; % C:left
+    E = foundation.electrical.electrical; % E:right
+  end
+
+  inputs
+    g = {0, '1'}; % g:left
+  end
+
+  outputs
+    M = {zeros(2, 1), '1'}; % M:right
+  end
+
+  parameters
+    Ron = {1.85e-3, 'Ohm'}; % On-state resistance of the switch
+    Vf  = {0.35,    'V'  }; % Diode forward voltage
+    Rd  = {1.85e-3, 'Ohm'}; % Diode on-state resistance
+    Vth = {7.5,     '1'  }; % Gate threshold (switch closed when g > Vth)
+    Csn = {6e-9,    'F'  }; % RC snubber capacitance
+    Rsn = {3e3,     'Ohm'}; % RC snubber resistance
+  end
+
+  components (ExternalAccess = observe)
+    sw   = foundation.electrical.elements.controlled_switch(R_closed = Ron, ...
+               G_open = {1e-8, '1/Ohm'}, Threshold = Vth);
+    dio  = foundation.electrical.elements.pwl_diode(Vf = Vf, Ron = Rd, Goff = {1e-8, '1/Ohm'});
+    snub = foundation.electrical.elements.capacitor(c = Csn, r = Rsn, g = {0, '1/Ohm'}, ...
+               vc = {value = {0, 'V'}, priority = priority.high});
+    isen = foundation.electrical.sensors.current;
+  end
+
+  connections
+    connect(g, sw.vT);
+    % C -> current sensor -> node of the switch, the diode cathode and the snubber
+    connect(C, isen.p);
+    connect(isen.n, sw.n, dio.n, snub.p);
+    connect(E, sw.p, dio.p, snub.n);
+  end
+
+  equations
+    M == [isen.I/{1, 'A'}; (C.v - E.v)/{1, 'V'}];
+  end
+end

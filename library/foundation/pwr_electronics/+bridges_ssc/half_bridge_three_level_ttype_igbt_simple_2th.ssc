@@ -1,0 +1,124 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component half_bridge_three_level_ttype_igbt_simple_2th
+% Half Bridge T-Type IGBT Simple 2th
+% Power stage of the masked block half_bridge_three_level_ttype_igbt_simple_2th of
+% masked_models/semiconductors_bridges/half_bridge: three-level T-type half bridge of 4 cells
+% bridges_ssc.cells.igbt_simple_2th_cell, all with the same parameters.
+%
+% Devices, collector (drain) -> emitter (source):
+%   Q1  udc(+) -> u
+%   Q2  np -> common emitter of the neutral pair of leg u
+%   Q3  u -> common emitter of the neutral pair of leg u
+%   Q4  u -> udc(-)
+%
+% Gate input G [4x1], dimensionless, order Q1..Q4 (elements cmd_gate_Q1 .. cmd_gate_Q4 of the
+% bus gate_commands of the masked block).
+% Output M [36x1], dimensionless: the 9 values of the cell (output M of
+% bridges_ssc.cells.igbt_simple_2th_cell) of Q1, then of Q2, ..., Q4.
+%
+% Written by update_semiconductors_bridges.m (masked_models/semiconductors_bridges):
+% change the cell or that function, not this file.
+
+  nodes
+    dcp = foundation.electrical.electrical; % udc(+):left
+    np  = foundation.electrical.electrical; % np:left
+    dcm = foundation.electrical.electrical; % udc(-):left
+    u   = foundation.electrical.electrical; % u:right
+  end
+
+  inputs
+    G = {zeros(4, 1), '1'}; % G:left
+  end
+
+  outputs
+    M = {zeros(36, 1), '1'}; % M:right
+  end
+
+  parameters
+    % --- conduction ---
+    Vce_sat  = {0.96,   'V'       }; % Collector-emitter on-state voltage (knee)
+    Ron      = {3.05,   'mOhm'    }; % IGBT on-state series resistance (slope)
+    Vf       = {0.90,   'V'       }; % Diode forward voltage (knee)
+    Rd       = {2.15,   'mOhm'    }; % Diode series resistance (slope)
+    Goff     = {1e-6,   '1/Ohm'   }; % Off-state conductance
+    % --- gate ---
+    Vth      = {5.8,    'V'       }; % Gate-emitter threshold voltage
+    Vhyst    = {0.85,   'V'       }; % Half hysteresis band for the switching events
+    % --- switching energies ---
+    Eon_ref  = {135,    'mJ'      }; % Turn-on energy at Ic_ref, Vdc_ref
+    Eoff_ref = {155,    'mJ'      }; % Turn-off energy at Ic_ref, Vdc_ref
+    Err_ref  = {110,    'mJ'      }; % Reverse recovery energy at Ic_ref, Vdc_ref
+    Ic_ref   = {450,    'A'       }; % Reference current of the energies
+    Vdc_ref  = {900,    'V'       }; % Reference voltage of the energies
+    V_rr_th  = {50,     'V'       }; % Blocking detection level for the Err event
+    % --- numerics and snubber ---
+    tau_s    = {1,      'us'      }; % Sample&hold time constant (<< on-time)
+    tau_p    = {200,    'us'      }; % Loss averaging time constant (2-5 x Tsw)
+    Csn      = {12e-12, 'F'       }; % RC snubber capacitance
+    Rsn      = {2200,   'Ohm'     }; % RC snubber resistance
+    % --- thermal network ---
+    Rth_jh_t = {0.093,  'K/W'     }; % Thermal resistance junction-heatsink, IGBT die
+    Rth_ha_t = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, IGBT die
+    Rth_jh_d = {0.152,  'K/W'     }; % Thermal resistance junction-heatsink, diode die
+    Rth_ha_d = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, diode die
+    Cth_j    = {0.81,   'J/K'     }; % Junction thermal mass of each die
+    m_hs     = {1,      'kg'      }; % Heatsink mass seen by each die
+    c_hs     = {900,    'J/(kg*K)'}; % Specific heat of the heatsink
+  end
+
+  parameters (Conversion = absolute)
+    Tamb     = {313.15, 'K'       }; % Ambient temperature
+  end
+
+  for k = 1:4
+    components (ExternalAccess = observe)
+      Q(k) = bridges_ssc.cells.igbt_simple_2th_cell(Vce_sat = Vce_sat, Ron = Ron, Vf = Vf, ...
+                                                    Rd = Rd, Goff = Goff, Vth = Vth, ...
+                                                    Vhyst = Vhyst, Eon_ref = Eon_ref, ...
+                                                    Eoff_ref = Eoff_ref, Err_ref = Err_ref, ...
+                                                    Ic_ref = Ic_ref, Vdc_ref = Vdc_ref, ...
+                                                    V_rr_th = V_rr_th, tau_s = tau_s, ...
+                                                    tau_p = tau_p, Csn = Csn, Rsn = Rsn, ...
+                                                    Rth_jh_t = Rth_jh_t, Rth_ha_t = Rth_ha_t, ...
+                                                    Rth_jh_d = Rth_jh_d, Rth_ha_d = Rth_ha_d, ...
+                                                    Cth_j = Cth_j, m_hs = m_hs, c_hs = c_hs, ...
+                                                    Tamb = Tamb);
+    end
+  end
+
+  for k = 1:4
+    connections
+      connect(G(k), Q(k).g);
+    end
+  end
+
+  connections
+    connect(dcp, Q(1).C);   % Q1 of each leg
+    connect(np, Q(2).C);    % Q2 of each leg
+    connect(dcm, Q(4).E);   % Q4 of each leg
+    connect(u, Q(1).E, Q(3).C, Q(4).C);   % leg u: Q1, Q3, Q4
+    connect(Q(2).E, Q(3).E);   % common emitter of Q2 and Q3
+    connect([Q(1).M; Q(2).M; Q(3).M; Q(4).M], M);
+  end
+end

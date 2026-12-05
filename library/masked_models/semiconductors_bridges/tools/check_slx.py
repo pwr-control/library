@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """
-check_slx.py - structural checks of .slx files written by generate_bridges.py /
-generate_test_model.py (no MATLAB needed):
+check_slx.py - structural checks of .slx files written by generate_test_model.py (no MATLAB
+needed):
 
   * every zip part is well-formed XML (or a known binary part);
   * [Content_Types].xml and the relationship files agree with the parts;

@@ -154,6 +154,18 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   `interleaved_boost.slx` of `pwr-control/modelization-and-control` without the device and thermal
   model. Build with `ssc_build boost_ssc` from this folder (`boost_ssc_lib.slx`, committed next to the
   package once built).
+- **`bridges_ssc`** — the power stages of the 18 masked bridges of
+  [`../masked_models/semiconductors_bridges`](../masked_models/semiconductors_bridges) (half / full /
+  three-phase bridge × two-level / T-type × ideal switch / `mos_simple_2th` / `igbt_simple_2th`),
+  one component per masked block with the same name: an array of switch cells `Q(k)` connected by the
+  topology, gates `G` [n×1] in, measurements `M` out (2 or 9 values per device, SI, absolute
+  temperatures). The three cells of the sub-package `+cells` (`ideal_switch_cell`,
+  `igbt_simple_2th_cell`, `mos_simple_2th_cell`: device, antiparallel diode, RC snubber,
+  junction-heatsink-ambient network per die, all initial states with high-priority targets) are
+  written by hand; the 18 bridge files are written by `update_semiconductors_bridges.m` of the masked
+  models, which also runs `ssc_build bridges_ssc` (`bridges_ssc_lib.slx`, committed next to the
+  package; needs `semiconductors` on the path). Details in
+  [`pwr_electronics/+bridges_ssc/README.md`](pwr_electronics/+bridges_ssc/README.md).
 
 ## `electrical_machines`
 

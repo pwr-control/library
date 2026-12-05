@@ -17,9 +17,12 @@ and the `_cc` / `_ccaller` suffix marks the C version.
 
 ## `semiconductors_bridges`
 
-Converter power stages. Since October 2026 one family of 18 generated libraries (see
+Converter power stages. Since October 2026 one family of 18 libraries (see
 [`semiconductors_bridges/README.md`](semiconductors_bridges/README.md)): three topologies ×
-two-level / three-level T-type × three device families, in three subfolders.
+two-level / three-level T-type × three device families, in three subfolders. Since December 2026
+each block holds one Simscape language component with the whole power stage
+(`foundation/pwr_electronics/+bridges_ssc`) and one MATLAB Function for the measurements; the
+libraries are built by `semiconductors_bridges/update_semiconductors_bridges.m`.
 
 | Subfolder             | Blocks (block name = file name)                                                                                                                                                              |
 |-----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -27,7 +30,7 @@ two-level / three-level T-type × three device families, in three subfolders.
 | `full_bridge/`        | `full_bridge_two_level_{ideal_switch,mos_simple_2th,igbt_simple_2th}`, `full_bridge_three_level_ttype_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                               |
 | `three_phase_bridge/` | `three_phase_bridge_two_level_{ideal_switch,mos_simple_2th,igbt_simple_2th}`, `three_phase_bridge_three_level_ttype_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                 |
 | `test/`               | `test_semiconductors_bridges.slx` with the 18 bridges, parameter and check scripts                                                                                                           |
-| `tools/`              | Python generator of the libraries and of the test model                                                                                                                                      |
+| `tools/`              | Python generator of the test model                                                                                                                                                           |
 
 Every block has the `gate_commands` bus inport (from the modulators below), the dc terminals on
 the left (`udc(+)`, `np` for the T-type bridges, `udc(-)`), the ac terminals on the right and the

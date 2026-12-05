@@ -1,0 +1,164 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component igbt_simple_2th_cell
+% IGBT Simple 2th Cell
+% Switch cell of the igbt_simple_2th bridges of
+% masked_models/semiconductors_bridges: device igbt_simple_2th
+% (library/foundation/semiconductors) with RC snubber between C and E and
+% one thermal network per die. Each network is junction thermal mass ->
+% Rth junction-heatsink -> heatsink thermal mass -> Rth heatsink-ambient ->
+% ambient temperature source, the two masses starting at the ambient
+% temperature. Same elements, parameters and measurements as the Simulink
+% cells of the former bridges.
+%
+% Gate input g: dimensionless, the volts of the gate command (e.g. +15 / -10
+% of the library modulators); it reaches the gate of the device in V.
+%
+% Initial state (all high priority): snubber discharged, sample-and-hold,
+% loss filter and switching energy states of the device at zero, masses at
+% the ambient temperature. Left free, the states of the device and of the
+% snubber let the initialization pick non-physical values (kA through the
+% snubber, 1e12 J in the switching energy states, junction temperatures of 1e5 K
+% or below 0 K in the first step).
+%
+% Output M [9x1], dimensionless, SI values:
+%   M(1)  IGBT current, C -> E [A]
+%   M(2)  voltage C - E [V]
+%   M(3)  IGBT losses, conduction + Eon + Eoff [W]
+%   M(4)  IGBT junction temperature [K]
+%   M(5)  heatsink temperature of the IGBT network [K]
+%   M(6)  diode current [A], negative when the diode conducts
+%   M(7)  diode losses, conduction + Err [W]
+%   M(8)  diode junction temperature [K]
+%   M(9)  heatsink temperature of the diode network [K]
+% The temperatures are absolute: the MATLAB Function of the masked bridges
+% turns them into the differences junction-heatsink and heatsink-ambient.
+
+  nodes
+    C = foundation.electrical.electrical; % C:left
+    E = foundation.electrical.electrical; % E:right
+  end
+
+  inputs
+    g = {0, '1'}; % g:left
+  end
+
+  outputs
+    M = {zeros(9, 1), '1'}; % M:right
+  end
+
+  parameters
+    % --- conduction ---
+    Vce_sat  = {0.96,   'V'       }; % Collector-emitter on-state voltage (knee)
+    Ron      = {3.05,   'mOhm'    }; % IGBT on-state series resistance (slope)
+    Vf       = {0.90,   'V'       }; % Diode forward voltage (knee)
+    Rd       = {2.15,   'mOhm'    }; % Diode series resistance (slope)
+    Goff     = {1e-6,   '1/Ohm'   }; % Off-state conductance
+    % --- gate ---
+    Vth      = {5.8,    'V'       }; % Gate-emitter threshold voltage
+    Vhyst    = {0.85,   'V'       }; % Half hysteresis band for the switching events
+    % --- switching energies ---
+    Eon_ref  = {135,    'mJ'      }; % Turn-on energy at Ic_ref, Vdc_ref
+    Eoff_ref = {155,    'mJ'      }; % Turn-off energy at Ic_ref, Vdc_ref
+    Err_ref  = {110,    'mJ'      }; % Reverse recovery energy at Ic_ref, Vdc_ref
+    Ic_ref   = {450,    'A'       }; % Reference current of the energies
+    Vdc_ref  = {900,    'V'       }; % Reference voltage of the energies
+    V_rr_th  = {50,     'V'       }; % Blocking detection level for the Err event
+    % --- numerics and snubber ---
+    tau_s    = {1,      'us'      }; % Sample&hold time constant (<< on-time)
+    tau_p    = {200,    'us'      }; % Loss averaging time constant (2-5 x Tsw)
+    Csn      = {12e-12, 'F'       }; % RC snubber capacitance
+    Rsn      = {2200,   'Ohm'     }; % RC snubber resistance
+    % --- thermal network ---
+    Rth_jh_t = {0.093,  'K/W'     }; % Thermal resistance junction-heatsink, IGBT die
+    Rth_ha_t = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, IGBT die
+    Rth_jh_d = {0.152,  'K/W'     }; % Thermal resistance junction-heatsink, diode die
+    Rth_ha_d = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient, diode die
+    Cth_j    = {0.81,   'J/K'     }; % Junction thermal mass of each die
+    m_hs     = {1,      'kg'      }; % Heatsink mass seen by each die
+    c_hs     = {900,    'J/(kg*K)'}; % Specific heat of the heatsink
+  end
+
+  parameters (Conversion = absolute)
+    Tamb     = {313.15, 'K'       }; % Ambient temperature
+  end
+
+  components (ExternalAccess = observe)
+    gate = foundation.signal.functions.gain(gain = {1, 'V'});
+    dev  = igbt_simple_2th.igbt_simple_2th(Vce_sat = Vce_sat, Vf = Vf, Vth = Vth, Vhyst = Vhyst, ...
+               Eon_ref = Eon_ref, Eoff_ref = Eoff_ref, Err_ref = Err_ref, Ic_ref = Ic_ref, ...
+               Vdc_ref = Vdc_ref, V_rr_th = V_rr_th, Ron = Ron, Rd = Rd, Goff = Goff, ...
+               tau_s = tau_s, tau_p = tau_p, ...
+               i_h   = {value = {0, 'A'}, priority = priority.high}, ...
+               i_dh  = {value = {0, 'A'}, priority = priority.high}, ...
+               v_h   = {value = {0, 'V'}, priority = priority.high}, ...
+               E_lpt = {value = {0, 'J'}, priority = priority.high}, ...
+               E_lpd = {value = {0, 'J'}, priority = priority.high}, ...
+               E_t   = {value = {0, 'J'}, priority = priority.high}, ...
+               E_d   = {value = {0, 'J'}, priority = priority.high});
+    snub = foundation.electrical.elements.capacitor(c = Csn, r = Rsn, g = {0, '1/Ohm'}, ...
+               vc = {value = {0, 'V'}, priority = priority.high});
+    % thermal network of the IGBT die (port Ht)
+    cj_t  = foundation.thermal.elements.mass(mass = Cth_j/c_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rjh_t = foundation.thermal.elements.resistance(resistance = Rth_jh_t);
+    chs_t = foundation.thermal.elements.mass(mass = m_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rha_t = foundation.thermal.elements.resistance(resistance = Rth_ha_t);
+    amb_t = foundation.thermal.sources.temperature(temperature = Tamb);
+    tj_t  = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    ths_t = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    % thermal network of the diode die (port Hd)
+    cj_d  = foundation.thermal.elements.mass(mass = Cth_j/c_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rjh_d = foundation.thermal.elements.resistance(resistance = Rth_jh_d);
+    chs_d = foundation.thermal.elements.mass(mass = m_hs, sp_heat = c_hs, ...
+                T = {value = Tamb, priority = priority.high});
+    rha_d = foundation.thermal.elements.resistance(resistance = Rth_ha_d);
+    amb_d = foundation.thermal.sources.temperature(temperature = Tamb);
+    tj_d  = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    ths_d = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+  end
+
+  connections
+    connect(g, gate.I);
+    connect(gate.O, dev.g);
+    connect(C, dev.p, snub.p);
+    connect(E, dev.n, snub.n);
+    % IGBT die: junction -> heatsink -> ambient
+    connect(dev.Ht, cj_t.M, rjh_t.A, tj_t.A);
+    connect(rjh_t.B, chs_t.M, rha_t.A, ths_t.A);
+    connect(rha_t.B, amb_t.A);
+    % diode die: junction -> heatsink -> ambient
+    connect(dev.Hd, cj_d.M, rjh_d.A, tj_d.A);
+    connect(rjh_d.B, chs_d.M, rha_d.A, ths_d.A);
+    connect(rha_d.B, amb_d.A);
+  end
+
+  equations
+    M == [dev.it/{1, 'A'}; (C.v - E.v)/{1, 'V'}; dev.Pt/{1, 'W'}; ...
+          tj_t.T/{1, 'K'}; ths_t.T/{1, 'K'}; ...
+          dev.id/{1, 'A'}; dev.Pd/{1, 'W'}; ...
+          tj_d.T/{1, 'K'}; ths_d.T/{1, 'K'}];
+  end
+end
