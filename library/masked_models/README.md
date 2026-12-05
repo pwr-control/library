@@ -67,6 +67,13 @@ double-update flag.
   peak or valley, so that with the current in phase the leg went from O to N and back (O to P for
   m < 0) once per period, and for |m| > 1 − `dead_time·f` both devices of the conducting path
   turned off together.
+  Input `m12` of `single_phase_three_levels_PWM_modulator`: a scalar `m` gives leg 1 = `m` and
+  leg 2 = `−m` (as before); a two-element vector `[m; m_cm]` adds the common-mode offset `m_cm` to
+  both legs (leg 1 = `m + m_cm`, leg 2 = `−m + m_cm`, MATLAB Function `leg_references` and one
+  transfer function per leg). The bridge voltage stays `m·Vdc`, the time of each leg in the O state
+  changes, and the current into the neutral point becomes `−2·m_cm·sign(m)·i_ac` (`i_ac` into
+  leg 1, for |`m_cm`| < |`m`|): the actuator of a neutral-point balancing loop. Keep
+  |`m`| + |`m_cm`| ≤ 1. Added 2026-12-05 for the buffer of `single_phase_afe` (modelization-and-control).
 - Space vector: `SV_pattern_generator_with_global_TRGO.slx`.
 - DAB phase shift: `dab_single_phase_pwm_modulator.slx`,
   `dab_single_phase_pwm_modulator_with_corrections.slx` (two extra correction inputs),

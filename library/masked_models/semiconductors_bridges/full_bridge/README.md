@@ -40,7 +40,8 @@ Two T-type legs (Q1..Q4 on `uac(+)`, Q5..Q8 on `uac(-)`), each wired as in
 Q2/Q6 collector on `np` and Q3/Q7 collector on the leg output, common emitter. Gate bus from
 `single_phase_three_levels_PWM_modulator`: `gate_cmds_ph1.cmd_gate_Q1..Q4` → Q1..Q4,
 `gate_cmds_ph2.cmd_gate_Q1..Q4` → Q5..Q8 (`m12 ∈ [−1, 1]`, leg 2 receives `−m12`; differential
-output fundamental `m·Vdc`).
+output fundamental `m·Vdc`; with `m12 = [m; m_cm]` both legs get the common-mode offset `m_cm`, which
+moves charge between the two halves of the DC link, see [`../../README.md`](../../README.md)).
 
 ## NPC
 
