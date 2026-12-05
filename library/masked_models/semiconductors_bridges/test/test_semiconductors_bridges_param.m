@@ -1,8 +1,9 @@
 %% test_semiconductors_bridges_param - parameters of test_semiconductors_bridges.slx
 % Creates the struct tb used by the test bench of library/masked_models/semiconductors_bridges.
-% All 18 bridges share the same dc voltage, modulation, load and solver settings; the device
+% All 27 bridges share the same dc voltage, modulation, load and solver settings; the device
 % data are the mask defaults of the three families (ideal switch, Infineon FF450R17ME4 for the
-% IGBT cells, Wolfspeed CAB450M12XM3 for the MOSFET cells).
+% IGBT cells, Wolfspeed CAB450M12XM3 for the MOSFET cells). The clamp diodes of the NPC bridges
+% get the data of the antiparallel diodes of their family (mask defaults as well).
 %
 % Run test_semiconductors_bridges_run.m to simulate and check the model.
 
@@ -11,7 +12,7 @@ tb.fpwm       = 10e3;      % [Hz]  PWM carrier frequency (all modulators)
 tb.dead_time  = 1e-6;      % [s]   dead time (all modulators)
 tb.tc         = 1e-6;      % [s]   modulator sampling time and local solver step of every bridge
 tb.nonlin_iter = 5;        % [-]   fixed-cost nonlinear iterations of the local solvers, two-level cells
-tb.nonlin_iter_ttype = 20; % [-]   same for the T-type cells. A T-type commutation flips two diodes within
+tb.nonlin_iter_ttype = 20; % [-]   same for the three-level cells, T-type and NPC. A T-type commutation flips two diodes within
                            %       one step (the third-quadrant diode and the outer diode both turn on, then
                            %       one turns off) and the if/else branches of the devices are re-evaluated
                            %       inside the nonlinear iterations: with 5 the step is left with inconsistent
@@ -30,7 +31,7 @@ tb.t_stop     = 0.06;      % [s]   three fundamental periods; the check uses the
 tb.ts_log     = 2e-6;      % [s]   sample time of the To Workspace blocks
 
 % --- dc link and load -----------------------------------------------------------------------
-tb.Vdc    = 800;           % [V]   total dc voltage; split in two Vdc/2 sources for the half bridges and the T-type bridges
+tb.Vdc    = 800;           % [V]   total dc voltage; split in two Vdc/2 sources for the half bridges and the three-level bridges
 tb.load.R = 2;             % [Ohm] series R-L load (per phase for the three-phase bridges, star connected)
 tb.load.L = 2e-3;          % [H]
 
@@ -69,6 +70,12 @@ tb.igbt.JunctionTermalMass = 0.81; % [J/K]
 tb.igbt.Tambient       = 40;     % [degC]
 tb.igbt.mass_heatsink  = 1;      % [kg]   per die
 tb.igbt.specific_heat  = 900;    % [J/(K kg)] aluminium
+% clamp diodes of the NPC bridges (group Clamp diodes of the mask): the free-wheeling diode data
+tb.igbt.v_gamma_clamp  = tb.igbt.v_gamma;       % [V]
+tb.igbt.rd_on_clamp    = tb.igbt.rd_on;         % [mOhm]
+tb.igbt.Err_clamp      = tb.igbt.Err;           % [mJ]   at Ic_ref, Vdc_ref
+tb.igbt.rth_clamp_JH   = tb.igbt.rth_diode_JH;  % [K/W]
+tb.igbt.rth_clamp_HA   = tb.igbt.rth_diode_HA;  % [K/W]
 
 % --- MOSFET bridges: mos_simple_2th, Wolfspeed CAB450M12XM3 ---------------------------------
 % (library/setup_files/semiconductor_devices_data/devices_source_dataname/wolfspeed_CAB450M12XM3.m)
@@ -104,3 +111,9 @@ tb.mos.JunctionTermalMass = 0.2; % [J/K]
 tb.mos.Tambient      = 40;     % [degC]
 tb.mos.mass_heatsink = 1;      % [kg]
 tb.mos.specific_heat = 900;    % [J/(K kg)]
+% clamp diodes of the NPC bridges (group Clamp diodes of the mask): the body diode data
+tb.mos.v_gamma_clamp = tb.mos.v_gamma;        % [V]
+tb.mos.rd_on_clamp   = tb.mos.rd_on;          % [mOhm]
+tb.mos.Err_clamp     = tb.mos.Err;            % [mJ]   at Ic_ref, Vdc_ref
+tb.mos.rth_clamp_JH  = tb.mos.rth_diode_JH;   % [K/W]
+tb.mos.rth_clamp_HA  = tb.mos.rth_diode_HA;   % [K/W]

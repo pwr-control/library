@@ -1,11 +1,11 @@
 # three_phase_bridge — three legs
 
-Six libraries, one masked block each (same name as the file). Interface and mask parameters are
+Nine libraries, one masked block each (same name as the file). Interface and mask parameters are
 described in the folder [README](../README.md); this page gives what is specific to the
 three-phase bridge.
 Each block holds the Simscape language component of the same name of
 [`foundation/pwr_electronics/+bridges_ssc`](../../../foundation/pwr_electronics/+bridges_ssc)
-(the switch cells of the column "Devices", connected as below) and a MATLAB Function for
+(the cells of the column "Devices", connected as below) and a MATLAB Function for
 the bus `m`; the libraries are built by
 [`../update_semiconductors_bridges.m`](../update_semiconductors_bridges.m).
 
@@ -17,6 +17,9 @@ the bus `m`; the libraries are built by
 | `three_phase_bridge_three_level_ttype_ideal_switch`  | 12 × Foundation switch + diode + snubber   | `udc(+)`, `np`, `udc(-)`   | `u`, `v`, `w`    |
 | `three_phase_bridge_three_level_ttype_mos_simple_2th`| 12 × `mos_simple_2th` + thermal network    | `udc(+)`, `np`, `udc(-)`   | `u`, `v`, `w`    |
 | `three_phase_bridge_three_level_ttype_igbt_simple_2th`| 12 × `igbt_simple_2th` + thermal network  | `udc(+)`, `np`, `udc(-)`   | `u`, `v`, `w`    |
+| `three_phase_bridge_three_level_npc_ideal_switch`    | 12 × Foundation switch + diode + snubber, 6 × clamp diode + snubber | `udc(+)`, `np`, `udc(-)` | `u`, `v`, `w` |
+| `three_phase_bridge_three_level_npc_mos_simple_2th`  | 12 × `mos_simple_2th` + thermal network, 6 × clamp diode + thermal network | `udc(+)`, `np`, `udc(-)` | `u`, `v`, `w` |
+| `three_phase_bridge_three_level_npc_igbt_simple_2th` | 12 × `igbt_simple_2th` + thermal network, 6 × clamp diode + thermal network | `udc(+)`, `np`, `udc(-)` | `u`, `v`, `w` |
 
 ## Two-level
 
@@ -34,7 +37,15 @@ collector on `np`, Q3 collector on the leg output, common emitter). Gate bus fro
 `mu(k)`, `mv(k)`, `mw(k)` (0..1), converted internally to `2·d − 1 ∈ [−1, 1]`; phase-to-`np`
 fundamental `m·Vdc/2`.
 
+## NPC
+
+Legs u (Q1..Q4, clamp diodes D1, D2), v (Q5..Q8, D3, D4), w (Q9..Q12, D5, D6), each wired as in
+[`../half_bridge/README.md`](../half_bridge/README.md) (Q1 from `udc(+)` to the upper inner node,
+Q2 from it to the leg output, Q3 from the leg output to the lower inner node, Q4 from it to
+`udc(-)`; the odd clamp diode from `np` to the upper inner node, the even one from the lower inner
+node to `np`). Same gate bus and output as the T-type three-phase bridge.
+
 ## Measurement bus
 
-`m` carries, per device k = 1..6 (two-level) or 1..12 (T-type), the elements listed in the folder
-README.
+`m` carries, per device k = 1..6 (two-level) or 1..12 (T-type and NPC), the elements listed in the
+folder README, then for the NPC bridges the elements of the clamp diodes D1..D6.

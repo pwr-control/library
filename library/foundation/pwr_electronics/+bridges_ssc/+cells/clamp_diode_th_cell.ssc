@@ -1,0 +1,122 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component clamp_diode_th_cell
+% Clamp Diode TH Cell
+% Clamp diode cell of the NPC igbt_simple_2th and mos_simple_2th bridges of
+% masked_models/semiconductors_bridges: device bridges_ssc.cells.clamp_diode_th
+% with RC snubber between the cathode K and the anode A and one thermal
+% network: junction thermal mass -> Rth junction-heatsink -> heatsink
+% thermal mass -> Rth heatsink-ambient -> ambient temperature source, the two
+% masses starting at the ambient temperature. The bridges give it the
+% clamp diode parameters of their mask (forward voltage, slope, recovery
+% energy, thermal resistances) and the parameters shared with the switch
+% cells (off-state conductance, reference point of the energies, detection
+% level, time constants, snubber, junction and heatsink masses, ambient).
+%
+% Initial state (all high priority): snubber discharged, held current,
+% held voltage and recovery energy states of the device at zero, masses at
+% the ambient temperature, as in the switch cells.
+%
+% Output M [5x1], dimensionless, SI values:
+%   M(1)  forward current A -> K [A], positive when the diode conducts
+%   M(2)  reverse voltage K - A [V], positive when the diode blocks
+%   M(3)  diode losses, conduction + Err [W]
+%   M(4)  junction temperature [K]
+%   M(5)  heatsink temperature [K]
+% The temperatures are absolute: the MATLAB Function of the masked bridges
+% turns them into the differences junction-heatsink and heatsink-ambient.
+
+  nodes
+    A = foundation.electrical.electrical; % A:left
+    K = foundation.electrical.electrical; % K:right
+  end
+
+  outputs
+    M = {zeros(5, 1), '1'}; % M:right
+  end
+
+  parameters
+    % --- conduction ---
+    Vf      = {0.90,   'V'       }; % Forward voltage (knee)
+    Rd      = {2.15,   'mOhm'    }; % Series resistance (slope)
+    Goff    = {1e-6,   '1/Ohm'   }; % Off-state conductance
+    % --- recovery energy ---
+    Err_ref = {110,    'mJ'      }; % Reverse recovery energy at I_ref, V_ref
+    I_ref   = {450,    'A'       }; % Reference current of the energy
+    V_ref   = {900,    'V'       }; % Reference voltage of the energy
+    ki      = {1,      '1'       }; % Current exponent of the energy scaling
+    kv      = {1,      '1'       }; % Voltage exponent of the energy scaling
+    V_rr_th = {50,     'V'       }; % Blocking detection level for the Err event
+    % --- numerics and snubber ---
+    tau_s   = {1,      'us'      }; % Sample&hold time constant (<< conduction interval)
+    tau_p   = {200,    'us'      }; % Loss averaging time constant (2-5 x Tsw)
+    Csn     = {12e-12, 'F'       }; % RC snubber capacitance
+    Rsn     = {2200,   'Ohm'     }; % RC snubber resistance
+    % --- thermal network ---
+    Rth_jh  = {0.152,  'K/W'     }; % Thermal resistance junction-heatsink
+    Rth_ha  = {0.05,   'K/W'     }; % Thermal resistance heatsink-ambient
+    Cth_j   = {0.81,   'J/K'     }; % Junction thermal mass
+    m_hs    = {1,      'kg'      }; % Heatsink mass seen by the die
+    c_hs    = {900,    'J/(kg*K)'}; % Specific heat of the heatsink
+  end
+
+  parameters (Conversion = absolute)
+    Tamb    = {313.15, 'K'       }; % Ambient temperature
+  end
+
+  components (ExternalAccess = observe)
+    dev  = bridges_ssc.cells.clamp_diode_th(Vf = Vf, Rd = Rd, Goff = Goff, Err_ref = Err_ref, ...
+               I_ref = I_ref, V_ref = V_ref, ki = ki, kv = kv, V_rr_th = V_rr_th, ...
+               tau_s = tau_s, tau_p = tau_p, ...
+               i_h  = {value = {0, 'A'}, priority = priority.high}, ...
+               v_h  = {value = {0, 'V'}, priority = priority.high}, ...
+               E_lp = {value = {0, 'J'}, priority = priority.high}, ...
+               E_rr = {value = {0, 'J'}, priority = priority.high});
+    snub = foundation.electrical.elements.capacitor(c = Csn, r = Rsn, g = {0, '1/Ohm'}, ...
+               vc = {value = {0, 'V'}, priority = priority.high});
+    % thermal network of the diode die
+    cj  = foundation.thermal.elements.mass(mass = Cth_j/c_hs, sp_heat = c_hs, ...
+              T = {value = Tamb, priority = priority.high});
+    rjh = foundation.thermal.elements.resistance(resistance = Rth_jh);
+    chs = foundation.thermal.elements.mass(mass = m_hs, sp_heat = c_hs, ...
+              T = {value = Tamb, priority = priority.high});
+    rha = foundation.thermal.elements.resistance(resistance = Rth_ha);
+    amb = foundation.thermal.sources.temperature(temperature = Tamb);
+    tj  = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+    ths = foundation.thermal.sensors.temperature(temperature_measure = foundation.enum.MeasurementReference.absolute);
+  end
+
+  connections
+    connect(A, dev.p, snub.n);
+    connect(K, dev.n, snub.p);
+    % diode die: junction -> heatsink -> ambient
+    connect(dev.H, cj.M, rjh.A, tj.A);
+    connect(rjh.B, chs.M, rha.A, ths.A);
+    connect(rha.B, amb.A);
+  end
+
+  equations
+    M == [dev.id/{1, 'A'}; (K.v - A.v)/{1, 'V'}; dev.P/{1, 'W'}; ...
+          tj.T/{1, 'K'}; ths.T/{1, 'K'}];
+  end
+end

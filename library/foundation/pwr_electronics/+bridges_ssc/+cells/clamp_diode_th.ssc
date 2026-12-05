@@ -1,0 +1,150 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component clamp_diode_th
+% Clamp Diode TH
+% Loss-oriented diode with one thermal port, for the clamp positions of the
+% NPC bridges of masked_models/semiconductors_bridges. Same modelling
+% assumptions as the diodes of igbt_simple_2th and mos_simple_2th
+% (library/foundation/semiconductors): the commutation is not resolved, the
+% diode changes state in one solver step and the recovery energy comes from
+% one datasheet point scaled to the actual current and blocking voltage.
+%
+% Conduction: knee Vf + slope Rd when forward biased (v = A - K > Vf),
+% off-state conductance Goff otherwise.
+%
+% Losses, to the thermal port H: conduction v*i + recovery. The recovery
+% energy is charged when the reverse voltage rises above V_rr_th, i.e. when
+% the commutation reverse biases the diode:
+%   Err = Err_ref*(|i_h|/I_ref)^ki*(|v_h|/V_ref)^kv
+% and turned into power by a first-order lag of time constant tau_p, which
+% conserves the energy.
+%   i_h  held forward current: tracks the current while the diode conducts
+%        (time constant tau_s), holds while it blocks, and decays with tau_p
+%        while it neither conducts nor blocks (reverse voltage below
+%        V_rr_th). A clamp diode has no gate whose on-state flushes the held
+%        current, as in igbt_simple_2th: without the decay, the current of a
+%        conduction interval that ends without recovery (the inner switch
+%        turns off and the current moves to the other half of the leg) could
+%        be charged at a later reverse bias of the diode. A commutation from
+%        conduction to blocking takes one or a few solver steps, far shorter
+%        than tau_p, so the decay does not reduce the recovery energy.
+%   v_h  held blocking voltage: tracks the reverse voltage while it is above
+%        V_rr_th (time constant tau_s), holds otherwise.
+%
+% Outputs: P [W] losses (conduction + recovery), id [A] forward current A -> K.
+
+nodes
+    p = foundation.electrical.electrical; % A:left
+    n = foundation.electrical.electrical; % K:right
+    H = foundation.thermal.thermal;       % H:right
+end
+
+outputs
+    P  = {0, 'W'};                        % P:right
+    id = {0, 'A'};                        % id:right
+end
+
+parameters
+    % --- conduction ---
+    Vf      = {0.90, 'V'    };  % Forward voltage (knee)
+    Rd      = {2.15, 'mOhm' };  % Series resistance (slope)
+    Goff    = {1e-6, '1/Ohm'};  % Off-state conductance
+    % --- recovery, single point ---
+    Err_ref = {110,  'mJ'   };  % Reverse recovery energy at I_ref, V_ref
+    I_ref   = {450,  'A'    };  % Reference current of the energy
+    V_ref   = {900,  'V'    };  % Reference voltage of the energy
+    ki      = {1,    '1'    };  % Current exponent of the energy scaling
+    kv      = {1,    '1'    };  % Voltage exponent of the energy scaling
+    V_rr_th = {50,   'V'    };  % Blocking detection level for the Err event
+    % --- numerical ---
+    tau_s   = {1,    'us'   };  % Sample&hold time constant (<< conduction interval)
+    tau_p   = {200,  'us'   };  % Loss averaging time constant (2-5 x Tsw)
+end
+
+variables
+    i    = {0, 'A'};              % forward current, A -> K
+    v    = {0, 'V'};              % forward voltage, A - K
+    i_h  = {0, 'A'};              % held forward current before the recovery
+    v_h  = {0, 'V'};              % held blocking voltage
+    E_lp = {0, 'J'};              % low-pass state of the recovery energy
+    Q    = {0, 'W'};              % heat flow into the component through H
+end
+
+variables (Event = true)
+    E_rr = {0, 'J'};              % cumulative recovery energy
+end
+
+branches
+    i : p.i -> n.i;
+    Q : H.Q -> *;                 % positive Q = heat flowing INTO the component
+end
+
+equations
+    assert(Vf      > 0)
+    assert(Rd      > 0)
+    assert(Goff    >= 0)
+    assert(I_ref   > 0)
+    assert(V_ref   > 0)
+    assert(V_rr_th > 0)
+    assert(tau_s   > 0)
+    assert(tau_p   > 0)
+
+    v == p.v - n.v;
+
+    % ---------- conduction ----------
+    if v > Vf
+        i == (v - Vf)/Rd;
+    else
+        i == v*Goff;
+    end
+
+    % ---------- sample & hold ----------
+    if v > Vf
+        i_h.der == (i - i_h)/tau_s;
+    elseif -v > V_rr_th
+        i_h.der == 0;
+    else
+        i_h.der == -i_h/tau_p;
+    end
+
+    if -v > V_rr_th
+        v_h.der == (-v - v_h)/tau_s;
+    else
+        v_h.der == 0;
+    end
+
+    % ---------- losses ----------
+    E_lp.der == (E_rr - E_lp)/tau_p;
+    P  == v*i + (E_rr - E_lp)/tau_p;
+    Q  == -P;
+    id == i;
+end
+
+events
+    % reverse recovery, forced by the commutation that reverse biases the diode
+    when edge(-v > V_rr_th)
+        E_rr = E_rr + Err_ref*((abs(i_h)/I_ref)^ki)*((abs(v_h)/V_ref)^kv);
+    end
+end
+
+end

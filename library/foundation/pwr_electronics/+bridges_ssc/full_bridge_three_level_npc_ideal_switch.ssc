@@ -1,0 +1,110 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component full_bridge_three_level_npc_ideal_switch
+% Full Bridge NPC Ideal Switch
+% Power stage of the masked block full_bridge_three_level_npc_ideal_switch of
+% masked_models/semiconductors_bridges/full_bridge: three-level NPC full bridge of 8 cells
+% bridges_ssc.cells.ideal_switch_cell, all with the same parameters, and 4 clamp
+% diode cells bridges_ssc.cells.ideal_clamp_diode_cell.
+%
+% Devices, collector (drain) -> emitter (source), and clamp diodes, anode -> cathode:
+%   Q1  udc(+) -> upper inner node of leg uac(+)
+%   Q2  upper inner node of leg uac(+) -> uac(+)
+%   Q3  uac(+) -> lower inner node of leg uac(+)
+%   Q4  lower inner node of leg uac(+) -> udc(-)
+%   D1  np -> upper inner node of leg uac(+) (clamp diode)
+%   D2  lower inner node of leg uac(+) -> np (clamp diode)
+%   Q5  udc(+) -> upper inner node of leg uac(-)
+%   Q6  upper inner node of leg uac(-) -> uac(-)
+%   Q7  uac(-) -> lower inner node of leg uac(-)
+%   Q8  lower inner node of leg uac(-) -> udc(-)
+%   D3  np -> upper inner node of leg uac(-) (clamp diode)
+%   D4  lower inner node of leg uac(-) -> np (clamp diode)
+%
+% Gate input G [8x1], dimensionless, order Q1..Q8 (elements gate_cmds_ph1.cmd_gate_Q1 .. gate_cmds_ph2.cmd_gate_Q4 of the
+% bus gate_commands of the masked block).
+% Output M [24x1], dimensionless: the 2 values of the cell (output M of
+% bridges_ssc.cells.ideal_switch_cell) of Q1, then of Q2, ..., Q8, then the 2 values
+% of the clamp diode cell (output M of bridges_ssc.cells.ideal_clamp_diode_cell) of D1, ..., D4.
+%
+% Written by update_semiconductors_bridges.m (masked_models/semiconductors_bridges):
+% change the cell or that function, not this file.
+
+  nodes
+    dcp = foundation.electrical.electrical; % udc(+):left
+    np  = foundation.electrical.electrical; % np:left
+    dcm = foundation.electrical.electrical; % udc(-):left
+    acp = foundation.electrical.electrical; % uac(+):right
+    acm = foundation.electrical.electrical; % uac(-):right
+  end
+
+  inputs
+    G = {zeros(8, 1), '1'}; % G:left
+  end
+
+  outputs
+    M = {zeros(24, 1), '1'}; % M:right
+  end
+
+  parameters
+    Ron = {1.85e-3, 'Ohm'}; % On-state resistance of the switch
+    Vf  = {0.35,    'V'  }; % Diode forward voltage
+    Rd  = {1.85e-3, 'Ohm'}; % Diode on-state resistance
+    Vth = {7.5,     '1'  }; % Gate threshold (switch closed when g > Vth)
+    Csn = {6e-9,    'F'  }; % RC snubber capacitance
+    Rsn = {3e3,     'Ohm'}; % RC snubber resistance
+  end
+
+  for k = 1:8
+    components (ExternalAccess = observe)
+      Q(k) = bridges_ssc.cells.ideal_switch_cell(Ron = Ron, Vf = Vf, Rd = Rd, Vth = Vth, ...
+                                                 Csn = Csn, Rsn = Rsn);
+    end
+  end
+
+  for k = 1:4
+    components (ExternalAccess = observe)
+      D(k) = bridges_ssc.cells.ideal_clamp_diode_cell(Vf = Vf, Rd = Rd, Csn = Csn, Rsn = Rsn);
+    end
+  end
+
+  for k = 1:8
+    connections
+      connect(G(k), Q(k).g);
+    end
+  end
+
+  connections
+    connect(dcp, Q(1).C, Q(5).C);   % Q1 of each leg
+    connect(dcm, Q(4).E, Q(8).E);   % Q4 of each leg
+    connect(np, D(1).A, D(2).K, D(3).A, D(4).K);    % clamp diodes of each leg
+    connect(acp, Q(2).E, Q(3).C);   % leg uac(+): Q2, Q3
+    connect(Q(1).E, Q(2).C, D(1).K);   % upper inner node of leg uac(+): Q1, Q2, D1
+    connect(Q(3).E, Q(4).C, D(2).A);   % lower inner node of leg uac(+): Q3, Q4, D2
+    connect(acm, Q(6).E, Q(7).C);   % leg uac(-): Q6, Q7
+    connect(Q(5).E, Q(6).C, D(3).K);   % upper inner node of leg uac(-): Q5, Q6, D3
+    connect(Q(7).E, Q(8).C, D(4).A);   % lower inner node of leg uac(-): Q7, Q8, D4
+    connect([Q(1).M; Q(2).M; Q(3).M; Q(4).M; Q(5).M; Q(6).M; Q(7).M; Q(8).M; D(1).M; D(2).M; ...
+             D(3).M; D(4).M], M);
+  end
+end

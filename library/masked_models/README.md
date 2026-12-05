@@ -17,31 +17,35 @@ and the `_cc` / `_ccaller` suffix marks the C version.
 
 ## `semiconductors_bridges`
 
-Converter power stages. Since October 2026 one family of 18 libraries (see
+Converter power stages. Since October 2026 one family of libraries, 27 since December 2026 (see
 [`semiconductors_bridges/README.md`](semiconductors_bridges/README.md)): three topologies ×
-two-level / three-level T-type × three device families, in three subfolders. Since December 2026
+two-level / three-level T-type / three-level NPC × three device families, in three subfolders.
+Since December 2026
 each block holds one Simscape language component with the whole power stage
 (`foundation/pwr_electronics/+bridges_ssc`) and one MATLAB Function for the measurements; the
 libraries are built by `semiconductors_bridges/update_semiconductors_bridges.m`.
 
 | Subfolder             | Blocks (block name = file name)                                                                                                                                                              |
 |-----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `half_bridge/`        | `half_bridge_two_level_{ideal_switch,mos_simple_2th,igbt_simple_2th}`, `half_bridge_three_level_ttype_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                               |
-| `full_bridge/`        | `full_bridge_two_level_{ideal_switch,mos_simple_2th,igbt_simple_2th}`, `full_bridge_three_level_ttype_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                               |
-| `three_phase_bridge/` | `three_phase_bridge_two_level_{ideal_switch,mos_simple_2th,igbt_simple_2th}`, `three_phase_bridge_three_level_ttype_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                 |
-| `test/`               | `test_semiconductors_bridges.slx` with the 18 bridges, parameter and check scripts                                                                                                           |
+| `half_bridge/`        | `half_bridge_{two_level,three_level_ttype,three_level_npc}_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                                                    |
+| `full_bridge/`        | `full_bridge_{two_level,three_level_ttype,three_level_npc}_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                                                    |
+| `three_phase_bridge/` | `three_phase_bridge_{two_level,three_level_ttype,three_level_npc}_{ideal_switch,mos_simple_2th,igbt_simple_2th}`                                                                             |
+| `test/`               | `test_semiconductors_bridges.slx` with the 27 bridges, parameter and check scripts (two runs with a Home licence)                                                                           |
 | `tools/`              | Python generator of the test model                                                                                                                                                           |
 
 Every block has the `gate_commands` bus inport (from the modulators below), the dc terminals on
-the left (`udc(+)`, `np` for the T-type bridges, `udc(-)`), the ac terminals on the right and the
+the left (`udc(+)`, `np` for the three-level bridges, `udc(-)`), the ac terminals on the right and the
 flat measurement bus `m`. Devices are either the Simscape Foundation ideal switch with PWL diode
 and RC snubber, or the loss models `mos_simple_2th` / `igbt_simple_2th` of
 [`../foundation/semiconductors`](../foundation/semiconductors) with a junction-heatsink-ambient
-thermal network per die. All Simscape. The 23 earlier models (Simscape Electrical
-IGBT/MOSFET/Diode blocks, NPC bridges, Vienna rectifier, passive rectifiers) stay in the folder
-root until the models of `modelization-and-control` that link them have been moved to the new
-bridges (correspondence table in the folder README). T-type bridges need about 20 fixed-cost
-nonlinear iterations in the Solver Configuration (two diodes flip in one commutation).
+thermal network per die; the NPC bridges add two clamp diodes per leg (with losses and thermal
+network in the 2th versions). All Simscape. The 23 earlier models (Simscape Electrical
+IGBT/MOSFET/Diode blocks, the three earlier NPC full bridges, Vienna rectifier, passive rectifiers)
+stay in the folder root until the models of `modelization-and-control` that link them have been
+moved to the new bridges (correspondence table in the folder README). The T-type bridges need about
+20 fixed-cost nonlinear iterations in the Solver Configuration (two diodes flip in one
+commutation); the test bench uses 20 for the NPC bridges too. The NPC and T-type bridges read the
+same gate bus and are driven by the same three-level modulators.
 
 ## `modulators`
 
@@ -53,7 +57,16 @@ double-update flag.
 - Carrier-based two-level: `three_phase_pwm_modulator.slx`, `single_phase_pwm_modulator.slx`,
   `half_bridge_PWM_generator_with_TRGO.slx`.
 - Carrier-based three-level: `three_phase_three_levels_PWM_modulator.slx`,
-  `single_phase_three_levels_PWM_modulator.slx`.
+  `single_phase_three_levels_PWM_modulator.slx`. Per leg, `modulator_p` drives the pair Q1/Q3
+  (positive half wave) and `modulator_n` the pair Q4/Q2 (negative half wave), each pair with dead
+  time on both edges. A device is kept on while the other device of its pair cannot turn on in the
+  carrier period: Q3 while m ≤ `dead_time·f` and Q2 while m ≥ −`dead_time·f` (the inner devices
+  stay on over the other half wave and near the zero crossing), Q1 while m > 1 − `dead_time·f` and
+  Q4 while m < −(1 − `dead_time·f`). Before the fix of 2026-12-05 the dead time switched the inner
+  device of the active half wave (Q2 for m > 0, Q3 for m < 0) off for one sample at every carrier
+  peak or valley, so that with the current in phase the leg went from O to N and back (O to P for
+  m < 0) once per period, and for |m| > 1 − `dead_time·f` both devices of the conducting path
+  turned off together.
 - Space vector: `SV_pattern_generator_with_global_TRGO.slx`.
 - DAB phase shift: `dab_single_phase_pwm_modulator.slx`,
   `dab_single_phase_pwm_modulator_with_corrections.slx` (two extra correction inputs),

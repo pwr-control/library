@@ -1,9 +1,15 @@
-%% test_semiconductors_bridges_run - simulate the 18 bridges and check the results
+%% test_semiconductors_bridges_run - simulate the 27 bridges and check the results
 % Runs test_semiconductors_bridges.slx with the parameters of test_semiconductors_bridges_param
 % and checks, for every bridge, the fundamental of the load current and of the output voltage
 % against the values expected from the modulation, plus the losses and the junction temperature
 % rises of the IGBT / MOSFET bridges. Prints a table and returns the struct res (one row per
-% bridge) with a PASS/FAIL verdict; res and the simulation output out stay in the workspace.
+% bridge) with a PASS/FAIL verdict; res and the simulation outputs out stay in the workspace.
+%
+% The model is simulated in two runs, first the groups of the two-level bridges, then those of the
+% three-level bridges (the other groups commented out; the Commented state of the groups is
+% restored at the end). With all five groups the compiled model exceeds the 1000 nonvirtual blocks
+% of a MATLAB Home licence, because Simscape adds hidden blocks for each of the 27 networks; each
+% half stays well below it. With a full licence, runs = {groups} simulates everything at once.
 %
 % Requirements on the MATLAB path: library/masked_models/semiconductors_bridges (with its
 % subfolders), library/masked_models/modulators, library/foundation/semiconductors (the compiled
@@ -15,22 +21,43 @@ mdl = 'test_semiconductors_bridges';
 test_semiconductors_bridges_param;                        % creates tb
 
 topologies = {'half_bridge', 'full_bridge', 'three_phase_bridge'};
-levels     = {'_two_level', '_three_level_ttype'};
+levels     = {'_two_level', '_three_level_ttype', '_three_level_npc'};
 families   = {'ideal_switch', 'igbt_simple_2th', 'mos_simple_2th'};
 tol_fund   = 0.06;      % relative tolerance on the fundamental amplitudes (dead time, device drops)
+groups     = {'modulator_hb', 'modulator_1ph', 'modulator_3ph', 'modulator_1ph3L', 'modulator_3ph3L'};
+runs       = {groups(1:3), groups(4:5)};   % two-level groups, then three-level groups
 
-fprintf('Simulating %s (t_stop = %g s, tc = %g s) ...\n', mdl, tb.t_stop, tb.tc);
 load_system(mdl);
-tic;
-out = sim(mdl, 'StopTime', num2str(tb.t_stop), 'ReturnWorkspaceOutputs', 'on');
-fprintf('done in %.0f s\n\n', toc);
+commented0 = cellfun(@(g) get_param([mdl '/' g], 'Commented'), groups, 'UniformOutput', false);
+dirty0 = get_param(mdl, 'Dirty');
+out = cell(1, numel(runs));
+try
+    for r = 1:numel(runs)
+        for k = 1:numel(groups)
+            if any(strcmp(groups{k}, runs{r})), c = 'off'; else, c = 'on'; end
+            set_param([mdl '/' groups{k}], 'Commented', c);
+        end
+        fprintf('Simulating %s, %s (t_stop = %g s, tc = %g s) ...\n', mdl, strjoin(runs{r}, ', '), ...
+                tb.t_stop, tb.tc);
+        tic;
+        out{r} = sim(mdl, 'StopTime', num2str(tb.t_stop), 'ReturnWorkspaceOutputs', 'on');
+        fprintf('done in %.0f s\n', toc);
+    end
+catch err
+    for k = 1:numel(groups), set_param([mdl '/' groups{k}], 'Commented', commented0{k}); end
+    set_param(mdl, 'Dirty', dirty0);
+    rethrow(err);
+end
+for k = 1:numel(groups), set_param([mdl '/' groups{k}], 'Commented', commented0{k}); end
+set_param(mdl, 'Dirty', dirty0);
+fprintf('\n');
 
 w  = 2*pi*tb.f_out;
 Z  = abs(tb.load.R + 1j*w*tb.load.L);
 T1 = 1/tb.f_out;
 
 rows = {};
-fprintf('%-44s %8s %8s %6s  %8s %8s %6s  %8s %7s  %s\n', 'bridge', 'I1 exp', 'I1 sim', 'err%', ...
+fprintf('%-52s %8s %8s %6s  %8s %8s %6s  %8s %7s  %s\n', 'bridge', 'I1 exp', 'I1 sim', 'err%', ...
         'U1 exp', 'U1 sim', 'err%', 'Ploss W', 'dTj K', 'verdict');
 for it = 1:numel(topologies)
     for il = 1:numel(levels)
@@ -69,7 +96,7 @@ for it = 1:numel(topologies)
             r.Ploss = Ploss; r.dTj_max = dTj; r.pass = pass;
             rows{end+1} = r; %#ok<AGROW>
             if pass, verdict = 'PASS'; else, verdict = 'FAIL'; end
-            fprintf('%-44s %8.1f %8.1f %6.1f  %8.1f %8.1f %6.1f  %8.1f %7.2f  %s %s\n', name, ...
+            fprintf('%-52s %8.1f %8.1f %6.1f  %8.1f %8.1f %6.1f  %8.1f %7.2f  %s %s\n', name, ...
                     I1_exp, I1, 100*err_i, U1_exp, U1, 100*err_u, Ploss, dTj, verdict, r.note);
         end
     end
@@ -87,7 +114,7 @@ for it = 1:numel(topologies)
             k = k + 1;
             name = [topologies{it} levels{il} '_' families{ifam}];
             i_ts = local_get(out, [name '_i']);  u_ts = local_get(out, [name '_u']);
-            subplot(2, 3, k);
+            subplot(numel(levels), numel(families), k);
             if isa(i_ts, 'timeseries') && isa(u_ts, 'timeseries')
                 yyaxis left;  plot(i_ts.Time, i_ts.Data); ylabel('i_{load} [A]');
                 yyaxis right; plot(u_ts.Time, u_ts.Data); ylabel('u_{load} [V]');
@@ -99,15 +126,19 @@ for it = 1:numel(topologies)
 end
 
 % ================================================================================================
-function v = local_get(out, name)
-% returns the logged variable (timeseries, or struct of timeseries for a bus) or []
+function v = local_get(outs, name)
+% returns the logged variable (timeseries, or struct of timeseries for a bus) of one of the
+% simulation outputs outs (cell array of Simulink.SimulationOutput), or []
 v = [];
-try
-    if isprop(out, name) || any(strcmp(out.who, name))
-        v = out.get(name);
-        return;
+if ~iscell(outs), outs = {outs}; end
+for k = 1:numel(outs)
+    try
+        if any(strcmp(outs{k}.who, name))
+            v = outs{k}.get(name);
+            return;
+        end
+    catch
     end
-catch
 end
 try
     v = evalin('base', name);
