@@ -8,9 +8,10 @@ needs to load a block diagram: blockdiagram.xml, one systems/system_<sid>.xml pe
 (sub)system, the relationship files, the content types, the metadata and the small
 binary mxarray parts that every Simscape block refers to.
 
-Only the block types used by the semiconductor bridge library and by its test model are
-provided. The XML fragments of the Simscape blocks are copies of what Simulink R2026a
-writes for the same blocks, with the parameter values replaced.
+It was written for the former generated bridge libraries and now serves the test model
+of the bridges (generate_test_model.py); the bridges themselves are built in MATLAB by
+update_semiconductors_bridges.m. The XML fragments of the Simscape blocks are copies of
+what Simulink R2026a writes for the same blocks, with the parameter values replaced.
 """
 import io
 import base64

@@ -18,7 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from slxlib import System, SidPool, write_slx, pos, solver_model, DATAIO_MODEL  # noqa: E402
 import sscblocks as sb  # noqa: E402
-from generate_bridges import FAMILIES, TOPOLOGIES, block_name  # noqa: E402
+from bridge_tables import FAMILIES, TOPOLOGIES, block_name  # noqa: E402
 
 # key -> (library block, m_up, m_low); the order is the order of the groups in the model
 MODULATORS = {
@@ -46,7 +46,7 @@ def mask_values(family):
     """(mask parameter, tb expression) for a bridge of the given family."""
     f = TB_FAMILY[family]
     out = []
-    for name, _, _ in FAMILIES[family]["params"]:
+    for name in FAMILIES[family]:
         field = name[:-2] if name.endswith("_m") else name
         out.append((name, f"tb.{f}.{field}"))
     return out

@@ -3,6 +3,11 @@
 Six libraries, one masked block each (same name as the file). Interface and mask parameters are
 described in the folder [README](../README.md); this page gives what is specific to the half
 bridge.
+Each block holds the Simscape language component of the same name of
+[`foundation/pwr_electronics/+bridges_ssc`](../../../foundation/pwr_electronics/+bridges_ssc)
+(the switch cells of the column "Devices", connected as below) and a MATLAB Function for
+the bus `m`; the libraries are built by
+[`../update_semiconductors_bridges.m`](../update_semiconductors_bridges.m).
 
 | Library                           | Devices                                   | dc ports (left)            | ac port (right) |
 |-----------------------------------|-------------------------------------------|----------------------------|-----------------|
