@@ -207,15 +207,16 @@ Help of the two block masks (the Help button opens the copy found on the MATLAB 
 copy on GitHub). Master copy in `repos_doc/grid_forming_following_afe/` of repositories-documentation.
 
 ### `single_phase_afe_power_decoupling`
-*Active power decoupling of a single-phase AFE: the ripple port and its control in the model
-`single_phase_afe`* (Rev. 00, October 2026). The method implemented in the model
-`foundations_of_power_electronics/single_phase_afe` of modelization-and-control: why the power of a
-single-phase converter pulsates at 2f and the energy that moves, the ripple port (second full bridge,
-two inductors, buffer capacitor at 2000 V) and the sizing of its parts, the control step by step
-(double-integrator observer of the DC-link voltage, phase-shift filter at 100 Hz, rotation at 2θ,
-vector PI, output through the β axis to compensate the 90° of the DC-link capacitor; buffer voltage
-and current loops), an averaged simulation with the discrete loops (ripple 16 % → 0.8 %, third
-harmonic 13 % → 0.5 %), the check of the numbers of the model and the open points. The observer and
-the filter are the C-Caller sources `linear_double_integrator_observer.c` and `phase_shift_flt.c` of
-`../user_defined_functions/ccaller/`. Companion Python script and PDF figures in the folder. Master
+*Active power decoupling of a single-phase AFE: the three-level ripple port and its control in the model
+`single_phase_afe`* (Rev. 01, December 2026). The model
+`foundations_of_power_electronics/single_phase_afe_with_active_power_decoupling` of modelization-and-control (dev
+3bec8f9): why the power of a single-phase converter pulsates at 2f and the energy that moves; the power stage part
+by part (grid with the impedance of a 1 MVA transformer, LCL filter, AFE working as an inverter, ripple port with
+two T-type legs and a split buffer of 2 x 7.2 mF at 1500 V, neutral-point current); every control loop in its own
+small drawing (PLL, DC-link and current loops, the ripple loop step by step with the double-integrator observer and
+the phase-shift filter at 100 Hz, rotation at 2θ, vector PI and output through the β axis, buffer voltage and current
+loops, neutral-point balancing, the two- and three-level modulators); results of the switching model (DC-link ripple
+152 V → 6 V, THD 12.5 % → 1.5 %, neutral point); check of the loops and open points. The observer and the filter are
+the C-Caller sources `linear_double_integrator_observer.c` and `phase_shift_flt.c` of
+`../user_defined_functions/ccaller/`. Python scripts, TikZ drawings and PDF figures in the folder. Master
 copy in `repos_doc/single_phase_afe_power_decoupling/` of repositories-documentation.
