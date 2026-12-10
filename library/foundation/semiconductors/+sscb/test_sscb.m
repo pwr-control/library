@@ -194,6 +194,7 @@ function [nfail, res] = test_sscb(tol, h)
         nfail = nfail + chk('peak voltage = k_ov*Vnom + R_ov*I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the breaker without MOV, E_ov [J]', r.Eov(end), x.Eov, tol*x.Eov + h*x.vpk*I0);
         nfail = nfail + chk('energy taken by the MOV before it opens, E [J]', r.E(end), 0, 1 + 2*h*ref.normal.vpk*I0);
+        nfail = nfail + chk('current in the MOV once it has failed, largest [A]', max(abs(r.imov(r.st == 2))), 0, 1e-9);
         nfail = nfail + chk('current at zero after [ms]', (t_end(r, r.iov > 1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
         nfail = nfail + chk('reverse voltage on D3 [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);

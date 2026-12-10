@@ -62,6 +62,10 @@ component sscb
 %   M(3)  voltage p - n [V]
 %   M(4)  energy absorbed by the MOV, E [J]
 %   M(5)  energy dissipated in the breaker after the failure, E_ov [J]
+% In the Simscape log also i_mov, the current in the MOV (zero while the
+% breaker is closed and once the MOV has failed), i_ov, the current through
+% the breaker at its own limit after the failure, and their powers p_mov
+% and p_ov.
 %
 % The energies add up over the openings of a run (no cooling). Not modelled:
 % turn-off transient of the switch and stray inductance of the MOV loop (the
@@ -118,21 +122,16 @@ component sscb
   variables
     i     = {0, 'A'};  % Current p -> n
     v     = {0, 'V'};  % Voltage p - n
+    i_mov = {0, 'A'};  % Current in the MOV
+    i_ov  = {0, 'A'};  % Current through the breaker at its own limit, after the failure
     E     = {value = {0, 'J'}, priority = priority.high}; % Energy absorbed by the MOV
     E_ov  = {value = {0, 'J'}, priority = priority.high}; % Energy dissipated after the failure
-    p_mov = {0, 'W'};  % Power into the MOV
-    p_ov  = {0, 'W'};  % Power into the breaker without MOV
     st    = {0, '1'};  % State code, M(1)
   end
 
   intermediates (ExternalAccess = observe)
-    % current of the MOV: zero inside -V0 ... V0, then the four segments (odd function of v)
-    i_mov = ga*(max(v - V0, {0, 'V'}) + min(v + V0, {0, 'V'})) ...
-          + (gb - ga)*(max(v - V1, {0, 'V'}) + min(v + V1, {0, 'V'})) ...
-          + (gc - gb)*(max(v - V2, {0, 'V'}) + min(v + V2, {0, 'V'})) ...
-          + (gd - gc)*(max(v - Vcl, {0, 'V'}) + min(v + Vcl, {0, 'V'}));
-    % current of the breaker without MOV: zero inside -Vov ... Vov
-    i_ov  = (max(v - Vov, {0, 'V'}) + min(v + Vov, {0, 'V'}))/R_ov;
+    p_mov = v*i_mov;   % Power into the MOV
+    p_ov  = v*i_ov;    % Power into the breaker without MOV
   end
 
   branches
@@ -160,24 +159,29 @@ component sscb
         mode CLOSED
           equations
             v     == Ron*i;
-            p_mov == {0, 'W'};
-            p_ov  == {0, 'W'};
+            i_mov == {0, 'A'};
+            i_ov  == {0, 'A'};
             st    == 0;
           end
         end
         mode OPEN            % switch off, MOV in service
           equations
             i     == Goff*v + i_mov;
-            p_mov == v*i_mov;
-            p_ov  == {0, 'W'};
+            % the MOV on its curve: zero inside -V0 ... V0, then the four segments (odd function of v)
+            i_mov == ga*(max(v - V0, {0, 'V'}) + min(v + V0, {0, 'V'})) ...
+                   + (gb - ga)*(max(v - V1, {0, 'V'}) + min(v + V1, {0, 'V'})) ...
+                   + (gc - gb)*(max(v - V2, {0, 'V'}) + min(v + V2, {0, 'V'})) ...
+                   + (gd - gc)*(max(v - Vcl, {0, 'V'}) + min(v + Vcl, {0, 'V'}));
+            i_ov  == {0, 'A'};
             st    == 1;
           end
         end
         mode FAILED          % MOV lost: open for good, only the limit of the breaker itself
           equations
             i     == Goff*v + i_ov;
-            p_mov == {0, 'W'};
-            p_ov  == v*i_ov;
+            i_mov == {0, 'A'};
+            % the breaker at its own limit: zero inside -Vov ... Vov
+            i_ov  == (max(v - Vov, {0, 'V'}) + min(v + Vov, {0, 'V'}))/R_ov;
             st    == 2;
           end
         end

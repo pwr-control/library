@@ -4,8 +4,9 @@ A. structure of sscb.ssc
   equations of the mode CLOSED                               OK
   equations of the mode OPEN                                 OK
   equations of the mode FAILED                               OK
+  the two curves depend only on the voltage v and on parameters OK
   transitions: opening, failure before closing               OK
-  energies: der(E) == p_mov, der(E_ov) == p_ov               OK
+  energies: der(E) == p_mov = v*i_mov, der(E_ov) == p_ov = v*i_ov OK
   output M == [st; i; v; E; E_ov]                            OK
   the dialog lists every parameter once                      OK
   bench.ssc: the dialog lists every parameter once           OK
@@ -148,5 +149,5 @@ G. reference values for test_sscb.m: the closed forms (SI units)
     ref.fail_clamp     = struct('vpk', 6028.7697, 'Ecl', 6720.7122, 'tclear', 0.0012051943, 'vD3', 4028.7697, 'st', 2);
     ref.fail_backup    = struct('vpk', 5315.0656, 'Ep', 10385.718, 'tclear', 0.0015742528, 'vD3', 3321.0196, 'st', 2);
     ref.fail_freewheel = struct('vpk', 4656.5328, 'Ep', 5938.8899, 'tclear', 0.0017876999, 'vD3', 2656.5328, 'st', 2);
-130 checks, 0 failed
+131 checks, 0 failed
 ALL CHECKS PASSED

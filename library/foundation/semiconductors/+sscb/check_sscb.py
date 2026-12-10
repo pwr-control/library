@@ -2,9 +2,10 @@
 """Checks of sscb.sscb (solid-state circuit breaker with a MOV that can open) on its test bench.
 
 Pure Python (numpy only, no Simscape). The laws of the breaker are not retyped: sscb.ssc is read,
-its parameters, private parameters and the intermediates i_mov(v) and i_ov(v) are translated to
-Python expressions and evaluated as they are written, and the equations of the three modes and the
-transitions are compared with the ones this script integrates. The bench is the circuit of
+its parameters, private parameters and the two curves of its modes, i_mov(v) of the mode OPEN and
+i_ov(v) of the mode FAILED, are translated to Python expressions and evaluated as they are written,
+and the equations of the three modes and the transitions are compared with the ones this script
+integrates. The bench is the circuit of
 bench.ssc with the commands of sequence.ssc (their defaults are read from the two files); the
 clamp that stands for a neighbour that breaks down is clamp.ssc and the MOV of the protections is
 mov.ssc:
@@ -99,7 +100,8 @@ def to_python(expr):
 
 def read_ssc(path):
     """Sections of a .ssc file: public parameters (name -> value), private parameters and
-    intermediates (name -> expression), the whole text without comments."""
+    intermediates (name -> expression), the equations of each mode of a mode chart (name -> list),
+    the whole text without comments."""
     with open(path, encoding='utf-8') as f:
         raw = f.read()
     lines = [strip_comment(s).rstrip() for s in raw.splitlines()]
@@ -113,7 +115,7 @@ def read_ssc(path):
             joined.append(buf + s)
             buf = ''
     text = '\n'.join(joined)
-    out = {'text': text, 'par': {}, 'private': {}, 'inter': {}, 'layout': []}
+    out = {'text': text, 'par': {}, 'private': {}, 'inter': {}, 'layout': [], 'modes': {}}
 
     def blocks(keyword):
         res = []
@@ -136,6 +138,8 @@ def read_ssc(path):
             m = re.match(r'\s*(\w+)\s*=\s*(.+)$', stmt.strip(), re.S)
             if m:
                 out['inter'][m.group(1)] = to_python(' '.join(m.group(2).split()))
+    for m in re.finditer(r'\bmode\s+(\w+)\b.*?equations(.*?)\bend\b', text, re.S):
+        out['modes'][m.group(1)] = [' '.join(q.split()) for q in m.group(2).split(';') if q.strip()]
     m = re.search(r'UILayout\s*=\s*\[(.*?)\]', text, re.S)
     if m:
         for g in re.finditer(r'UIGroup\(\s*"[^"]*"\s*,([^)]*)\)', m.group(1)):
@@ -208,8 +212,10 @@ class Breaker(Curve):
         for name, expr in ssc['private'].items():
             env[name] = eval(expr, {'__builtins__': {}}, dict(env))
         self.env = env
-        self._imov = compile(ssc['inter']['i_mov'], 'i_mov', 'eval')
-        self._iov = compile(ssc['inter']['i_ov'], 'i_ov', 'eval')
+        # the two curves, as the modes OPEN and FAILED write them
+        self.curve_txt = {'i_mov': self.rhs(ssc, 'OPEN', 'i_mov'), 'i_ov': self.rhs(ssc, 'FAILED', 'i_ov')}
+        self._imov = compile(to_python(self.curve_txt['i_mov']), 'i_mov', 'eval')
+        self._iov = compile(to_python(self.curve_txt['i_ov']), 'i_ov', 'eval')
         e = env
         # the same curve as a list of terms g*max(v - Vth, 0) (and the mirrored ones), for the solver
         self.mov_terms = [(e['ga'], e['V0']), (e['gb'] - e['ga'], e['V1']), (e['gc'] - e['gb'], e['V2']),
@@ -219,6 +225,13 @@ class Breaker(Curve):
         I = self.p['Inom']
         self.corners = [(e['V0'], 0.0), (e['V1'], 0.01*I), (e['V2'], 0.1*I), (e['Vcl'], I),
                         (e['Vcl'] + 9*I/e['gd'], 10*I)]
+
+    @staticmethod
+    def rhs(ssc, mode, name):
+        """Right-hand side of the equation "name == ..." of a mode."""
+        eqs = [q for q in ssc['modes'][mode] if q.startswith(name + ' == ')]
+        assert len(eqs) == 1, 'sscb.ssc: one equation for %s expected in the mode %s' % (name, mode)
+        return eqs[0][len(name) + 4:]
 
     def i_mov(self, v):
         return eval(self._imov, {'__builtins__': {}, 'max': max, 'min': min}, dict(self.env, v=v))
@@ -624,21 +637,24 @@ def main():
     flat = re.sub(r'\s+', ' ', text)
     modes = re.findall(r'\bmode\s+(\w+)', text)
     chk_true('three modes: CLOSED, OPEN, FAILED', modes == ['CLOSED', 'OPEN', 'FAILED'])
-    want = {'CLOSED': ['v == Ron*i', "p_mov == {0, 'W'}", "p_ov == {0, 'W'}", 'st == 0'],
-            'OPEN': ['i == Goff*v + i_mov', 'p_mov == v*i_mov', "p_ov == {0, 'W'}", 'st == 1'],
-            'FAILED': ['i == Goff*v + i_ov', "p_mov == {0, 'W'}", 'p_ov == v*i_ov', 'st == 2']}
+    # the MOV carries current only in the mode OPEN, the limit of the breaker only in the mode FAILED
+    want = {'CLOSED': ['v == Ron*i', "i_mov == {0, 'A'}", "i_ov == {0, 'A'}", 'st == 0'],
+            'OPEN': ['i == Goff*v + i_mov', 'i_mov == ' + brk.curve_txt['i_mov'], "i_ov == {0, 'A'}", 'st == 1'],
+            'FAILED': ['i == Goff*v + i_ov', "i_mov == {0, 'A'}", 'i_ov == ' + brk.curve_txt['i_ov'], 'st == 2']}
     for mname in modes:
-        m = re.search(r'\bmode\s+' + mname + r'\b.*?equations(.*?)\bend\b', text, re.S)
-        eqs = [' '.join(s.split()) for s in m.group(1).split(';') if s.strip()]
-        chk_true('equations of the mode %s' % mname, eqs == want[mname])
+        chk_true('equations of the mode %s' % mname, S['modes'][mname] == want[mname])
+    chk_true('the two curves depend only on the voltage v and on parameters',
+             all(set(re.findall(r'[A-Za-z_]\w*', brk.curve_txt[k])) <= set(e) | {'v', 'max', 'min', 'V'}
+                 for k in brk.curve_txt))
     m = re.search(r'transitions(.*?)\bend\b', text, re.S)
     trans = [' '.join(s.split()) for s in m.group(1).split(';') if s.strip()]
     chk_true('transitions: opening, failure before closing',
              trans == ['CLOSED -> OPEN : G <= Vth',
                        'OPEN -> FAILED : mov_fail == simscape.enum.onoff.on && E > E_max',
                        'OPEN -> CLOSED : G > Vth'])
-    chk_true('energies: der(E) == p_mov, der(E_ov) == p_ov',
-             'der(E) == p_mov;' in flat and 'der(E_ov) == p_ov;' in flat)
+    chk_true('energies: der(E) == p_mov = v*i_mov, der(E_ov) == p_ov = v*i_ov',
+             'der(E) == p_mov;' in flat and 'der(E_ov) == p_ov;' in flat
+             and S['inter'].get('p_mov') == 'v*i_mov' and S['inter'].get('p_ov') == 'v*i_ov')
     chk_true("output M == [st; i; v; E; E_ov]",
              "M == [st; i/{1, 'A'}; v/{1, 'V'}; E/{1, 'J'}; E_ov/{1, 'J'}];" in flat)
     chk_true('the dialog lists every parameter once', sorted(S['layout']) == sorted(S['par']))
