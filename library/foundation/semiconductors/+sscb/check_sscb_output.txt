@@ -1,0 +1,147 @@
+check_sscb: sscb.ssc
+defaults: Vnom = 3000, k_cl = 2, E0 = 20000, Ron = 0.0014, Goff = 1e-06, Rcl = 0.001, Vth = 0.5, trip = off, I_trip = 5000, t_trip = 1e-05, fail_mode = open_circuit, kE = 2, kV = 1, dvdt_arc = 1e+08, Rfs = 0.001, I2t_fs = 1e+06, tau_c = inf
+
+A. Structure of sscb.ssc
+  modes: CLOSED, DETECT, OPEN, TRIPPED, ARC, FAILED_OPEN, FAILED_SHORT OK
+  same number of equations in every mode (5)                         OK
+  same order of the equations in every mode: law, p_abs, p_f, u, st  OK
+  equations (8) = variables (8: i v E E_f p_abs p_f u st)            OK
+  differential equations for E and E_f                               OK
+  12 transitions between declared modes                              OK
+  no initial section: starts in CLOSED, and its first transition is to OPEN when G <= Vth OK
+  dialog layout lists the 17 parameters once                         OK
+  every mode can be reached                                          OK
+  state codes M(1): CLOSED 0, DETECT 0, OPEN 1, TRIPPED 2, ARC 3, FAILED_OPEN 4, FAILED_SHORT 5 OK
+  every mode: the current rises with the voltage (-3 to 3 times the clamp level) OK
+  every mode: v*i >= 0, p_abs >= 0, p_f >= 0 (passive)               OK
+  every mode: p_abs + p_f <= v*i (the rest is the loss in Ron or Goff) OK
+
+B. Opening within the rating: 3 kV, 0.8 Ohm, 2 mH, closed at 0, opened at 8 ms
+  current at the opening [A]                                         got      3591.71, expected      3591.71 (+- 0.00036)  OK
+  crest voltage [V] = k_cl*Vnom + Rcl*I0                             got      6003.59, expected      6003.59 (+- 1e-06)  OK
+  crest voltage over Vnom                                            got       2.0012, expected            2 (+- 0.002)  OK
+  clearing time [ms]                                                 got      1.67897, expected      1.67897 (+- 1e-07)  OK
+  energy absorbed by the clamp E [J]                                 got      16084.7, expected      16084.7 (+- 0.0016)  OK
+   inductor energy at the opening 0.5 L I0^2 = 12900.4 J: the clamp takes 1.2468 times that
+  voltage left on the open breaker [V]                               got         3000, expected         3000 (+- 0.001)  OK
+  state at the end (1 = open)                                        got            1, expected            1 (+- 0)  OK
+  energy balance of the run (relative)                               got -8.25193e-12, expected            0 (+- 1e-08)  OK
+  losses in Ron and Goff never negative                              OK
+   clamp factor, lossless circuit (R = 0, Vs = Vnom, 3600 A): E/(0.5 L I0^2) = k/(k - 1),
+   clearing time L I0/((k - 1) Vnom); and the same openings on the bench (0.8 Ohm)
+  k_cl = 1.5: E / (0.5 L I0^2), R = 0                                got            3, expected            3 (+- 3e-05)  OK
+  k_cl = 1.5: clearing time [ms], R = 0                              got      4.79999, expected          4.8 (+- 4.8e-05)  OK
+  k_cl = 1.5: E / (0.5 L I0^2), 0.8 Ohm                              got      1.38067, expected      1.38067 (+- 1e-07)  OK
+  k_cl = 2.0: E / (0.5 L I0^2), R = 0                                got            2, expected            2 (+- 2e-05)  OK
+  k_cl = 2.0: clearing time [ms], R = 0                              got          2.4, expected          2.4 (+- 2.4e-05)  OK
+  k_cl = 2.0: E / (0.5 L I0^2), 0.8 Ohm                              got       1.2458, expected       1.2458 (+- 1e-07)  OK
+  k_cl = 2.5: E / (0.5 L I0^2), R = 0                                got      1.66667, expected      1.66667 (+- 1.7e-05)  OK
+  k_cl = 2.5: clearing time [ms], R = 0                              got          1.6, expected          1.6 (+- 1.6e-05)  OK
+  k_cl = 2.5: E / (0.5 L I0^2), 0.8 Ohm                              got      1.18243, expected      1.18243 (+- 1e-07)  OK
+   k_cl   E/EL (R = 0)   t_clear ms (R = 0)   E/EL (0.8 Ohm)   t_clear ms (0.8 Ohm)   crest V
+   1.5      3.0000         4.8000               1.3807           2.6777               4503.6
+   2.0      2.0000         2.4000               1.2458           1.6818               6003.6
+   2.5      1.6667         1.6000               1.1824           1.2364               7503.6
+  command low at the start: open at t = 0 (state 1)                  got            1, expected            1 (+- 0)  OK
+    current before the closing at 2 ms [A] = Goff*Vs                 got        0.003, expected        0.003 (+- 1e-09)  OK
+    current 2 ms after the closing [A]                               got      2063.76, expected      2063.76 (+- 0.01)  OK
+  reversed source: crest voltage [V]                                 got     -6003.59, expected     -6003.59 (+- 1e-06)  OK
+  reversed source: energy [J]                                        got      16084.7, expected      16084.7 (+- 1e-06)  OK
+  reversed source: energy balance (relative)                         got -8.25193e-12, expected            0 (+- 1e-08)  OK
+
+C. Overload and failure: E0 = 5 kJ, kE = 2 (threshold 10 kJ), same bench
+   arc, then open circuit (dvdt_arc = 100 V/us)
+  failure: time after the opening [ms]                               got     0.599921, expected     0.599921 (+- 1e-07)  OK
+  failure: current [A]                                               got      2024.64, expected      2024.64 (+- 0.0002)  OK
+  failure: energy in the clamp [J] = kE*E0                           got        10000, expected        10000 (+- 1e-06)  OK
+  arc: duration [ms]                                                 got     0.247361, expected     0.247361 (+- 1e-07)  OK
+  arc: level when it goes out [V] = u + dvdt_arc*duration            got      30736.1, expected      30736.1 (+- 0.0001)  OK
+  arc: energy E_f [J]                                                got      4647.46, expected      4647.46 (+- 0.0046)  OK
+  peak voltage on the breaker [V]                                    got      30736.2, expected      30736.1 (+- 0.5)  OK
+  state at the end (4 = failed open)                                 got            4, expected            4 (+- 0)  OK
+  energy balance (relative)                                          got -3.89612e-10, expected            0 (+- 1e-08)  OK
+  losses in Ron and Goff never negative                              OK
+   without anything next to the breaker the voltage runs to 30.7 kV (10.2 times Vnom) in 247 us
+   with an element in parallel that avalanches at 7.5 kV (R_av = 50 mOhm)
+  failure: time after the opening [ms] (as without the element)      got     0.599921, expected     0.599921 (+- 1e-06)  OK
+  arc: time to reach the avalanche voltage [us]                      got      14.9802, expected      14.9802 (+- 0.0001)  OK
+  arc: duration [us] = rise to V_av + commutation (R_av + Rcl)*i/dvdt_arc got      15.9907, expected      15.9923 (+- 0.02)  OK
+  peak voltage [V] = V_av + R_av*i: clamped by the adjacent element  got      7599.07, expected      7599.23 (+- 5)  OK
+    the breaker voltage goes above the avalanche voltage of the element OK
+  energy in the adjacent element [J] against the clamp closed form at V_av got      5316.97, expected       5324.5 (+- 27)  OK
+  arc: energy E_f [J] against the arc alone up to V_av               got      210.297, expected      202.743 (+- 10)  OK
+   energy after the failure: adjacent element 5317 J, arc 210 J (clamp before the failure 10000 J)
+  state at the end (4 = failed open)                                 got            4, expected            4 (+- 0)  OK
+  energy balance (relative)                                          got -4.06017e-11, expected            0 (+- 1e-08)  OK
+   short circuit (welded)
+  failure: time after the opening [ms]                               got     0.599921, expected     0.599921 (+- 1e-07)  OK
+  current at 20 ms [A]: back towards Vs/(R + Rfs)                    got      3727.42, expected      3727.42 (+- 0.00037)  OK
+  voltage at 20 ms [V] = Rfs*i                                       got      3.72742, expected      3.72742 (+- 1e-06)  OK
+  state at the end (5 = failed short)                                got            5, expected            5 (+- 0)  OK
+  energy balance (relative)                                          got -2.26417e-12, expected            0 (+- 1e-08)  OK
+   short circuit, then arc and open circuit (I2t_fs = 100000 A^2 s)
+  welded for [ms]: Joule integral = I2t_fs                           got      9.09985, expected      9.09985 (+- 1e-07)  OK
+  arc from zero volts: duration [ms]                                 got     0.395223, expected     0.395223 (+- 1e-07)  OK
+  arc: level when it goes out [V]                                    got      39522.3, expected      39522.3 (+- 0.0001)  OK
+  energy after the failure E_f [J] = Rfs*I2t_fs + arc                got      14411.3, expected      14411.3 (+- 0.014)  OK
+  state at the end (4 = failed open)                                 got            4, expected            4 (+- 0)  OK
+  energy balance (relative)                                          got -2.47193e-10, expected            0 (+- 1e-08)  OK
+   clamp level rising with the overload: kV = 1.25 (6 kV up to 5 kJ, 7.5 kV at 10 kJ)
+  clamp level at the failure [V] = kV*k_cl*Vnom                      got         7500, expected         7500 (+- 0.0001)  OK
+  clamp level at E = 7.5 kJ [V]: half way                            got      6745.28, expected      6745.28 (+- 1e-06)  OK
+  the level starts to rise when E = E0 [ms after the opening]        got     0.258258, expected     0.258258 (+- 1e-07)  OK
+  energy in the clamp at the end [J] = kE*E0                         got        10000, expected        10000 (+- 1e-06)  OK
+    the failure comes earlier than with the flat clamp (0.5623 ms against 0.5999 ms) OK
+  state at the end (4 = failed open)                                 got            4, expected            4 (+- 0)  OK
+  energy balance (relative)                                          got -3.52588e-10, expected            0 (+- 1e-08)  OK
+  kE = 1, E0 = 10 kJ: same failure instant as kE = 2, E0 = 5 kJ [ms] got     0.599921, expected     0.599921 (+- 1e-07)  OK
+  no failure: energy in the clamp [J] (3.22 times E0)                got      16084.7, expected      16084.7 (+- 0.0016)  OK
+  no failure: state at the end (1 = open)                            got            1, expected            1 (+- 0)  OK
+   energy after the failure against dvdt_arc (adjacent element at 7.5 kV)
+   dvdt_arc V/us   arc E_f J   adjacent J   share of the adjacent   peak V   arc us
+        0.3        6024.6         0.0        0.0000            6309.9   1032.79
+        1.0        5910.0         0.0        0.0000            6949.6    949.55
+        3.0        4768.9       940.3        0.1647            7538.4    512.82
+       10.0        1900.9      3678.6        0.6593            7580.5    158.05
+       30.0         683.1      4857.6        0.8767            7594.1     53.14
+      100.0         210.3      5317.0        0.9620            7599.1     15.99
+      300.0          70.6      5452.8        0.9872            7600.5      5.34
+     1000.0          21.2      5500.9        0.9962            7601.0      1.60
+    the share of the adjacent element grows with dvdt_arc            OK
+    at 1000 V/us the adjacent element takes nearly everything (share) got     0.996154, expected            1 (+- 0.01)  OK
+    at 0.3 V/us the arc keeps everything: the element never avalanches (share) got  1.66098e-06, expected            0 (+- 0.0001)  OK
+
+D. Internal overcurrent trip and cooling of the absorber
+  fault 3 kV, 0.1 Ohm, 0.5 mH: detection at I_trip = 5 kA [ms]       got     0.912848, expected     0.912848 (+- 1e-07)  OK
+  opening after t_trip [us]                                          got           10, expected           10 (+- 1e-06)  OK
+  peak current [A]                                                   got      5049.81, expected      5049.81 (+- 0.0005)  OK
+  energy absorbed [J]                                                got      11473.8, expected      11473.8 (+- 0.0011)  OK
+  state at the end (2 = open after an internal trip)                 got            2, expected            2 (+- 0)  OK
+  energy balance (relative)                                          got -1.65703e-11, expected            0 (+- 1e-08)  OK
+  command low after the trip: state 1 (open)                         got            1, expected            1 (+- 0)  OK
+  command high again: closes, and trips again after the same time [ms] got     0.912847, expected     0.912848 (+- 0.0001)  OK
+    state at the end (2)                                             got            2, expected            2 (+- 0)  OK
+  trip = off: stays closed, current at 3 ms [A]                      got      13484.6, expected      13484.6 (+- 0.0001)  OK
+  command low before the trip level: opened by the command (state 1) got            1, expected            1 (+- 0)  OK
+  cooling, tau_c = 20 ms: E at 30 ms over E at 14 ms                 got     0.449351, expected     0.449351 (+- 1e-09)  OK
+    two openings, adiabatic: 32169 J at the end, twice one opening, no failure below 40000 J OK
+    two openings, tau_c = 20 ms: 13542 J at the end                  OK
+  three openings, adiabatic: the third one fails (state 4)           got            4, expected            4 (+- 0)  OK
+    energy in the clamp at the end [J] = kE*E0                       got        40000, expected        40000 (+- 1e-06)  OK
+
+F. Reference values for test_sscb.m (SI units)
+   ref.nominal     = struct('I0', 3591.7099, 'vpk', 6003.5917, 'tclear', 0.0016789655, 'E', 16084.745, 'st', 1);
+   ref.start_open  = struct('i_end', 2063.7635, 'st0', 1, 'st', 0);
+   ref.nominal_neg = struct('vpk', -6003.5917, 'E', 16084.745, 'st', 1);
+   ref.open        = struct('tf', 0.00059992093, 'tarc', 0.00024736082, 'vpk', 30736.198, 'E', 10000, 'Ef', 4647.4634, 'st', 4);
+   ref.open_adj    = struct('tarc', 1.5990711e-05, 'vpk', 7599.0711, 'E', 10000, 'Ef', 210.29681, 'Eadj', 5316.9744, 'st', 4);
+   ref.short       = struct('tf', 0.00059992093, 'i_end', 3727.4194, 'E', 10000, 'Ef', 131.76209, 'st', 5);
+   ref.short_open  = struct('tw', 0.0090998492, 'tarc', 0.00039522293, 'vpk', 39522.303, 'Ef', 14411.3, 'st', 4);
+   ref.rising      = struct('tf', 0.00056226178, 'tarc', 0.00023340505, 'vpk', 30840.511, 'Ef', 4511.5908, 'st', 4);
+   ref.none        = struct('E', 16084.745, 'st', 1);
+   ref.trip        = struct('tdet', 0.00091284755, 'ipk', 5049.8095, 'E', 11473.793, 'st', 2);
+   ref.cooling     = struct('E30', 5498.1104, 'Eend', 13542.296, 'st', 1);
+   ref.two_shots   = struct('Eend', 32169.491, 'st', 1);
+
+96 checks, 0 failed
+ALL CHECKS PASSED

@@ -277,9 +277,9 @@ component sscb
         ARC     -> FAILED_OPEN  : abs(v) < u;
         FAILED_SHORT -> ARC     : fail_mode == sscb.failure.short_then_open && E_f >= E_fuse;
       end
-      initial
-        OPEN : G <= Vth;
-      end
+      % no "initial" section (its predicate may only use parameters, not the input G): the chart
+      % starts in the first mode, CLOSED, and with the command low the first transition puts it in
+      % OPEN at t = 0, before any time has passed
     end
   end
 
