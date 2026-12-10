@@ -6,12 +6,13 @@ its parameters, private parameters and the intermediates i_mov(v) and i_ov(v) ar
 Python expressions and evaluated as they are written, and the equations of the three modes and the
 transitions are compared with the ones this script integrates. The bench is the circuit of
 bench.ssc with the commands of sequence.ssc (their defaults are read from the two files); the
-clamp that stands for a neighbour that breaks down is clamp.ssc:
+clamp that stands for a neighbour that breaks down is clamp.ssc and the MOV of the protections is
+mov.ssc:
 
         +------+----------- L --[ SSCB ]-- R ---+--------+
         |      |                                |        |
         D1     D2                               S3       S4
-        |      |                                |        |
+        |      |                                |        +--- X
         S1     S2                               D3       Ltun
         |      |                                |        |
         I1     E2                               |        Rload
@@ -29,7 +30,9 @@ clamp that stands for a neighbour that breaks down is clamp.ssc:
   D. failure, the MOV opens: at the opening (E_max = 0) and in the middle of it (E_max = 5 kJ),
      against the closed forms; the breaker stays open when it is commanded closed again; with a
      clamp between R and N, which stands for whatever breaks down next to the breaker, the current
-     moves there and the breaker voltage stops at the level of that clamp;
+     moves there and the breaker voltage stops at the level of that clamp; with the two protections
+     of mov.ssc, a backup MOV across the breaker and a MOV with its diode across the load (N - X),
+     which must stay out of a normal opening;
   E. the block alone on a DC source with a resistor and a reactor, command from outside: opening,
      closing again, failure, reversed source, against the closed forms;
   F. the runs of the bench with a fixed step and backward Euler, as the Simscape local solver
@@ -140,7 +143,59 @@ def read_ssc(path):
     return out
 
 
-class Breaker:
+class Curve:
+    """A V-I curve given by its corners (voltage, current), the last segment open."""
+
+    def v_mov(self, i):
+        """Voltage of the MOV at the current i > 0 (inverse of the curve)."""
+        c = self.corners
+        for k in range(len(c) - 1):
+            if i <= c[k + 1][1] or k == len(c) - 2:
+                return c[k][0] + (i - c[k][1])*(c[k + 1][0] - c[k][0])/(c[k + 1][1] - c[k][1])
+
+    def segments(self):
+        """Segments of the MOV as v = a + r*i between the currents i_lo and i_hi (top one open)."""
+        c = self.corners
+        seg = []
+        for k in range(len(c) - 1):
+            r = (c[k + 1][0] - c[k][0])/(c[k + 1][1] - c[k][1])
+            seg.append({'i_lo': c[k][1], 'i_hi': c[k + 1][1] if k < len(c) - 2 else math.inf,
+                        'r': r, 'a': c[k][0] - r*c[k][1]})
+        return seg
+
+
+class Mov(Curve):
+    """Curve of mov.ssc evaluated as it is written in the file."""
+
+    def __init__(self, ssc, **par):
+        self.p = dict(ssc['par'])
+        for k, v in par.items():
+            assert k in self.p, 'mov.ssc has no parameter %s' % k
+            self.p[k] = v
+        env = dict(self.p)
+        for name, expr in ssc['private'].items():
+            env[name] = eval(expr, {'__builtins__': {}}, dict(env))
+        self.env = env
+        self._ifwd = compile(ssc['inter']['i_fwd'], 'i_fwd', 'eval')
+        self._irev = compile(ssc['inter']['i_rev'], 'i_rev', 'eval')
+        e = env
+        V, I = self.p['Vref'], self.p['Iref']
+        self.terms = [(e['ga'], e['V0']), (e['gb'] - e['ga'], e['V1']), (e['gc'] - e['gb'], e['V2']),
+                      (e['gd'] - e['gc'], V)]
+        self.corners = [(e['V0'], 0.0), (e['V1'], 0.01*I), (e['V2'], 0.1*I), (V, I), (V + 9*I/e['gd'], 10*I)]
+
+    def i_fwd(self, v):
+        return eval(self._ifwd, {'__builtins__': {}, 'max': max, 'min': min}, dict(self.env, v=v))
+
+    def i_rev(self, v):
+        return eval(self._irev, {'__builtins__': {}, 'max': max, 'min': min}, dict(self.env, v=v))
+
+    def i(self, v):
+        """Current of the curve as the equations of the file take it (without the leakage)."""
+        return self.i_fwd(v) + (0.0 if self.p['series_diode'] else self.i_rev(v))
+
+
+class Breaker(Curve):
     """Laws of sscb.ssc evaluated as they are written in the file."""
 
     def __init__(self, ssc, **par):
@@ -171,22 +226,6 @@ class Breaker:
     def i_ov(self, v):
         return eval(self._iov, {'__builtins__': {}, 'max': max, 'min': min}, dict(self.env, v=v))
 
-    def v_mov(self, i):
-        """Voltage of the MOV at the current i > 0 (inverse of the curve)."""
-        c = self.corners
-        for k in range(len(c) - 1):
-            if i <= c[k + 1][1] or k == len(c) - 2:
-                return c[k][0] + (i - c[k][1])*(c[k + 1][0] - c[k][0])/(c[k + 1][1] - c[k][1])
-
-    def segments(self):
-        """Segments of the MOV as v = a + r*i between the currents i_lo and i_hi (top one open)."""
-        c = self.corners
-        seg = []
-        for k in range(len(c) - 1):
-            r = (c[k + 1][0] - c[k][0])/(c[k + 1][1] - c[k][1])
-            seg.append({'i_lo': c[k][1], 'i_hi': c[k + 1][1] if k < len(c) - 2 else math.inf,
-                        'r': r, 'a': c[k][0] - r*c[k][1]})
-        return seg
 
 
 # ====================================================================================== the bench
@@ -204,10 +243,13 @@ class Bench:
 
     Options beyond the .ssc: d2 = False replaces D2 by a short (bench without D2); clamp = (Vcl, Rcl,
     Goff) adds between R and N the symmetric clamp of clamp.ssc, as test_sscb.m does on the ports R
-    and N; closeagain = t commands the breaker closed again at the time t.
+    and N; closeagain = t commands the breaker closed again at the time t; mov_lr = a Mov across the
+    breaker (ports L and R, symmetric); mov_x = a Mov with its diode from N to X (it conducts when X
+    goes below the return rail by more than its curve).
     """
 
-    def __init__(self, bench_ssc, seq_ssc, brk_ssc, d2=True, clamp=None, closeagain=None, **par):
+    def __init__(self, bench_ssc, seq_ssc, brk_ssc, d2=True, clamp=None, closeagain=None, mov_lr=None,
+                 mov_x=None, **par):
         self.p = dict(seq_ssc['par'])
         self.p.update(bench_ssc['par'])
         for k, v in par.items():
@@ -218,6 +260,8 @@ class Bench:
         self.d2 = d2
         self.clamp = clamp
         self.closeagain = closeagain
+        self.mov_lr = mov_lr
+        self.mov_x = mov_x
 
     # ---- commands (sequence.ssc)
     def cmd(self, t):
@@ -258,11 +302,22 @@ class Bench:
             for s_ in (1.0, -1.0):
                 ti.append(idx('R')); tj.append(GND); tg.append(1.0/self.clamp[1]); tv.append(self.clamp[0])
                 ts.append(s_); towner.append('clamp')
+        if self.mov_lr is not None:
+            for g_, v_ in self.mov_lr.terms:
+                for s_ in (1.0, -1.0):
+                    ti.append(idx('L')); tj.append(idx('R')); tg.append(g_); tv.append(v_); ts.append(s_)
+                    towner.append('movlr')
+        if self.mov_x is not None:                      # only from N to X: the series diode
+            for g_, v_ in self.mov_x.terms:
+                ti.append(GND); tj.append(idx('X')); tg.append(g_); tv.append(v_); ts.append(1.0)
+                towner.append('movx')
         ti = np.array(ti); tj = np.array(tj); tg = np.array(tg); tv = np.array(tv); ts = np.array(ts)
         towner = np.array(towner)
         is_mov = towner == 'mov'
         is_ov = towner == 'ov'
         is_clamp = towner == 'clamp'
+        is_mlr = towner == 'movlr'
+        is_mx = towner == 'movx'
         nt = len(tg)
         active = np.zeros(nt, dtype=bool)
 
@@ -274,6 +329,10 @@ class Bench:
             lin.append((idx('d'), idx('L'), 1e6))       # D2 replaced by a short
         if self.clamp is not None:
             lin.append((idx('R'), GND, self.clamp[2]))
+        if self.mov_lr is not None:
+            lin.append((idx('L'), idx('R'), self.mov_lr.p['Goff']))
+        if self.mov_x is not None:
+            lin.append((GND, idx('X'), self.mov_x.p['Goff']))
 
         def stamp(A, i, j, g):
             A[i, i] += g
@@ -287,7 +346,8 @@ class Bench:
 
         n = len(grid)
         rec = {k: np.zeros(n) for k in ('v', 'i', 'E', 'Eov', 'iL', 'vL', 'vR', 'vD3', 'iE', 'iI', 'Ecl',
-                                        'Wsrc', 'Wdis', 'iD2', 'imov', 'iov', 'icl')}
+                                        'Wsrc', 'Wdis', 'iD2', 'imov', 'iov', 'icl', 'imlr', 'imx', 'Emlr',
+                                        'Emx', 'vX')}
         rec['st'] = np.zeros(n, dtype=int)
         rec['t'] = np.array(grid, dtype=float)
         mode = 0                                         # 0 CLOSED, 1 OPEN, 2 FAILED
@@ -297,6 +357,8 @@ class Bench:
         E = 0.0
         Eov = 0.0
         Ecl = 0.0
+        Emlr = 0.0
+        Emx = 0.0
         Wsrc = 0.0
         Wdis = 0.0
         rec['st'][0] = mode
@@ -351,19 +413,23 @@ class Bench:
             imov = float(np.sum(iterm[is_mov]))
             iov = float(np.sum(iterm[is_ov]))
             icl = float(np.sum(iterm[is_clamp]))
+            imlr = float(np.sum(iterm[is_mlr]))          # backup MOV, from L to R
+            imx = float(np.sum(iterm[is_mx]))            # MOV across the load, from N to X
             ib = (vb/b.p['Ron'] if mode == 0 else b.p['Goff']*vb) + imov + iov
             iL = iL + gl*(x[iN] - x[iF])
             E += h*vb*imov
             Eov += h*vb*iov
             Ecl += h*x[iRn]*icl
+            Emlr += h*vb*imlr
+            Emx += h*(-x[iN])*imx
             iE = x[kE]
             Wsrc += h*(e2*iE + i1*x[iA])
             # dissipation everywhere but in the reactor: breaker, clamp, resistors, switches, diodes
-            pd = vb*ib + x[iRn]*icl + (x[iF]**2)/p['Rload']
+            pd = vb*ib + x[iRn]*icl + vb*imlr - x[iN]*imx + (x[iF]**2)/p['Rload']
             pd += gs13*(x[idx('a')] - x[idx('b')])**2 + gs13*(x[iRn] - x[idx('e')])**2
             pd += gs24*(x[iC] - x[idx('d')])**2 + gs24*(x[iRn] - x[iN])**2
             vt = x[ti] - x[tj]
-            dio = ~(is_mov | is_ov | is_clamp)
+            dio = ~(is_mov | is_ov | is_clamp | is_mlr | is_mx)
             pd += float(np.sum((vt*iterm)[dio]))
             for i_, j_, g_ in lin[:len(diodes)]:
                 pd += g_*(x[i_] - x[j_])**2
@@ -373,6 +439,7 @@ class Bench:
             r['vL'][k] = x[iLn]; r['vR'][k] = x[iRn]; r['vD3'][k] = x[idx('e')]; r['iE'][k] = iE
             r['iI'][k] = i1; r['Ecl'][k] = Ecl; r['Wsrc'][k] = Wsrc; r['Wdis'][k] = Wdis
             r['imov'][k] = imov; r['iov'][k] = iov; r['icl'][k] = icl
+            r['imlr'][k] = imlr; r['imx'][k] = imx; r['Emlr'][k] = Emlr; r['Emx'][k] = Emx; r['vX'][k] = x[iN]
             r['st'][k] = mode
             if self.d2:
                 r['iD2'][k] = float(iterm[list(towner).index('D2')]) + p['Gleak']*(x[idx('d')] - x[iLn])
@@ -544,10 +611,11 @@ def main():
     Bn = read_ssc(os.path.join(folder, 'bench.ssc'))
     Sq = read_ssc(os.path.join(folder, 'sequence.ssc'))
     Cl = read_ssc(os.path.join(folder, 'clamp.ssc'))
+    Mv = read_ssc(os.path.join(folder, 'mov.ssc'))
     brk = Breaker(S)
     p = brk.p
     e = brk.env
-    print('check_sscb: sscb.ssc, bench.ssc, sequence.ssc and clamp.ssc'
+    print('check_sscb: sscb.ssc, bench.ssc, sequence.ssc, clamp.ssc and mov.ssc'
           + ('' if os.path.abspath(folder) == HERE else ' in %s' % folder))
 
     # ------------------------------------------------------------------------------------------ A
@@ -588,6 +656,10 @@ def main():
     chk_true('clamp.ssc: no current inside +-Vcl, slope Rcl outside, odd',
              icl(0.999*cv) == 0.0 and icl(-0.999*cv) == 0.0 and abs(icl(cv + 1.0) - 1.0/cr) < 1e-9
              and abs(icl(-cv - 1.0) + 1.0/cr) < 1e-9)
+    mflat = re.sub(r'\s+', ' ', Mv['text'])
+    chk_true('mov.ssc: with the series diode only the curve for v > 0, otherwise both',
+             'if series_diode == simscape.enum.onoff.on i == Goff*v + i_fwd; der(E) == v*i_fwd; '
+             'else i == Goff*v + i_fwd + i_rev; der(E) == v*(i_fwd + i_rev); end' in mflat)
     vv = np.concatenate([np.linspace(-3*e['Vov'], 3*e['Vov'], 6001), [0.0]])
     chk_true('passive: v*i_mov >= 0 and v*i_ov >= 0 at every voltage',
              all(v*brk.i_mov(v) >= 0 and v*brk.i_ov(v) >= 0 for v in vv))
@@ -622,6 +694,24 @@ def main():
              all(abs(terms(v) - brk.i_mov(v)) <= 1e-9*(1 + abs(brk.i_mov(v))) for v in np.linspace(-2*Vcl, 2*Vcl, 801)))
     chk('limit of the breaker without MOV, k_ov*Vnom [V]', e['Vov'], p['k_ov']*p['Vnom'], 1e-9)
     chk('i_ov just above the limit: (v - Vov)/R_ov [A]', brk.i_ov(e['Vov'] + 1.0), 1.0/p['R_ov'], 1e-6)
+
+    mov = Mov(Mv)
+    mp = mov.p
+    print('   mov.ssc (Vref = %g V at Iref = %g A, alpha = %g)' % (mp['Vref'], mp['Iref'], mp['alpha']))
+    for frac in (1e-2, 1e-1, 1.0, 10.0):
+        vpl = mp['Vref']*frac**(1.0/mp['alpha'])
+        chk('mov: i_fwd at the power-law voltage of %g Iref [A]' % frac, mov.i_fwd(vpl), frac*mp['Iref'],
+            1e-9*mp['Iref']*max(frac, 1))
+    v0m = mp['Vref']*10**(-3.0/mp['alpha'])
+    chk('mov: no current up to Vref*10^(-3/alpha) = %.0f V [A]' % v0m, mov.i_fwd(v0m), 0.0, 1e-12)
+    chk_true('mov: symmetric without the diode, i(-v) = -i(v)',
+             all(abs(mov.i(-v) + mov.i(v)) < 1e-9*(1 + abs(mov.i(v))) for v in np.linspace(0, 1.5*mp['Vref'], 301)))
+    mdio = Mov(Mv, series_diode=True)
+    chk_true('mov: with the series diode no current for v < 0, the same curve for v > 0',
+             all(mdio.i(-v) == 0.0 and mdio.i(v) == mov.i(v) for v in np.linspace(0, 1.5*mp['Vref'], 301)))
+    chk_true('mov: the terms given to the solver are the curve of the file',
+             all(abs(sum(g*max(v - vt, 0.0) for g, vt in mov.terms) - mov.i_fwd(v)) <= 1e-9*(1 + mov.i_fwd(v))
+                 for v in np.linspace(0, 1.5*mp['Vref'], 601)))
 
     # ------------------------------------------------------------------------------------------ C
     bench = Bench(Bn, Sq, S)
@@ -747,6 +837,55 @@ def main():
     sim['fail_clamp'] = {'Ecl': r['Ecl'][-1]}
     r_clamp = r
 
+    # the two protections made with mov.ssc. A: backup MOV across the breaker (ports L and R), 4.0 kV at
+    # 10 A on the power law; B: MOV with its diode across the load (N to X), the defaults of mov.ssc
+    VA = 5320.0
+    mA = Mov(Mv, Vref=VA)
+    mB = Mov(Mv, series_diode=True)
+    print('   A: backup MOV across the breaker, %g V at %g A, alpha %g, from %.0f V' % (VA, mA.p['Iref'], mA.p['alpha'], mA.corners[0][0]))
+    print('   B: MOV with diode across the load (N - X), %g V at %g A, alpha %g, from %.0f V'
+          % (mB.p['Vref'], mB.p['Iref'], mB.p['alpha'], mB.corners[0][0]))
+    r = Bench(Bn, Sq, S, mov_lr=mA, mov_x=mB).run(g_ref)
+    chk('healthy breaker with A and B: energy in A [J]', r['Emlr'][-1], 0.0, 0.0)
+    chk('healthy breaker with A and B: energy in B [J]', r['Emx'][-1], 0.0, 0.0)
+    chk('healthy breaker with A and B: energy in the MOV of the breaker [J]', r['E'][-1], Ec, 2e-4*Ec)
+    chk('healthy breaker: node X at the crest against the start of B [V]', -float(np.min(r['vX'])),
+        crest - q['E2'] + drop + q['Rsw']*I0, 0.5)
+    chk_true('healthy breaker: B starts above that voltage, A above the crest',
+             mB.corners[0][0] > -float(np.min(r['vX'])) and mA.corners[0][0] > crest)
+    # A alone: the same loop as the healthy opening, on the curve of A
+    r = Bench(Bn, Sq, S, mov_fail=True, E_max=0.0, mov_lr=mA).run(g_ref)
+    TA, EA = opening_closed_form(mA, I0, q['Ltun'], Rser, Ud)
+    vpkA = mA.v_mov(I0)
+    chk('A, MOV of the breaker open: peak breaker voltage [V]', float(np.max(r['v'])), vpkA, 2e-4*vpkA)
+    chk('A: energy in the backup MOV [J]', r['Emlr'][-1], EA, 1e-3*EA)
+    chk('A: energy in the breaker, E_ov [J]', r['Eov'][-1], 0.0, 1e-6)
+    chk('A: current at zero after [ms]', (t_last(r, r['imlr'] > 0) - t5)*1e3, TA*1e3, 5e-4*TA*1e3 + 2e-4)
+    chk('A: reverse voltage on D3 = peak - E2 + (Rsw + Rd)*I0 [V]', -float(np.min(r['vD3'])),
+        vpkA - q['E2'] + drop - q['Vfd'], 0.5)
+    chk('A: state at the end (2 = MOV failed)', r['st'][-1], 2, 0)
+    bal = r['Wsrc'][-1] - r['Wdis'][-1] - r['WL'][-1]
+    chk('A: energy balance [J]', bal, 0.0, 2e-3*r['Wsrc'][-1])
+    ref['fail_backup'] = {'vpk': vpkA, 'Ep': EA, 'tclear': TA, 'vD3': vpkA - q['E2'] + drop - q['Vfd'], 'st': 2}
+    sim['fail_backup'] = {'Ep': r['Emlr'][-1]}
+    r_backup = r
+    # B alone: the reactor discharges in the loop B - Ltun - Rload, the source and S4 are out of it
+    r = Bench(Bn, Sq, S, mov_fail=True, E_max=0.0, mov_x=mB).run(g_ref)
+    TB, EB = opening_closed_form(mB, I0, q['Ltun'], q['Rload'], 0.0)
+    vB = mB.v_mov(I0)
+    vpkB = q['E2'] - q['Vfd'] + vB                  # node L at E2 less the diode D2, node R on node X
+    chk('B, MOV of the breaker open: peak breaker voltage = E2 - Vfd + B [V]', float(np.max(r['v'])), vpkB, 2e-4*vpkB)
+    chk('B: energy in the MOV across the load [J]', r['Emx'][-1], EB, 1e-3*EB)
+    chk('B: energy in the breaker, E_ov [J]', r['Eov'][-1], 0.0, 1e-6)
+    chk('B: reactor current at zero after [ms]', (t_last(r, r['imx'] > 0) - t5)*1e3, TB*1e3, 5e-4*TB*1e3 + 2e-4)
+    chk('B: reverse voltage on D3 = B - Vfd [V]', -float(np.min(r['vD3'])), vB - q['Vfd'], 0.5)
+    chk('B: state at the end (2 = MOV failed)', r['st'][-1], 2, 0)
+    bal = r['Wsrc'][-1] - r['Wdis'][-1] - r['WL'][-1]
+    chk('B: energy balance [J]', bal, 0.0, 2e-3*r['Wsrc'][-1])
+    ref['fail_freewheel'] = {'vpk': vpkB, 'Ep': EB, 'tclear': TB, 'vD3': vB - q['Vfd'], 'st': 2}
+    sim['fail_freewheel'] = {'Ep': r['Emx'][-1]}
+    r_freewheel = r
+
     # ------------------------------------------------------------------------------------------ E
     Vs, Rs, Ls = q['E2'], q['Rload'], q['Ltun']
     T_OPEN, T_CLOSE, T_ALONE = 20e-3, 26e-3, 30e-3
@@ -811,16 +950,24 @@ def main():
         r = Bench(Bn, Sq, S, mov_fail=True, E_max=0.0, clamp=(Vav, Rav, Gav)).run(gf)
         x = sim['fail_clamp']
         chk('%g us, failure with the clamp: energy in the clamp [J]' % (hfix*1e6), r['Ecl'][-1], x['Ecl'], 2*tolr*x['Ecl'])
+        r = Bench(Bn, Sq, S, mov_fail=True, E_max=0.0, mov_lr=mA).run(gf)
+        x = sim['fail_backup']
+        chk('%g us, failure with A: energy in the backup MOV [J]' % (hfix*1e6), r['Emlr'][-1], x['Ep'], 2*tolr*x['Ep'])
+        r = Bench(Bn, Sq, S, mov_fail=True, E_max=0.0, mov_x=mB).run(gf)
+        x = sim['fail_freewheel']
+        chk('%g us, failure with B: energy in the MOV across the load [J]' % (hfix*1e6), r['Emx'][-1], x['Ep'], 2*tolr*x['Ep'])
 
     # ------------------------------------------------------------------------------------------ G
     print('G. reference values for test_sscb.m: the closed forms (SI units)')
-    for name in ('alone', 'alone_fail', 'normal', 'fail_start', 'fail_mid', 'fail_clamp'):
+    for name in ('alone', 'alone_fail', 'normal', 'fail_start', 'fail_mid', 'fail_clamp', 'fail_backup',
+                 'fail_freewheel'):
         items = ', '.join("'%s', %.8g" % (k, v) for k, v in ref[name].items())
-        print('    ref.%-10s = struct(%s);' % (name, items))
+        print('    ref.%-14s = struct(%s);' % (name, items))
 
     if figdir:
         os.makedirs(figdir, exist_ok=True)
-        for name, rr in (('normal', r_normal), ('fail_start', r_fail), ('fail_clamp', r_clamp)):
+        for name, rr in (('normal', r_normal), ('fail_start', r_fail), ('fail_clamp', r_clamp),
+                         ('fail_backup', r_backup), ('fail_freewheel', r_freewheel)):
             m = (rr['t'] >= t5 - 0.2e-3) & (rr['t'] <= t5 + 3.2e-3)
             kk = np.nonzero(m)[0][::20]
             with open(os.path.join(figdir, 'sscb_%s.dat' % name), 'w') as f:

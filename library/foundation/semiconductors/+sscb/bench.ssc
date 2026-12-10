@@ -28,7 +28,7 @@ component bench
 %        +------+----------- L --[ SSCB ]-- R ---+--------+
 %        |      |                                |        |
 %        D1     D2                               S3       S4
-%        |      |                                |        |
+%        |      |                                |        +--- X
 %        S1     S2                               D3       Ltun
 %        |      |                                |        |
 %        I1     E2                               |        Rload
@@ -44,9 +44,11 @@ component bench
 %   t3 ... t7   S2 and S4 closed: E2 feeds Ltun and Rload through the
 %               breaker, which is opened at t5 and absorbs the energy
 %
-% Ports: L and R, the two terminals of the breaker, and N, the return rail,
-% for the reference, the solver and whatever is added to the bench (clamps,
-% crowbars); M, the measurements of the breaker (see sscb.sscb).
+% Ports: L and R, the two terminals of the breaker; X, the node between S4
+% and the reactor; N, the return rail. They are for the reference, the
+% solver and whatever is added to the bench: a backup MOV across the
+% breaker (L - R), a freewheeling path across the load (N - X), clamps,
+% crowbars. M: the measurements of the breaker (see sscb.sscb).
 % The switches and the diodes have no breakdown: what blocks, blocks any
 % voltage. Put a clamp on the ports to see where a breakdown would take the
 % current.
@@ -54,6 +56,7 @@ component bench
   nodes
     L = foundation.electrical.electrical; % L:left
     R = foundation.electrical.electrical; % R:right
+    X = foundation.electrical.electrical; % X:right
     N = foundation.electrical.electrical; % N:bottom
   end
 
@@ -145,13 +148,14 @@ component bench
     % S3 (its diode conducts towards R), D3
     connect(S3.n, S3d.p, D3.p);
     % S4 (its diode conducts towards R), reactor and load resistor
-    connect(S4.n, S4d.p, Lt.p);
+    connect(X, S4.n, S4d.p, Lt.p);
     connect(Lt.n, Rl.p);
   end
 
   annotations
     L : Side = left;
     R : Side = right;
+    X : Side = right;
     N : Side = bottom;
     M : Side = top;
     UILayout = [UIGroup("Sources and load", I1, E2, Ltun, Rload)

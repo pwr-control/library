@@ -26,7 +26,12 @@ function nfail = test_sscb(tol, h)
 %     fail_start   mov_fail on, E_max = 0: the MOV opens at the opening
 %     fail_mid     mov_fail on, E_max = 5 kJ: the MOV opens in the middle of the opening
 %     fail_clamp   as fail_start with sscb.clamp (4 kV, 10 mOhm) between R and N: it stands for what
-%                  breaks down next to the breaker, or for a protection, and takes the current
+%                  breaks down next to the breaker and takes the current
+%     fail_backup  as fail_start with a backup MOV across the breaker: sscb.mov between L and R,
+%                  5320 V at 3000 A (4 kV at 10 A), alpha = 20
+%     fail_freewheel  as fail_start with a freewheeling path with a threshold across the load:
+%                  sscb.mov with its series diode from N to X, 2660 V at 3000 A, alpha = 20
+%     normal_prot  healthy breaker with both protections on the bench: they must stay out
 %   Each value is compared with the closed form printed by check_sscb.py, part G. One line per check is
 %   printed; the function returns the number of failed checks.
 %
@@ -53,6 +58,8 @@ function nfail = test_sscb(tol, h)
     ref.fail_start = struct('vpk', 20002.977, 'Eov', 9174.9927, 'tclear', 0.00031366623, 'vD3', 18008.931, 'st', 2);
     ref.fail_mid   = struct('tf', 0.00056105305, 'i_f', 2070.4172, 'vpk', 20002.07, 'E', 5000, 'Eov', 4531.3926, 'st', 2);
     ref.fail_clamp = struct('vpk', 6028.7697, 'Ecl', 6720.7122, 'tclear', 0.0012051943, 'vD3', 4028.7697, 'st', 2);
+    ref.fail_backup    = struct('vpk', 5315.0656, 'Ep', 10385.718, 'tclear', 0.0015742528, 'vD3', 3321.0196, 'st', 2);
+    ref.fail_freewheel = struct('vpk', 4656.5328, 'Ep', 5938.8899, 'tclear', 0.0017876999, 'vD3', 2656.5328, 'st', 2);
 
     fail0 = {'mov_fail', 'simscape.enum.onoff.on', 'E_max', '0'};
     dt = 2e-7 + 3*h;                  % absolute tolerance on the instants [s]: 0.2 us, plus three steps
@@ -126,7 +133,7 @@ function nfail = test_sscb(tol, h)
     % ================================================================================ the bench
     t5 = 35e-3;                       % defaults of sscb.bench: the breaker opens
     tm = 7e-3;                        % middle of the conduction phase (I1 on from 2 to 12 ms)
-    bench = struct('Tend', 42e-3, 'clamp', false, 'h', h);
+    bench = struct('Tend', 42e-3, 'clamp', false, 'backup', false, 'freewheel', false, 'h', h);
     bench.par = {};
     I0 = ref.normal.I0;
 
@@ -203,6 +210,47 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + failed(ME);
     end
 
+    fprintf('fail_backup: as fail_start with a backup MOV across the breaker (5320 V at 3000 A, alpha 20)\n');
+    try
+        r = run_bench(setf(bench, 'par', fail0, 'backup', true));
+        x = ref.fail_backup;
+        nfail = nfail + chk('peak breaker voltage: the backup MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
+        nfail = nfail + chk('energy in the backup MOV [J]', r.Ebk(end), x.Ep, tol*x.Ep + h*x.vpk*I0);
+        nfail = nfail + chk('energy in the breaker, E_ov [J]', r.Eov(end), 0, 1e-3);
+        nfail = nfail + chk('current at zero after [ms]', (t_last(r, r.ibk > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+            (tol*x.tclear + dt)*1e3);
+        nfail = nfail + chk('reverse voltage on D3 [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
+    catch ME
+        nfail = nfail + failed(ME);
+    end
+
+    fprintf('fail_freewheel: as fail_start with a MOV and its diode across the load, N to X (2660 V at 3000 A)\n');
+    try
+        r = run_bench(setf(bench, 'par', fail0, 'freewheel', true));
+        x = ref.fail_freewheel;
+        nfail = nfail + chk('peak breaker voltage = E2 - Vfd + MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
+        nfail = nfail + chk('energy in the MOV across the load [J]', r.Efw(end), x.Ep, tol*x.Ep + h*x.vD3*I0);
+        nfail = nfail + chk('energy in the breaker, E_ov [J]', r.Eov(end), 0, 1e-3);
+        nfail = nfail + chk('reactor current at zero after [ms]', (t_last(r, r.ifw > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+            (tol*x.tclear + dt)*1e3);
+        nfail = nfail + chk('reverse voltage on D3 = MOV - Vfd [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
+    catch ME
+        nfail = nfail + failed(ME);
+    end
+
+    fprintf('normal_prot: healthy breaker with the backup MOV and the MOV across the load on the bench\n');
+    try
+        r = run_bench(setf(bench, 'backup', true, 'freewheel', true));
+        x = ref.normal;
+        nfail = nfail + chk('energy absorbed by the MOV of the breaker, E [J]', r.E(end), x.E, tol*x.E);
+        nfail = nfail + chk('energy in the backup MOV [J]', r.Ebk(end), 0, 1e-6);
+        nfail = nfail + chk('energy in the MOV across the load [J]', r.Efw(end), 0, 1e-6);
+    catch ME
+        nfail = nfail + failed(ME);
+    end
+
     if nfail == 0
         fprintf('ALL CHECKS PASSED\n');
     else
@@ -261,15 +309,16 @@ function r = run_alone(c)
 end
 
 function r = run_bench(c)
-%RUN_BENCH  sscb.bench with the reference and the solver on N and the output M to the workspace; with
-%   c.clamp, sscb.clamp between R (its port p) and N.
+%RUN_BENCH  sscb.bench with the reference and the solver on N and the output M to the workspace. With
+%   c.clamp, sscb.clamp between R (its port p) and N; with c.backup, sscb.mov between L (p) and R; with
+%   c.freewheel, sscb.mov with its series diode between N (p) and X.
     mdl = 'test_sscb_mdl';
     cleanup = new_model(mdl); %#ok<NASGU>
     hg = solver_and_reference(mdl, c.h);
 
     bench = [mdl '/bench'];
     component_block(bench, 'sscb.bench', [240 100 400 220], c.par);
-    [~, hR, hN, hM] = ports_by_side(bench);        % L (left) stays free
+    [hL, hR, hX, hN, hM] = bench_ports(bench);
     add_line(mdl, hN, hg, 'autorouting', 'on');
     if c.clamp
         cl = [mdl '/clamp'];
@@ -277,6 +326,20 @@ function r = run_bench(c)
         pc = get_param(cl, 'PortHandles');
         add_line(mdl, hR, pc.LConn(1), 'autorouting', 'on');
         add_line(mdl, pc.RConn(1), hg, 'autorouting', 'on');
+    end
+    if c.backup
+        bk = [mdl '/backup'];
+        component_block(bk, 'sscb.mov', [290 20 350 60], {'Vref', '5320'});
+        pb = get_param(bk, 'PortHandles');
+        add_line(mdl, hL, pb.LConn(1), 'autorouting', 'on');
+        add_line(mdl, pb.RConn(1), hR, 'autorouting', 'on');
+    end
+    if c.freewheel
+        fw = [mdl '/freewheel'];
+        component_block(fw, 'sscb.mov', [500 340 560 380], {'series_diode', 'simscape.enum.onoff.on'});
+        pf = get_param(fw, 'PortHandles');
+        add_line(mdl, pf.LConn(1), hg, 'autorouting', 'on');
+        add_line(mdl, pf.RConn(1), hX, 'autorouting', 'on');
     end
     to_workspace(mdl, hM);
 
@@ -287,6 +350,14 @@ function r = run_bench(c)
     if c.clamp
         r.Ecl = out.simlog.clamp.E.series.values('J');
         r.icl = out.simlog.clamp.i_cl.series.values('A');
+    end
+    if c.backup
+        r.Ebk = out.simlog.backup.E.series.values('J');
+        r.ibk = out.simlog.backup.i_fwd.series.values('A');
+    end
+    if c.freewheel
+        r.Efw = out.simlog.freewheel.E.series.values('J');
+        r.ifw = out.simlog.freewheel.i_fwd.series.values('A');
     end
     r.M = squeeze(out.M).';
 end
@@ -367,9 +438,32 @@ function r = read_breaker(b)
     r.st   = round(b.st.series.values('1'));
 end
 
+function [hL, hR, hX, hN, hM] = bench_ports(blk)
+%BENCH_PORTS  Port handles of sscb.bench by their place: L left, R and X right (R above X), N bottom,
+%   M top.
+    ph = get_param(blk, 'PortHandles');
+    hs = [ph.LConn(:); ph.RConn(:)];
+    assert(numel(hs) == 5, 'test_sscb: %s has %d physical ports, 5 expected', blk, numel(hs));
+    xy = zeros(5, 2);
+    for k = 1:5
+        xy(k, :) = get_param(hs(k), 'Position');
+    end
+    [~, kl] = min(xy(:, 1));
+    [~, kt] = min(xy(:, 2));
+    [~, kb] = max(xy(:, 2));
+    kr = setdiff(1:5, [kl kt kb]);                  % the two ports of the right side
+    assert(numel(kr) == 2 && all(xy(kr, 1) == max(xy(:, 1))), 'test_sscb: the ports of %s are not where expected', blk);
+    [~, o] = sort(xy(kr, 2));
+    hL = hs(kl);
+    hR = hs(kr(o(1)));
+    hX = hs(kr(o(2)));
+    hN = hs(kb);
+    hM = hs(kt);
+end
+
 function [hl, hr, hb, ht] = ports_by_side(blk)
 %PORTS_BY_SIDE  Port handles of a block with one physical port per side: left, right, bottom, top
-%   (sscb.sscb: p, n, G, M; sscb.bench: L, R, N, M).
+%   (sscb.sscb: p, n, G, M).
     ph = get_param(blk, 'PortHandles');
     hs = [ph.LConn(:); ph.RConn(:)];
     assert(numel(hs) == 4, 'test_sscb: %s has %d physical ports, 4 expected', blk, numel(hs));

@@ -1,4 +1,4 @@
-check_sscb: sscb.ssc, bench.ssc, sequence.ssc and clamp.ssc
+check_sscb: sscb.ssc, bench.ssc, sequence.ssc, clamp.ssc and mov.ssc
 A. structure of sscb.ssc
   three modes: CLOSED, OPEN, FAILED                          OK
   equations of the mode CLOSED                               OK
@@ -13,6 +13,7 @@ A. structure of sscb.ssc
   bench.ssc and sequence.ssc have the same instants and sources OK
   clamp.ssc: i == Goff*v + i_cl, der(E) == v*i_cl            OK
   clamp.ssc: no current inside +-Vcl, slope Rcl outside, odd OK
+  mov.ssc: with the series diode only the curve for v > 0, otherwise both OK
   passive: v*i_mov >= 0 and v*i_ov >= 0 at every voltage     OK
 B. V-I curve of the MOV (Vnom = 2000 V, Inom = 3000 A, k_cl = 1.8, alpha = 30)
   i_mov at the power-law voltage of 0.01 Inom [A]            got           30, expected           30 (+- 3e-06)  OK
@@ -29,6 +30,15 @@ B. V-I curve of the MOV (Vnom = 2000 V, Inom = 3000 A, k_cl = 1.8, alpha = 30)
   the terms given to the solver are the curve of the file    OK
   limit of the breaker without MOV, k_ov*Vnom [V]            got        20000, expected        20000 (+- 1e-09)  OK
   i_ov just above the limit: (v - Vov)/R_ov [A]              got         1000, expected         1000 (+- 1e-06)  OK
+   mov.ssc (Vref = 2660 V at Iref = 3000 A, alpha = 20)
+  mov: i_fwd at the power-law voltage of 0.01 Iref [A]       got           30, expected           30 (+- 3e-06)  OK
+  mov: i_fwd at the power-law voltage of 0.1 Iref [A]        got          300, expected          300 (+- 3e-06)  OK
+  mov: i_fwd at the power-law voltage of 1 Iref [A]          got         3000, expected         3000 (+- 3e-06)  OK
+  mov: i_fwd at the power-law voltage of 10 Iref [A]         got        30000, expected        30000 (+- 3e-05)  OK
+  mov: no current up to Vref*10^(-3/alpha) = 1883 V [A]      got            0, expected            0 (+- 1e-12)  OK
+  mov: symmetric without the diode, i(-v) = -i(v)            OK
+  mov: with the series diode no current for v < 0, the same curve for v > 0 OK
+  mov: the terms given to the solver are the curve of the file OK
 C. normal sequence (I1 = 3000 A, E2 = 2000 V, Ltun = 2 mH, Rload = 0.6667 Ohm, opening at t5 = 35 ms)
   conduction phase: current in the breaker [A]               got         3000, expected         3000 (+- 0.001)  OK
   conduction phase: breaker voltage Ron*I1 [V]               got            3, expected            3 (+- 1e-06)  OK
@@ -73,6 +83,27 @@ D. failure: the MOV opens
   with a 4 kV clamp on R-N: reactor current at zero after [ms] got       1.2052, expected     1.205194 (+- 0.000803)  OK
   with a 4 kV clamp on R-N: state at the end (2 = MOV failed) got            2, expected            2 (+- 0)  OK
   with a 4 kV clamp on R-N: energy balance [J]               got     3.723748, expected            0 (+- 204)  OK
+   A: backup MOV across the breaker, 5320 V at 3000 A, alpha 20, from 3766 V
+   B: MOV with diode across the load (N - X), 2660 V at 3000 A, alpha 20, from 1883 V
+  healthy breaker with A and B: energy in A [J]              got            0, expected            0 (+- 0)  OK
+  healthy breaker with A and B: energy in B [J]              got            0, expected            0 (+- 0)  OK
+  healthy breaker with A and B: energy in the MOV of the breaker [J] got     11408.38, expected     11408.76 (+- 2.28)  OK
+  healthy breaker: node X at the crest against the start of B [V] got     1607.643, expected     1607.662 (+- 0.5)  OK
+  healthy breaker: B starts above that voltage, A above the crest OK
+  A, MOV of the breaker open: peak breaker voltage [V]       got     5314.968, expected     5315.066 (+- 1.06)  OK
+  A: energy in the backup MOV [J]                            got     10384.02, expected     10385.72 (+- 10.4)  OK
+  A: energy in the breaker, E_ov [J]                         got            0, expected            0 (+- 1e-06)  OK
+  A: current at zero after [ms]                              got       1.5743, expected     1.574253 (+- 0.000987)  OK
+  A: reverse voltage on D3 = peak - E2 + (Rsw + Rd)*I0 [V]   got     3320.921, expected      3321.02 (+- 0.5)  OK
+  A: state at the end (2 = MOV failed)                       got            2, expected            2 (+- 0)  OK
+  A: energy balance [J]                                      got      3.56854, expected            0 (+- 212)  OK
+  B, MOV of the breaker open: peak breaker voltage = E2 - Vfd + B [V] got     4656.488, expected     4656.533 (+- 0.931)  OK
+  B: energy in the MOV across the load [J]                   got     5937.959, expected      5938.89 (+- 5.94)  OK
+  B: energy in the breaker, E_ov [J]                         got            0, expected            0 (+- 1e-06)  OK
+  B: reactor current at zero after [ms]                      got       1.7877, expected       1.7877 (+- 0.00109)  OK
+  B: reverse voltage on D3 = B - Vfd [V]                     got     2656.488, expected     2656.533 (+- 0.5)  OK
+  B: state at the end (2 = MOV failed)                       got            2, expected            2 (+- 0)  OK
+  B: energy balance [J]                                      got     3.495695, expected            0 (+- 204)  OK
 E. the block alone: 2000 V, 0.6667 Ohm, 2 mH, closed at 0, opened at 20 ms, closed again at 26 ms
   current at the opening [A]                                 got     2991.724, expected     2991.732 (+- 0.598)  OK
   crest of the opening [V]                                   got     3599.167, expected     3599.186 (+- 0.72)  OK
@@ -98,18 +129,24 @@ F. the bench with a fixed step, backward Euler (as the Simscape local solver)
   1 us, failure at the opening: E_ov [J]                     got     9135.971, expected     9170.939 (+- 183)  OK
   1 us, failure at the opening: state at the end             got            2, expected            2 (+- 0)  OK
   1 us, failure with the clamp: energy in the clamp [J]      got     6708.662, expected     6719.458 (+- 134)  OK
+  1 us, failure with A: energy in the backup MOV [J]         got     10369.43, expected     10384.02 (+- 208)  OK
+  1 us, failure with B: energy in the MOV across the load [J] got      5929.96, expected     5937.959 (+- 119)  OK
   12.5 us, normal: crest [V]                                 got     3595.527, expected     3597.713 (+- 180)  OK
   12.5 us, normal: energy in the MOV [J]                     got     11369.65, expected     11408.38 (+- 570)  OK
   12.5 us, failure at the opening: peak voltage [V]          got     20002.83, expected     20002.98 (+- 1e+03)  OK
   12.5 us, failure at the opening: E_ov [J]                  got     8692.309, expected     9170.939 (+- 917)  OK
   12.5 us, failure at the opening: state at the end          got            2, expected            2 (+- 0)  OK
   12.5 us, failure with the clamp: energy in the clamp [J]   got     6571.363, expected     6719.458 (+- 672)  OK
+  12.5 us, failure with A: energy in the backup MOV [J]      got     10183.95, expected     10384.02 (+- 1.04e+03)  OK
+  12.5 us, failure with B: energy in the MOV across the load [J] got     5828.246, expected     5937.959 (+- 594)  OK
 G. reference values for test_sscb.m: the closed forms (SI units)
-    ref.alone      = struct('I0', 2991.7325, 'vpk', 3599.1856, 'tclear', 0.002698808, 'E', 11523.639, 'i_end', 2207.4774, 'st', 0);
-    ref.alone_fail = struct('vpk', 20002.992, 'Eov', 9266.3967, 'tclear', 0.00031523069, 'i_end', 0.0019999987, 'st', 2);
-    ref.normal     = struct('I0', 2976.9718, 'vpk', 3597.7315, 'tclear', 0.0026853813, 'E', 11408.759, 'vD3', 1603.6855, 'st', 1);
-    ref.fail_start = struct('vpk', 20002.977, 'Eov', 9174.9927, 'tclear', 0.00031366623, 'vD3', 18008.931, 'st', 2);
-    ref.fail_mid   = struct('tf', 0.00056105305, 'i_f', 2070.4172, 'vpk', 20002.07, 'E', 5000, 'Eov', 4531.3926, 'st', 2);
-    ref.fail_clamp = struct('vpk', 6028.7697, 'Ecl', 6720.7122, 'tclear', 0.0012051943, 'vD3', 4028.7697, 'st', 2);
-98 checks, 0 failed
+    ref.alone          = struct('I0', 2991.7325, 'vpk', 3599.1856, 'tclear', 0.002698808, 'E', 11523.639, 'i_end', 2207.4774, 'st', 0);
+    ref.alone_fail     = struct('vpk', 20002.992, 'Eov', 9266.3967, 'tclear', 0.00031523069, 'i_end', 0.0019999987, 'st', 2);
+    ref.normal         = struct('I0', 2976.9718, 'vpk', 3597.7315, 'tclear', 0.0026853813, 'E', 11408.759, 'vD3', 1603.6855, 'st', 1);
+    ref.fail_start     = struct('vpk', 20002.977, 'Eov', 9174.9927, 'tclear', 0.00031366623, 'vD3', 18008.931, 'st', 2);
+    ref.fail_mid       = struct('tf', 0.00056105305, 'i_f', 2070.4172, 'vpk', 20002.07, 'E', 5000, 'Eov', 4531.3926, 'st', 2);
+    ref.fail_clamp     = struct('vpk', 6028.7697, 'Ecl', 6720.7122, 'tclear', 0.0012051943, 'vD3', 4028.7697, 'st', 2);
+    ref.fail_backup    = struct('vpk', 5315.0656, 'Ep', 10385.718, 'tclear', 0.0015742528, 'vD3', 3321.0196, 'st', 2);
+    ref.fail_freewheel = struct('vpk', 4656.5328, 'Ep', 5938.8899, 'tclear', 0.0017876999, 'vD3', 2656.5328, 'st', 2);
+130 checks, 0 failed
 ALL CHECKS PASSED

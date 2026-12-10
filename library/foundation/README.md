@@ -75,10 +75,12 @@ with thermal ports** (losses and temperatures, no transient).
   command does. The output `M` gives the state, current, voltage and the two energies. In the same
   package: `bench`, the two-source test bench (a current source for the conduction phase, a
   voltage source for the opening, S1 … S4, D1 … D3, reactor and load resistor) with its
-  `sequence`, and `clamp`, an ideal clamp that stands for a protection or for a neighbour that
-  breaks down. `check_sscb.py` reads the equations from the files and checks them against closed
-  forms; `test_sscb.m` runs the block alone and the bench in Simscape, also with the fixed-step
-  local solver. Defaults: 2 kV / 3000 A, crest at 3.6 kV.
+  `sequence`; `mov`, a MOV with the same piecewise-linear curve and an optional series diode, for
+  the protections of the bench (a backup MOV across the breaker, a freewheeling path with a
+  threshold across the load); and `clamp`, an ideal clamp that stands for a neighbour that breaks
+  down. `check_sscb.py` reads the equations from the files and checks them against closed forms;
+  `test_sscb.m` runs the block alone and the bench, with and without the protections, in Simscape,
+  also with the fixed-step local solver. Defaults: 2 kV / 3000 A, crest at 3.6 kV.
 
 ## `pwr_electronics`
 
