@@ -64,16 +64,21 @@ with thermal ports** (losses and temperatures, no transient).
 - **`tvs_clamp`** — Bidirectional TVS stack (N series × M parallel) for IGBT active clamping:
   symmetric avalanche with an algebraic smooth knee, dynamic resistance, leakage and junction
   capacitance. Device temperature is a parameter, no self-heating. Defaults: 1.5KE440CA.
-- **`sscb`** — Solid-state circuit breaker seen from its terminals, for worst-case studies of the
-  circuit around it. Entered with the nominal voltage `Vnom` and the nominal opening energy `E0`:
-  it opens on the command `G` (or on its own overcurrent trip) with a flat clamp at `k_cl`·`Vnom`
-  (default 2), counts the energy absorbed by the clamp and, at `kE`·`E0`, fails in the way chosen
-  with `fail_mode`: an arc whose voltage runs away until the current is zero (so above the
-  avalanche of whatever is next to the breaker) and then an open circuit; a short circuit; a short
-  circuit and then the arc; or no failure. The output `M` gives the state, current, voltage,
-  energies and clamp level. `check_sscb.py` reads the equations from the file and checks them
-  against closed forms; `test_sscb.m` runs the same cases in Simscape, also with the fixed-step
-  local solver. Defaults: the 3 kV / 3600 A bench. Note in `documentation/sscb`.
+- **`sscb`** — Solid-state circuit breaker seen from its terminals, for studies of the circuit
+  around it: a switch with its MOV in parallel. Entered with the nominal voltage `Vnom`, the nominal
+  current `Inom`, the crest factor `k_cl` (default 1.8) and the exponent `alpha` of the MOV curve.
+  On the command `G` it opens with the voltage profile of the MOV (a step to the crest
+  `k_cl`·`Vnom` at `Inom`, a slow fall along the curve while the current decays, then the voltage
+  of the circuit) and absorbs whatever energy the circuit asks. With `mov_fail` the MOV opens once
+  it has absorbed `E_max` (0: at the opening): the voltage is then limited only by what is around
+  the breaker, or by the breaker itself at `k_ov`·`Vnom`, and the breaker stays open whatever the
+  command does. The output `M` gives the state, current, voltage and the two energies. In the same
+  package: `bench`, the two-source test bench (a current source for the conduction phase, a
+  voltage source for the opening, S1 … S4, D1 … D3, reactor and load resistor) with its
+  `sequence`, and `clamp`, an ideal clamp that stands for a protection or for a neighbour that
+  breaks down. `check_sscb.py` reads the equations from the files and checks them against closed
+  forms; `test_sscb.m` runs the block alone and the bench in Simscape, also with the fixed-step
+  local solver. Defaults: 2 kV / 3000 A, crest at 3.6 kV.
 
 ## `pwr_electronics`
 

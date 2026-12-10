@@ -1,5 +1,12 @@
 # Solid-state circuit breaker: literature and the functional Simscape model `sscb.sscb`
 
+> **This note describes the first version of the component** (flat clamp at `k_cl`·`Vnom`, failure
+> modes with arc and short circuit; copies in `ssc/` and `py/`). The component in
+> `foundation/semiconductors/+sscb` was replaced in December 2026 by a different model: a switch
+> with the V-I curve of its MOV, whose failure is the MOV that opens, on a two-source test bench.
+> The part on the literature (sections 1 and 2) still holds; the rest is to be rewritten with the
+> new bench and its protections.
+
 *Solid-state circuit breaker: opening, clamp voltage and failure in the literature, and the
 functional Simscape model `sscb.sscb`* (technical note, Rev. 00, December 2026). What the
 literature says about the three things that matter for the circuit around a solid-state breaker:

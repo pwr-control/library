@@ -105,6 +105,11 @@ reactor, firing level and thermal duty, a worked example and a test procedure. C
 `ssc/crowbar_bidir.ssc`.
 
 ### `sscb`
+**Describes the first version of the component** (flat clamp, failure modes with arc and short
+circuit), replaced in December 2026 by the model with the MOV curve that is now in
+`foundation/semiconductors/+sscb`; the part on the literature still holds. To be rewritten with
+the two-source bench and its protections.
+
 *Solid-State Circuit Breaker — Opening, Clamp Voltage and Failure in the Literature, and the
 Functional Simscape Model `sscb.sscb`* (Rev. 00). A guide to the literature for the circuit around
 a breaker: why the clamp must sit above the source voltage and what a clamp factor of 1.5 to 2.5

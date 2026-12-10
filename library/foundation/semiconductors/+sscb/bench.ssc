@@ -1,0 +1,163 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component bench
+% SSCB test bench (two sources)
+% Test bench of a solid-state circuit breaker with a current source for the
+% conduction phase and a voltage source for the opening:
+%
+%        +------+----------- L --[ SSCB ]-- R ---+--------+
+%        |      |                                |        |
+%        D1     D2                               S3       S4
+%        |      |                                |        |
+%        S1     S2                               D3       Ltun
+%        |      |                                |        |
+%        I1     E2                               |        Rload
+%        |      |                                |        |
+%        +------+----------- N ------------------+--------+
+%
+% S1 ... S4 are ideal switches with an antiparallel diode. D1 and D2 keep
+% each source out of the other one (cathodes on L); D3 (cathode on N) lets
+% the current of I1 return and blocks the reverse voltage that the load
+% side takes when the breaker opens, so that the reactor cannot freewheel
+% through the diode of S3. The commands come from sscb.sequence:
+%   t0 ... t2   S1 and S3 closed: I1 flows through the closed breaker
+%   t3 ... t7   S2 and S4 closed: E2 feeds Ltun and Rload through the
+%               breaker, which is opened at t5 and absorbs the energy
+%
+% Ports: L and R, the two terminals of the breaker, and N, the return rail,
+% for the reference, the solver and whatever is added to the bench (clamps,
+% crowbars); M, the measurements of the breaker (see sscb.sscb).
+% The switches and the diodes have no breakdown: what blocks, blocks any
+% voltage. Put a clamp on the ports to see where a breakdown would take the
+% current.
+
+  nodes
+    L = foundation.electrical.electrical; % L:left
+    R = foundation.electrical.electrical; % R:right
+    N = foundation.electrical.electrical; % N:bottom
+  end
+
+  outputs
+    M = {zeros(5, 1), '1'}; % M:top
+  end
+
+  parameters
+    % --- sources and load ---
+    I1    = {3000,   'A'    }; % Current of the source I1
+    E2    = {2000,   'V'    }; % Voltage of the source E2
+    Ltun  = {2e-3,   'H'    }; % Tuning inductance L_tuning
+    Rload = {2/3,    'Ohm'  }; % Load resistance R_load
+    % --- sequence ---
+    t0    = {1e-3,   's'    }; % t0: S1, S3 and the breaker close
+    t1    = {2e-3,   's'    }; % t1: I1 on
+    t1e   = {12e-3,  's'    }; % I1 off (before t2)
+    t2    = {13e-3,  's'    }; % t2: S1 and S3 open
+    t3    = {14e-3,  's'    }; % t3: S2 and S4 close
+    t4    = {15e-3,  's'    }; % t4: E2 on
+    t5    = {35e-3,  's'    }; % t5: the breaker opens
+    t6    = {40e-3,  's'    }; % t6: E2 off
+    t7    = {41e-3,  's'    }; % t7: S2 and S4 open
+    % --- switches and diodes ---
+    Rsw   = {1e-3,   'Ohm'  }; % On-state resistance of S1 ... S4
+    Vfd   = {1,      'V'    }; % Forward voltage of the diodes
+    Rd    = {1e-3,   'Ohm'  }; % On-state resistance of the diodes
+    Gleak = {1e-8,   '1/Ohm'}; % Off-state conductance of switches and diodes
+    % --- breaker (see sscb.sscb) ---
+    Vnom  = {2000,   'V'    }; % Breaker: nominal voltage V_nom
+    Inom  = {3000,   'A'    }; % Breaker: nominal current I_nom
+    k_cl  = {1.8,    '1'    }; % Breaker: crest of the opening at I_nom over V_nom, k_cl
+    alpha = {30,     '1'    }; % Breaker: exponent of the V-I curve of the MOV, alpha
+    Ron   = {1e-3,   'Ohm'  }; % Breaker: on-state resistance
+    Goff  = {1e-6,   '1/Ohm'}; % Breaker: off-state conductance
+    mov_fail = simscape.enum.onoff.off; % Breaker: failure of the MOV (it opens)
+    E_max = {0,      'J'    }; % Breaker: energy absorbed by the MOV above which it opens
+    k_ov  = {10,     '1'    }; % Breaker: voltage limit without MOV over V_nom, k_ov
+    R_ov  = {1e-3,   'Ohm'  }; % Breaker: slope resistance of that limit
+  end
+
+  components (ExternalAccess = observe)
+    seq  = sscb.sequence(I1 = I1, E2 = E2, t0 = t0, t1 = t1, t1e = t1e, t2 = t2, t3 = t3, ...
+               t4 = t4, t5 = t5, t6 = t6, t7 = t7);
+    isrc = foundation.electrical.sources.controlled_current_source;
+    esrc = foundation.electrical.sources.controlled_voltage_source;
+    S1   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
+               Threshold = {0.5, '1'});
+    S2   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
+               Threshold = {0.5, '1'});
+    S3   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
+               Threshold = {0.5, '1'});
+    S4   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
+               Threshold = {0.5, '1'});
+    S1d  = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    S2d  = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    S3d  = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    S4d  = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    D1   = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    D2   = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    D3   = foundation.electrical.elements.pwl_diode(Vf = Vfd, Ron = Rd, Goff = Gleak);
+    Lt   = foundation.electrical.elements.inductor(l = Ltun);
+    Rl   = foundation.electrical.elements.resistor(R = Rload);
+    brk  = sscb.sscb(Vnom = Vnom, Inom = Inom, k_cl = k_cl, alpha = alpha, Ron = Ron, Goff = Goff, ...
+               mov_fail = mov_fail, E_max = E_max, k_ov = k_ov, R_ov = R_ov);
+  end
+
+  connections
+    % commands
+    connect(seq.s1, S1.vT);
+    connect(seq.s2, S2.vT);
+    connect(seq.s3, S3.vT);
+    connect(seq.s4, S4.vT);
+    connect(seq.g,  brk.G);
+    connect(seq.i1, isrc.iT);
+    connect(seq.e2, esrc.vT);
+    connect(brk.M, M);
+    % return rail
+    connect(N, isrc.p, esrc.n, D3.n, Rl.n);
+    % current source, S1 (its diode conducts towards the source), D1
+    connect(isrc.n, S1.p, S1d.n);
+    connect(S1.n, S1d.p, D1.p);
+    % voltage source, S2 (its diode conducts towards the source), D2
+    connect(esrc.p, S2.p, S2d.n);
+    connect(S2.n, S2d.p, D2.p);
+    % breaker
+    connect(L, D1.n, D2.n, brk.p);
+    connect(R, brk.n, S3.p, S3d.n, S4.p, S4d.n);
+    % S3 (its diode conducts towards R), D3
+    connect(S3.n, S3d.p, D3.p);
+    % S4 (its diode conducts towards R), reactor and load resistor
+    connect(S4.n, S4d.p, Lt.p);
+    connect(Lt.n, Rl.p);
+  end
+
+  annotations
+    L : Side = left;
+    R : Side = right;
+    N : Side = bottom;
+    M : Side = top;
+    UILayout = [UIGroup("Sources and load", I1, E2, Ltun, Rload)
+                UIGroup("Sequence", t0, t1, t1e, t2, t3, t4, t5, t6, t7)
+                UIGroup("Switches and diodes", Rsw, Vfd, Rd, Gleak)
+                UIGroup("Breaker", Vnom, Inom, k_cl, alpha, Ron, Goff, mov_fail, E_max, k_ov, R_ov)];
+  end
+
+end

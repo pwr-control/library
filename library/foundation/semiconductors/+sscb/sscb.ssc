@@ -23,71 +23,53 @@
 component sscb
 % Solid-State Circuit Breaker (SSCB) : 1.5
 % Functional two-terminal model of a solid-state circuit breaker: a
-% semiconductor switch with its voltage clamp (energy absorber, e.g. a MOV
-% bank) in parallel, for studies of the circuit AROUND the breaker. It is
-% entered with two ratings, the nominal voltage Vnom and the nominal opening
-% energy E0, and it can fail when it is asked to absorb more than it can.
-% Bidirectional: the same behaviour for both current directions.
+% semiconductor switch with its metal-oxide varistor (MOV) in parallel, for
+% studies of the circuit AROUND the breaker. Bidirectional: the same
+% behaviour for both current directions.
 %
-% Healthy breaker
+% Normal breaker
 %   closed (G > Vth)   v = Ron*i
-%   open   (G <= Vth)  i = Goff*v + i_cl, with the clamp
-%                        i_cl = (v - u)/Rcl   for v >  u
-%                        i_cl = (v + u)/Rcl   for v < -u
-%                        i_cl = 0             otherwise
-%   An opening on an inductive circuit therefore has its crest at the clamp
-%   level u = k_cl*Vnom (+ Rcl*i, small) whatever the current, and the
-%   current falls with L*di/dt = Vs - u - R*i. With a stiff source Vs and no
-%   resistance the clamp absorbs 0.5*L*I^2*u/(u - Vs): twice the energy of
-%   the inductance for u = 2*Vs.
-%   Absorbed energy (thermal state of the absorber):
-%     der(E) = v*i_cl - E/tau_c         tau_c = inf: adiabatic, E adds up
+%   open   (G <= Vth)  i = Goff*v + i_mov(v)
+%   The MOV has the V-I curve v = k_cl*Vnom*(i/Inom)^(1/alpha), taken as four
+%   straight segments through its points at 0.1 %, 1 %, 10 %, 100 % and
+%   1000 % of Inom; below the first point (V0 = k_cl*Vnom*10^(-3/alpha)) it
+%   does not conduct. An opening on an inductive circuit therefore has this
+%   voltage profile: a step to the crest k_cl*Vnom*(I0/Inom)^(1/alpha) at
+%   the interrupted current I0 (k_cl*Vnom at Inom), a slow fall along the
+%   curve while the current decays (to 0.93, 0.86, 0.79 of the crest at
+%   10 %, 1 %, 0.1 % of Inom with alpha = 30), then the voltage of the
+%   circuit when the current is zero. The energy is not an input: it is what
+%   the circuit asks, E = integral of v*i_mov, whatever its value.
+%   A large alpha gives a flat clamp at k_cl*Vnom.
 %
-% Overload and failure (fail_mode)
-%   Up to E0 the clamp level is u = k_cl*Vnom. From E0 to the failure
-%   threshold E_fail = kE*E0 it moves linearly to kV*k_cl*Vnom (kV = 1: flat,
-%   as a MOV; kV > 1: rising, as an avalanche clamp that heats up). At
-%   E >= E_fail the breaker fails, whatever the command G does afterwards:
-%   - "Arc, then open circuit": the clamp is lost and the breaker voltage
-%     runs away. The level starts from its value at the failure and rises at
-%     dvdt_arc, u = u_f + dvdt_arc*(t - t_f), while the current still flows
-%     (arc). When the current reaches zero the arc is out and the breaker
-%     stays open (Goff). This is the worst case for the circuit: the voltage
-%     goes above the avalanche of whatever is next to the breaker, which
-%     takes the rest of the energy. The larger dvdt_arc, the less energy the
-%     arc keeps for itself.
-%   - "Short circuit (welded)": v = Rfs*i for good, the usual end of a
-%     semiconductor or of a MOV.
-%   - "Short circuit, then arc and open circuit": welded until the Joule
-%     integral of the current after the failure reaches I2t_fs (bond wires
-%     that fuse), then the arc as above, starting from zero volts.
-%   - "No failure": the clamp goes on absorbing without limit.
-%
-% Internal overcurrent trip (optional, trip = on): when |i| > I_trip the
-% breaker opens by itself after the delay t_trip, and stays open until the
-% command G has gone low and high again. With trip = off only G opens it.
+% Failure (mov_fail = on): the MOV opens
+%   As soon as the energy absorbed by the MOV exceeds E_max (0: as soon as it
+%   starts to conduct, that is at the opening) the MOV is lost for good.
+%   Nothing limits the voltage of the breaker any more: it rises until
+%   something else in the circuit takes the current (the avalanche of the
+%   components next to the breaker, a protection) or, if nothing does, until
+%   the limit of the breaker itself, k_ov*Vnom (flashover, avalanche of its
+%   own switch; slope R_ov), where the current is forced to zero. The
+%   breaker then stays open whatever the command G does:
+%     i = Goff*v + i_ov(v),   i_ov = (v -+ k_ov*Vnom)/R_ov outside +-k_ov*Vnom
+%   Set k_ov well above the level at which the rest of the circuit breaks
+%   down to see what that circuit has to take.
 %
 % Ports: p (left), n (right); G command (bottom, dimensionless, closed when
 % G > Vth); M measurements (top), dimensionless SI values:
-%   M(1)  state: 0 closed, 1 open, 2 open after an internal trip,
-%                3 failed and arcing, 4 failed open, 5 failed short
+%   M(1)  state: 0 closed, 1 open, 2 open with the MOV failed
 %   M(2)  current p -> n [A]
 %   M(3)  voltage p - n [V]
-%   M(4)  energy absorbed by the clamp E [J]
-%   M(5)  clamp level u [V] (arc voltage while arcing, its last value when
-%         failed open, 0 when failed short)
-%   M(6)  energy dissipated in the breaker after the failure [J]
+%   M(4)  energy absorbed by the MOV, E [J]
+%   M(5)  energy dissipated in the breaker after the failure, E_ov [J]
 %
-% Not modelled: turn-off transient of the semiconductor (the voltage steps
-% to the clamp level), stray inductance of the clamp loop, snubber, leakage
-% and V-I curve of a real MOV (use varistor_mov next to an ideal switch for
-% that), unidirectional breakers (put a diode in parallel), dependence of
-% the failure on the current. The absorbed energy of the first opening can
-% be given as initial target of E.
+% The energies add up over the openings of a run (no cooling). Not modelled:
+% turn-off transient of the switch and stray inductance of the MOV loop (the
+% voltage steps to the curve), snubber, leakage of the MOV, a breaker that
+% fails short, dependence of the failure on current and temperature.
 %
-% Defaults: the 3 kV / 3600 A static switch of the pwr-control notes (load
-% 0.8 Ohm, 2 mH: 16.2 kJ per opening with the clamp at 6 kV), E0 = 20 kJ.
-% Details and literature in documentation/sscb (sscb.pdf).
+% Defaults: a 2 kV / 3000 A breaker with its crest at 3.6 kV, 1.8 times the
+% nominal voltage.
 
   nodes
     p = foundation.electrical.electrical; % p:left
@@ -101,65 +83,56 @@ component sscb
 
   % measurements, see the header
   outputs
-    M = {zeros(6, 1), '1'}; % M:top
+    M = {zeros(5, 1), '1'}; % M:top
   end
 
   parameters
-    % --- ratings ---
-    Vnom  = {3000,   'V'    }; % Nominal voltage V_nom
-    k_cl  = {2,      '1'    }; % Clamp level over nominal voltage, k_cl
-    E0    = {20e3,   'J'    }; % Nominal opening energy E_0
+    % --- ratings and voltage profile of the opening ---
+    Vnom  = {2000,   'V'    }; % Nominal voltage V_nom
+    Inom  = {3000,   'A'    }; % Nominal current I_nom
+    k_cl  = {1.8,    '1'    }; % Crest of the opening at I_nom over V_nom, k_cl
+    alpha = {30,     '1'    }; % Exponent of the V-I curve of the MOV, alpha
     % --- conduction and command ---
-    Ron   = {1.4e-3, 'Ohm'  }; % On-state resistance
+    Ron   = {1e-3,   'Ohm'  }; % On-state resistance
     Goff  = {1e-6,   '1/Ohm'}; % Off-state conductance
-    Rcl   = {1e-3,   'Ohm'  }; % Dynamic resistance of the clamp
     Vth   = {0.5,    '1'    }; % Command threshold (closed when G > Vth)
-    % --- internal overcurrent trip ---
-    trip   = simscape.enum.onoff.off; % Internal overcurrent trip
-    I_trip = {5000,  'A'    }; % Trip current (absolute value)
-    t_trip = {10e-6, 's'    }; % Delay from the detection to the opening
-    % --- overload and failure ---
-    fail_mode = sscb.failure.open_circuit; % Failure above the energy threshold
-    kE    = {2,      '1'    }; % Failure threshold over nominal energy, kE = E_fail/E_0
-    kV    = {1,      '1'    }; % Clamp level at the threshold over its nominal value, kV
-    dvdt_arc = {100, 'V/us' }; % Rate of rise of the arc voltage
-    Rfs   = {1e-3,   'Ohm'  }; % Resistance of the breaker failed short
-    I2t_fs = {1e6,   'A^2*s'}; % Joule integral that opens a breaker failed short
-    tau_c = {inf,    's'    }; % Cooling time constant of the absorber (inf = adiabatic)
+    % --- failure: the MOV opens ---
+    mov_fail = simscape.enum.onoff.off; % Failure of the MOV (it opens)
+    E_max = {0,      'J'    }; % Energy absorbed by the MOV above which it opens
+    k_ov  = {10,     '1'    }; % Voltage limit of the breaker without MOV over V_nom, k_ov
+    R_ov  = {1e-3,   'Ohm'  }; % Slope resistance of that limit
   end
 
   parameters (Access = private)
-    Vcl    = k_cl*Vnom;            % Nominal clamp level
-    E_fail = kE*E0;                % Failure threshold
-    dE     = (kE - 1 + 1e-9)*E0;   % Width of the overload region (never zero)
-    E_fuse = Rfs*I2t_fs;           % Energy in Rfs that corresponds to I2t_fs
+    Vcl = k_cl*Vnom;                       % Crest at Inom
+    V0  = k_cl*Vnom*10^(-3/alpha);         % MOV voltage at 0.1 % of Inom: start of conduction
+    V1  = k_cl*Vnom*10^(-2/alpha);         % MOV voltage at 1 % of Inom
+    V2  = k_cl*Vnom*10^(-1/alpha);         % MOV voltage at 10 % of Inom
+    ga  = 0.01*Inom/(k_cl*Vnom*(10^(-2/alpha) - 10^(-3/alpha))); % Slope from 0 to 1 % of Inom
+    gb  = 0.09*Inom/(k_cl*Vnom*(10^(-1/alpha) - 10^(-2/alpha))); % Slope from 1 % to 10 %
+    gc  = 0.9*Inom/(k_cl*Vnom*(1 - 10^(-1/alpha)));              % Slope from 10 % to 100 %
+    gd  = 9*Inom/(k_cl*Vnom*(10^(1/alpha) - 1));                 % Slope above Inom
+    Vov = k_ov*Vnom;                       % Limit of the breaker without MOV
   end
 
   variables
     i     = {0, 'A'};  % Current p -> n
     v     = {0, 'V'};  % Voltage p - n
-    E     = {value = {0, 'J'}, priority = priority.high}; % Energy absorbed by the clamp
-    E_f   = {value = {0, 'J'}, priority = priority.high}; % Energy dissipated after the failure
-    p_abs = {0, 'W'};  % Power into the clamp
-    p_f   = {0, 'W'};  % Power into the failed breaker (arc or welded path)
-    u     = {6000, 'V'}; % Clamp level (arc voltage after the failure)
+    E     = {value = {0, 'J'}, priority = priority.high}; % Energy absorbed by the MOV
+    E_ov  = {value = {0, 'J'}, priority = priority.high}; % Energy dissipated after the failure
+    p_mov = {0, 'W'};  % Power into the MOV
+    p_ov  = {0, 'W'};  % Power into the breaker without MOV
     st    = {0, '1'};  % State code, M(1)
   end
 
-  variables (Event = true)
-    t_d = {0, 's'};    % Instant of the overcurrent detection
-    t_f = {0, 's'};    % Instant the arc starts
-    u_f = {0, 'V'};    % Clamp level when the arc starts
-    u_o = {0, 'V'};    % Arc voltage when the arc goes out
-  end
-
   intermediates (ExternalAccess = observe)
-    % overload: 0 up to E0, 1 at the failure threshold
-    x_ov = min(max((E - E0)/dE, 0), 1);
-    % clamp level of the healthy breaker
-    u_h  = Vcl*(1 + (kV - 1)*x_ov);
-    % current of the clamp (of the arc after the failure): zero inside -u ... u
-    i_cl = (max(v - u, {0, 'V'}) + min(v + u, {0, 'V'}))/Rcl;
+    % current of the MOV: zero inside -V0 ... V0, then the four segments (odd function of v)
+    i_mov = ga*(max(v - V0, {0, 'V'}) + min(v + V0, {0, 'V'})) ...
+          + (gb - ga)*(max(v - V1, {0, 'V'}) + min(v + V1, {0, 'V'})) ...
+          + (gc - gb)*(max(v - V2, {0, 'V'}) + min(v + V2, {0, 'V'})) ...
+          + (gd - gc)*(max(v - Vcl, {0, 'V'}) + min(v + Vcl, {0, 'V'}));
+    % current of the breaker without MOV: zero inside -Vov ... Vov
+    i_ov  = (max(v - Vov, {0, 'V'}) + min(v + Vov, {0, 'V'}))/R_ov;
   end
 
   branches
@@ -167,115 +140,52 @@ component sscb
   end
 
   equations
-    assert(Vnom > 0, 'The nominal voltage Vnom must be positive')
-    assert(k_cl > 1, 'The clamp factor k_cl must be greater than 1 (clamp level above the nominal voltage)')
-    assert(E0 > 0, 'The nominal opening energy E0 must be positive')
-    assert(kE >= 1, 'kE must be 1 or more (failure threshold not below the nominal energy)')
-    assert(kV > 0, 'kV must be positive')
-    assert(Ron > 0 && Rcl > 0 && Rfs > 0, 'Ron, Rcl and Rfs must be positive')
+    assert(Vnom > 0 && Inom > 0, 'The nominal voltage Vnom and the nominal current Inom must be positive')
+    assert(alpha > 1, 'The exponent alpha of the MOV curve must be greater than 1')
+    assert(k_cl*10^(-3/alpha) > 1, 'The MOV must not conduct at the nominal voltage: k_cl*10^(-3/alpha) must be greater than 1')
+    assert(k_ov > k_cl*10^(1/alpha), 'k_ov must be above the MOV curve at 10 times Inom: k_ov > k_cl*10^(1/alpha)')
+    assert(Ron > 0 && R_ov > 0, 'Ron and R_ov must be positive')
     assert(Goff >= 0, 'Goff must not be negative')
-    assert(dvdt_arc > 0, 'The rate of rise of the arc voltage dvdt_arc must be positive')
-    assert(t_trip >= 0, 'The trip delay t_trip must not be negative')
-    assert(tau_c > 0, 'The cooling time constant tau_c must be positive')
+    assert(E_max >= 0, 'E_max must not be negative')
 
     v == p.v - n.v;
-    der(E)   == p_abs - E/tau_c;
-    der(E_f) == p_f;
-    M == [st; i/{1, 'A'}; v/{1, 'V'}; E/{1, 'J'}; u/{1, 'V'}; E_f/{1, 'J'}];
+    der(E)    == p_mov;
+    der(E_ov) == p_ov;
+    M == [st; i/{1, 'A'}; v/{1, 'V'}; E/{1, 'J'}; E_ov/{1, 'J'}];
   end
 
   modecharts (ExternalAccess = observe)
     sm = modechart
       modes
-        % ---------------------------------------------------- healthy
         mode CLOSED
           equations
             v     == Ron*i;
-            p_abs == {0, 'W'};
-            p_f   == {0, 'W'};
-            u     == u_h;
+            p_mov == {0, 'W'};
+            p_ov  == {0, 'W'};
             st    == 0;
           end
         end
-        mode DETECT          % overcurrent seen, still closed for t_trip
-          entry
-            t_d = time;
-          end
+        mode OPEN            % switch off, MOV in service
           equations
-            v     == Ron*i;
-            p_abs == {0, 'W'};
-            p_f   == {0, 'W'};
-            u     == u_h;
-            st    == 0;
-          end
-        end
-        mode OPEN            % opened by the command
-          equations
-            i     == Goff*v + i_cl;
-            p_abs == v*i_cl;
-            p_f   == {0, 'W'};
-            u     == u_h;
+            i     == Goff*v + i_mov;
+            p_mov == v*i_mov;
+            p_ov  == {0, 'W'};
             st    == 1;
           end
         end
-        mode TRIPPED         % opened by the internal trip, waits for G low
+        mode FAILED          % MOV lost: open for good, only the limit of the breaker itself
           equations
-            i     == Goff*v + i_cl;
-            p_abs == v*i_cl;
-            p_f   == {0, 'W'};
-            u     == u_h;
+            i     == Goff*v + i_ov;
+            p_mov == {0, 'W'};
+            p_ov  == v*i_ov;
             st    == 2;
-          end
-        end
-        % ----------------------------------------------------- failed
-        mode ARC             % clamp lost, arc voltage rising
-          entry
-            t_f = time;
-            u_f = u;
-          end
-          equations
-            i     == Goff*v + i_cl;
-            p_abs == {0, 'W'};
-            p_f   == v*i_cl;
-            u     == u_f + dvdt_arc*(time - t_f);
-            st    == 3;
-          end
-        end
-        mode FAILED_OPEN     % arc out, open for good
-          entry
-            u_o = u;
-          end
-          equations
-            i     == Goff*v;
-            p_abs == {0, 'W'};
-            p_f   == {0, 'W'};
-            u     == u_o;
-            st    == 4;
-          end
-        end
-        mode FAILED_SHORT    % welded
-          equations
-            v     == Rfs*i;
-            p_abs == {0, 'W'};
-            p_f   == v*i;
-            u     == {0, 'V'};
-            st    == 5;
           end
         end
       end
       transitions
-        CLOSED  -> OPEN         : G <= Vth;
-        CLOSED  -> DETECT       : trip == simscape.enum.onoff.on && abs(i) > I_trip;
-        DETECT  -> OPEN         : G <= Vth;
-        DETECT  -> TRIPPED      : time >= t_d + t_trip;
-        OPEN    -> ARC          : fail_mode == sscb.failure.open_circuit && E >= E_fail;
-        OPEN    -> FAILED_SHORT : (fail_mode == sscb.failure.short_circuit || fail_mode == sscb.failure.short_then_open) && E >= E_fail;
-        OPEN    -> CLOSED       : G > Vth;
-        TRIPPED -> ARC          : fail_mode == sscb.failure.open_circuit && E >= E_fail;
-        TRIPPED -> FAILED_SHORT : (fail_mode == sscb.failure.short_circuit || fail_mode == sscb.failure.short_then_open) && E >= E_fail;
-        TRIPPED -> OPEN         : G <= Vth;
-        ARC     -> FAILED_OPEN  : abs(v) < u;
-        FAILED_SHORT -> ARC     : fail_mode == sscb.failure.short_then_open && E_f >= E_fuse;
+        CLOSED -> OPEN   : G <= Vth;
+        OPEN   -> FAILED : mov_fail == simscape.enum.onoff.on && E > E_max;
+        OPEN   -> CLOSED : G > Vth;
       end
       % no "initial" section (its predicate may only use parameters, not the input G): the chart
       % starts in the first mode, CLOSED, and with the command low the first transition puts it in
@@ -288,10 +198,9 @@ component sscb
     n : Side = right;
     G : Side = bottom;
     M : Side = top;
-    UILayout = [UIGroup("Ratings", Vnom, k_cl, E0)
-                UIGroup("Conduction and command", Ron, Goff, Rcl, Vth)
-                UIGroup("Internal overcurrent trip", trip, I_trip, t_trip)
-                UIGroup("Overload and failure", fail_mode, kE, kV, dvdt_arc, Rfs, I2t_fs, tau_c)];
+    UILayout = [UIGroup("Ratings and voltage profile", Vnom, Inom, k_cl, alpha)
+                UIGroup("Conduction and command", Ron, Goff, Vth)
+                UIGroup("Failure of the MOV", mov_fail, E_max, k_ov, R_ov)];
   end
 
 end
