@@ -1,0 +1,892 @@
+% =============================================================
+%  Solid-state circuit breaker: literature and the functional Simscape model sscb.sscb
+%  pwr-control documentation - compile with pdflatex (three times) from inside this folder:
+%      pdflatex sscb.tex
+%  The data files of the figures (figures/*.dat) are written by py/check_sscb.py:
+%      python3 py/check_sscb.py ssc/sscb.ssc --figures figures
+%  ../../AAA_template_latex_settings/ is the copy of the pwr-control template kept in this library.
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\input{../../AAA_template_latex_settings/settings}
+
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+\usepackage[european,straightvoltages]{circuitikz}
+\ctikzset{voltage dir=EF}
+\usepackage[section]{placeins}
+
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+% code names: typewriter, with a possible line break after each underscore and after \cslash
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\DeclareRobustCommand{\code}[1]{\texttt{\let\_\codeus #1}}
+\newcommand{\cslash}{/\allowbreak}
+% floats: fewer half-empty float pages
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\emergencystretch}{3em}
+\sisetup{per-mode=symbol}
+\pgfplotsset{
+	sscbaxis/.style={
+		width=0.86\linewidth, grid=major, grid style={gray!25},
+		legend style={font=\footnotesize, fill=white}, legend cell align=left,
+		tick label style={font=\footnotesize}, label style={font=\small}}}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Electronics and Control Systems}
+
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Solid-state circuit breaker} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries opening, clamp voltage and failure in the literature,\\[4pt] and the functional Simscape model \code{sscb.sscb}}
+}
+
+\newcommand{\DocSubtitle}{%
+	A breaker entered with two ratings, the nominal voltage and the nominal opening energy, that opens with its crest at twice the nominal voltage and that, when it is asked to absorb too much, either arcs and opens or welds: the worst cases for the circuit around it.
+}
+
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{December 2026}
+
+\newcommand{\DocAbstract}{%
+	A solid-state circuit breaker (SSCB) is a semiconductor switch with a voltage clamp in parallel. The switch stops the current in microseconds; the clamp, usually a metal-oxide varistor, holds the voltage above the source and absorbs the energy of the circuit inductance while the current falls. This note collects what the literature says about the three things that matter for the circuit around the breaker: the voltage of the opening (between 1.5 and 2.5 times the nominal voltage, so the factor of 2 asked for the model is a normal choice), the energy that the clamp must absorb (the energy of the inductance times $k/(k-1)$ for a clamp at $k$ times the source voltage) and the way the breaker fails when the energy is too much (most often to a short circuit, but an open circuit cannot be excluded). It then describes the Simscape component \code{sscb.sscb}: a two-terminal breaker with a command, a flat clamp at $k\ped{cl}V\ped{nom}$, the count of the absorbed energy against the nominal energy $E_0$, and a failure threshold above which the breaker, by choice, arcs and opens with a voltage that runs above the avalanche of whatever is next to it, welds, or welds and then opens. The model is checked against closed forms with a Python script that reads the equations from the component file, and in Simscape (MATLAB R2026b) with a variable step and with the fixed-step local solver.
+}
+
+\newcommand{\RevisionHistory}{%
+	00 & December 2026 & First issue: literature (opening, clamp voltage, energy, failure), the component \code{sscb.sscb}, use for worst-case studies, checks. & \DocAuthor \\
+}
+
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/library.git}
+\newcommand{\MetaValueALabel}{library.git}
+
+\newcommand{\MetaLabelB}{Framework}
+\newcommand{\MetaValueB}{MATLAB/Simulink/Simscape, Python}
+
+\begin{document}
+
+\input{../../AAA_template_latex_settings/titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\begin{onehalfspace}
+
+% =============================================================
+\section*{Nomenclature}
+\addcontentsline{toc}{section}{Nomenclature}
+\markboth{Nomenclature}{Nomenclature}
+\label{sec:nomenclature}
+
+\begingroup
+\rowcolors{2}{tableShade}{white}
+\begin{longtable}{@{} l p{0.74\linewidth} @{}}
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\bottomrule
+	\endlastfoot
+	SSCB & solid-state circuit breaker: a semiconductor switch with a voltage clamp in parallel \\
+	MOV & metal-oxide varistor, the usual voltage clamp and energy absorber of a breaker \\
+	TVS & transient-voltage-suppressor diode, a clamp that works in avalanche \\
+	$V\ped{nom}$ & nominal voltage of the breaker: the voltage of the system it is made for \\
+	$V\ped{s}$ & voltage of the source in the circuit of the examples \\
+	$k\ped{cl}$ & clamp factor: clamp level over nominal voltage, default 2 \\
+	$u$ & clamp level of the breaker; after a failure to an open circuit, the arc voltage \\
+	$R\ped{cl}$ & dynamic resistance of the clamp: the crest of an opening is $u + R\ped{cl}\,i$ \\
+	$R\ped{on}$, $G\ped{off}$ & resistance of the closed breaker, conductance of the open breaker \\
+	$i$, $v$ & current and voltage of the breaker, from the terminal \code{p} to the terminal \code{n} \\
+	$i\ped{cl}$ & current of the clamp (of the arc after the failure) \\
+	$I_0$ & current at the instant of the opening \\
+	$L$, $R$ & inductance and resistance of the circuit in series with the breaker \\
+	$E\ped{L}$ & energy of the inductance at the opening, $\tfrac12 L I_0^2$ \\
+	$E$ & energy absorbed by the clamp, the thermal state of the absorber \\
+	$E_0$ & nominal opening energy: what the clamp is rated to absorb in one opening \\
+	$k\ped{E}$ & failure threshold over nominal energy; the breaker fails at $E = k\ped{E}E_0$ \\
+	$k\ped{V}$ & clamp level at the threshold over its nominal value (1: flat clamp) \\
+	$x\ped{ov}$ & overload: 0 up to $E_0$, 1 at the failure threshold \\
+	$E\ped{f}$ & energy dissipated in the breaker after the failure (arc, welded path) \\
+	$S$ & rate of rise of the arc voltage, parameter \code{dvdt\_arc} \\
+	$R\ped{fs}$ & resistance of the breaker failed short \\
+	$I^2t\ped{fs}$ & Joule integral after which a breaker failed short opens \\
+	$\tau\ped{c}$ & cooling time constant of the absorber \\
+	$I\ped{trip}$, $t\ped{trip}$ & current of the internal overcurrent trip and its delay \\
+	$V\ped{av}$, $R\ped{av}$ & avalanche voltage and dynamic resistance of the element next to the breaker in the examples \\
+	$t\ped{c}$ & clearing time: from the opening to the current zero \\
+\end{longtable}
+\addtocounter{table}{-1}
+\rowcolors{1}{white}{white}
+\endgroup
+
+% =============================================================
+\section{Introduction and scope}
+\label{sec:intro}
+
+The studies made with this library often contain a switch that must stop a current in an inductive circuit: the static switch of the \SI{3}{\kilo\volt} / \SI{3600}{\ampere} bench of the pwr-control notes \cite{dump_note,crowbar_note,clamp_note} is one. What happens to the rest of the circuit depends on that switch in two ways. When it works, it sets the voltage of the opening and takes an energy that can be computed. When it fails, it either stays closed, and the fault current goes on, or it opens without being able to absorb the energy, and then the voltage rises until something else breaks down.
+
+The component \code{sscb.sscb} is made for these studies. It is not a model of the devices inside the breaker. It is a two-terminal element that behaves as a breaker seen from outside, entered with the two numbers that a designer of the surrounding circuit knows: the nominal voltage $V\ped{nom}$ and the nominal opening energy $E_0$. Its opening always has the crest at $k\ped{cl}V\ped{nom}$, with $k\ped{cl}=2$ by default. It counts the energy it absorbs, and above a threshold it fails in the way chosen in its dialog.
+
+Section~\ref{sec:literature} is a short guide to the literature on solid-state breakers for a reader who does not know the subject: what the breaker is made of, the equations of the opening, how the clamp voltage is chosen, what limits the energy and how the parts fail. Section~\ref{sec:model} describes the component. Section~\ref{sec:use} shows how to use it for the worst case of the surrounding circuit, with the bench of the notes as the example. Section~\ref{sec:checks} lists the checks.
+
+% =============================================================
+\section{The solid-state circuit breaker in the literature}
+\label{sec:literature}
+
+\subsection{What it is made of}
+\label{sec:structure}
+
+A mechanical breaker opens its contacts and lets an arc burn until the current is zero; in a DC system it must build an arc voltage above the source voltage, and it needs milliseconds to tens of milliseconds. A solid-state breaker replaces the contacts with power semiconductors (IGBTs, IGCTs, SiC MOSFETs or JFETs), which stop conducting in microseconds and without an arc \cite{rodrigues2021}. The price is the conduction loss of the semiconductors and the fact that a semiconductor cannot absorb the energy stored in the inductance of the circuit: that energy needs its own path.
+
+Figure~\ref{fig:structure} shows the parts that the reviews \cite{rodrigues2021,gregis2024} find in almost every design:
+\begin{itemize}[nosep]
+	\item the \emph{main switch}: one or more semiconductors, in anti-series or in a bridge when the current can flow both ways;
+	\item the \emph{voltage clamp}, in parallel with the switch: when the switch turns off, the current moves to the clamp, which holds the voltage at a level above the source voltage and absorbs energy until the current is zero. It is almost always a metal-oxide varistor (MOV), alone or with a snubber; the review \cite{gregis2024} lists the variants (capacitor, RC and RCD snubbers, MOV, TVS diodes, MOV with a series gap or switch, active clamps);
+	\item the \emph{detection and drive}: a current measurement or a desaturation detection that turns the switch off above a trip level, in some tens of microseconds at most;
+	\item an \emph{isolation switch} in series, mechanical, that opens after the current is zero and removes the leakage current of the semiconductors and of the MOV.
+\end{itemize}
+Hybrid breakers have a mechanical contact in parallel with the semiconductors, to carry the current without losses; the hybrid HVDC breaker of ABB \cite{callavik2012} is the best known. For the circuit outside, the opening of a hybrid breaker ends in the same way: semiconductors turn off and an arrester bank absorbs the energy. Since 2026 low-voltage semiconductor breakers have their own product standard, IEC 60947-10 \cite{iec60947_10}.
+
+\begin{figure}[H]
+	\centering
+	\begin{circuitikz}[scale=0.9, transform shape, font=\small]
+		\ctikzset{bipoles/length=1.0cm}
+		\draw (0,0) node[left] {\code{p}} to[short, o-] (0.6,0) coordinate (a);
+		\draw (a) to[cute open switch, l=isolation] (2.6,0) coordinate (b);
+		\draw (b) to[short] (3.4,0) coordinate (c);
+		\draw (c) to[Tnigbt, bodydiode, invert, n=q1] (5.6,0) to[Tnigbt, bodydiode, mirror, n=q2] (7.8,0) coordinate (d);
+		\draw (d) to[short, -o] (9.0,0) node[right] {\code{n}};
+		\draw (c) -- ++(0,1.7) coordinate (c1) to[varistor, l=MOV] (c1 -| d) -- (d);
+		\draw (c) -- ++(0,-2.9) coordinate (c2) to[R, l_=$R\ped{s}$] ++(2.2,0) to[C, l_=$C\ped{s}$] (c2 -| d) -- (d);
+		\node[draw, rounded corners=2pt, fill=blue!5, align=center, font=\footnotesize] (drv) at (5.6,-1.55) {detection\\and drive};
+		\draw[-{Latex}, dashed] (drv.west) -| (q1.G);
+		\draw[-{Latex}, dashed] (drv.east) -| (q2.G);
+		\node[font=\footnotesize] at (5.6,2.65) {voltage clamp, energy absorber};
+		\node[font=\footnotesize] at (5.6,0.6) {main switch};
+		\node[font=\footnotesize, anchor=west] at (8.0,-2.9) {snubber};
+	\end{circuitikz}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Parts of a solid-state circuit breaker.]{Parts of a solid-state circuit breaker: a bidirectional main switch, the voltage clamp that absorbs the energy (a MOV), an optional snubber that limits the rate of rise of the voltage, the detection and drive, and a mechanical isolation switch.}
+	\label{fig:structure}
+\end{figure}
+
+\subsection{Opening an inductive circuit}
+\label{sec:opening}
+
+Take a source $V\ped{s}$, a resistance $R$ and an inductance $L$ in series with the breaker. At the opening the current is $I_0$. The switch turns off, the current moves to the clamp, and the breaker voltage steps to the clamp level $u$. From then on
+\begin{equation}
+	L\,\frac{\mathrm{d}i}{\mathrm{d}t} = V\ped{s} - u - R\,i .
+	\label{eq:opening}
+\end{equation}
+The current falls only if $u > V\ped{s}$: \emph{the clamp level must be above the source voltage}, and the difference $u - V\ped{s}$ is what brings the current down. With $R = 0$ the current falls on a straight line and reaches zero after the clearing time
+\begin{equation}
+	t\ped{c} = \frac{L\,I_0}{u - V\ped{s}} ,
+	\label{eq:tc}
+\end{equation}
+and the clamp absorbs
+\begin{equation}
+	E = \int_0^{t\ped{c}} u\,i\,\mathrm{d}t = \frac12\,u\,I_0\,t\ped{c} = \frac12 L I_0^2\;\frac{u}{u - V\ped{s}} .
+	\label{eq:energy}
+\end{equation}
+The clamp takes more than the energy $E\ped{L} = \tfrac12 L I_0^2$ of the inductance, because the source goes on feeding the circuit during the opening \cite{gregis2024}. With the clamp at $u = k\,V\ped{s}$,
+\begin{equation}
+	\frac{E}{E\ped{L}} = \frac{k}{k-1}, \qquad t\ped{c} = \frac{L\,I_0}{(k-1)\,V\ped{s}} :
+	\label{eq:k}
+\end{equation}
+three times the energy of the inductance at $k = 1.5$, twice at $k = 2$, 1.67 times at $k = 2.5$ (Figure~\ref{fig:clampfactor}). A low clamp is gentle on the insulation and on the semiconductors, but it makes the opening long and the absorber large.
+
+With resistance in the circuit the current falls on an exponential towards $i_\infty = (V\ped{s} - u)/R < 0$ with the time constant $\tau = L/R$, and
+\begin{equation}
+	t\ped{c} = \tau\,\ln\!\Bigl(1 + \frac{R\,I_0}{u - V\ped{s}}\Bigr), \qquad
+	E = \frac{u}{R}\,\bigl[L\,I_0 - (u - V\ped{s})\,t\ped{c}\bigr] .
+	\label{eq:withR}
+\end{equation}
+The resistance takes part of the energy, so the clamp takes less than \eqref{eq:energy}. In the bench of the notes ($V\ped{s} = \SI{3}{\kilo\volt}$, $R = \SI{0.8}{\ohm}$, $L = \SI{2}{\milli\henry}$, opening at $I_0 = \SI{3592}{\ampere}$, clamp at \SI{6}{\kilo\volt}) equation \eqref{eq:withR} gives $t\ped{c} = \SI{1.68}{\milli\second}$ and $E = \SI{16.1}{\kilo\joule}$, 1.25 times $E\ped{L} = \SI{12.9}{\kilo\joule}$ and not twice.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, width=0.7\linewidth, height=6.0cm,
+			xlabel={clamp factor $k = u/V\ped{s}$}, ylabel={per unit},
+			xmin=1.2, xmax=3, ymin=0, ymax=6, legend pos=north east]
+			\addplot[thick, blue!70!black] table[x=k, y=EoverEL] {figures/clamp_factor.dat};
+			\addlegendentry{$E/E\ped{L} = k/(k-1)$}
+			\addplot[thick, red!70!black, dashed] table[x=k, y=tclear_pu] {figures/clamp_factor.dat};
+			\addlegendentry{$t\ped{c}\,V\ped{s}/(L I_0) = 1/(k-1)$}
+			\addplot[only marks, mark=*, mark size=2pt, blue!70!black] table[x=k, y=EoverEL] {figures/clamp_factor_points.dat};
+			\addlegendentry{model, $R = 0$}
+			\addplot[only marks, mark=square*, mark size=2pt, orange!85!black] table[x=k, y=EoverEL_R] {figures/clamp_factor_points.dat};
+			\addlegendentry{model, bench with \SI{0.8}{\ohm}}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Energy of the clamp and clearing time against the clamp factor.]{Energy absorbed by the clamp, in units of the energy of the inductance, and clearing time against the clamp factor, for a circuit without resistance (lines, equation \eqref{eq:k}). The marks are openings of the component \code{sscb.sscb} at \SI{3600}{\ampere} with $k\ped{cl} = 1.5$, 2 and 2.5: without resistance and on the bench of the notes.}
+	\label{fig:clampfactor}
+\end{figure}
+
+\subsection{The clamp voltage: is a factor of 2 right?}
+\label{sec:factor}
+
+Yes. The review of the clamping methods \cite{gregis2024} gives the usual design window: the clamp voltage between about 1.5 and 2.5 times the DC voltage, and below the breakdown voltage of the semiconductors. Three facts fix the window.
+\begin{itemize}[nosep]
+	\item \emph{From below, the energy and the time.} Equation \eqref{eq:k}: under 1.5 the clamp must absorb more than three times the energy of the inductance and the opening lasts long.
+	\item \emph{From below, the varistor itself.} A MOV that holds the DC voltage of the system all the time, without heating up with its own leakage current, clamps a current of some kiloamperes at about two to three times that voltage. This comes from the slope of its characteristic and is the reason why the review notes that a plain MOV is enough when the factor is 2 or more, and that factors down to 1.4--1.6 need more elaborate circuits: a MOV that is connected only during the opening by a series switch or gap, or an active clamp \cite{gregis2024,xu2023}. The MOV bank of the bench of the notes (three B80K680 discs in series, five strings in parallel) clamps \SI{3600}{\ampere} at about \SI{5.5}{\kilo\volt}: 1.83 times the \SI{3}{\kilo\volt} of the bench \cite{dump_note,clamp_note}.
+	\item \emph{From above, the semiconductors and the insulation.} The switch sees the clamp voltage plus the overshoot of the commutation loop. A clamp at \SI{6}{\kilo\volt} under \SI{6.5}{\kilo\volt} devices leaves little margin; high-voltage breakers, where every volt of blocking capability is paid for, work at about 1.5 per unit \cite{callavik2012}.
+\end{itemize}
+The factor is the parameter $k\ped{cl}$ of the component and can be changed. Two remarks for the simulations. The crest of a real MOV depends on the current (the voltage at \SI{3600}{\ampere} is higher than at \SI{100}{\ampere}), while the model has a flat level with a small slope $R\ped{cl}$: the crest is at $k\ped{cl}V\ped{nom}$ for every current, as asked. And the factor refers to the nominal voltage: if the source of a simulation is raised above $V\ped{nom}$, the clamp stays where it is and the energy of the opening grows quickly, as equation \eqref{eq:energy} says (Section~\ref{sec:sweep}).
+
+\subsection{The energy absorber and its limits}
+\label{sec:absorber}
+
+A varistor has an energy rating for a single pulse, given by the manufacturers for a rectangular current wave of \SI{2}{\milli\second} \cite{tdk_siov}: this is the kind of number meant by the nominal opening energy $E_0$. For a bank of discs it is at most the sum of the ratings of the discs, and less when the parallel strings do not share the current evenly: the bank of the bench, fifteen discs rated \SI{3.6}{\kilo\joule} each, has \SI{54}{\kilo\joule} on paper and takes about \SI{16.6}{\kilo\joule} at every opening \cite{dump_note}. The pulse is short, so the disc heats almost without exchange of heat (adiabatic), and it then needs minutes to cool. What limits the energy is the temperature and, in large discs, the mechanical stress of a non-uniform heating.
+
+Three results of the literature are useful to place the failure threshold of the model.
+\begin{itemize}[nosep]
+	\item \emph{The rating is not the edge.} In the tests of \cite{long2025} on a varistor rated \SI{10}{\kilo\joule}, with pulses of the kind met in a DC opening, the samples survived more than a hundred pulses at the rated energy, about fifty at 1.5 times and about forty at twice the rating; the energy that destroys a sample in a single pulse was estimated at about three times the rating. Tests to destruction on station-class arrester discs \cite{ringler1997} found failure energies from 400--600 to 1600--\SI{2000}{\joule\per\cubic\centi\metre}, larger for short pulses of high current.
+	\item \emph{Above the rating the varistor ages.} A stress of about 1.5 times the ratings already changes the varistor voltage by more than \SI{10}{\percent} for good \cite{tdk_siov}; the leakage current grows with the number of pulses \cite{long2025}.
+	\item \emph{The clamp voltage does not rise while the varistor heats.} In the conduction region the temperature coefficient of a MOV is negligible \cite{tdk_siov}: the opening ends at the same voltage at which it started, until the disc fails. A clamp that works in avalanche (TVS diodes, or the semiconductors of the breaker themselves) is different: its breakdown voltage rises with the temperature \cite{lutz2018}.
+\end{itemize}
+The default of the model, failure at $k\ped{E} = 2$ times the nominal energy with a flat clamp ($k\ped{V} = 1$), follows these results: twice the rating is where a single pulse begins to be a real risk. The most severe assumption for the circuit, a breaker that fails as soon as its rating is passed, is $k\ped{E} = 1$.
+
+\subsection{How the breaker fails}
+\label{sec:failure}
+
+\paragraph{The varistor.} The literature describes three failure modes \cite{eda1984,bartkowiak1999,ringler1997}: \emph{puncture}, a molten channel through the disc where the current concentrates; \emph{cracking}, by the thermal stress of a fast and uneven heating; and \emph{thermal runaway}, when a disc left hot under voltage conducts more and more. A punctured disc is a short circuit, and the application notes of the manufacturers say plainly that a varistor can fail as a short circuit \cite{littelfuse_an9311}. A disc stressed far above its ratings can also burst \cite{tdk_siov}; cracking was the usual end in the tests of \cite{long2025}, where the failed samples behaved almost as short circuits. A burst disc that loses its contacts is the case in which the absorber is simply no longer there.
+
+\paragraph{The semiconductors.} A power semiconductor destroyed by energy or by overvoltage loses its blocking capability: the silicon melts locally and the chip becomes a low resistance \cite{wu2013}. What happens next depends on the package. In a module with bond wires the fault current can fuse or lift the wires, and the current then goes on through an arc inside the case; with enough energy the module bursts. The tests of \cite{gekenidis1999}, in which a DC-link capacitor was discharged into wire-bonded high-voltage modules, found traces of arcing inside the modules and the ejection of material from a stored energy of about \SI{10}{\kilo\joule}. A module that has lost its wires is an open circuit: the open circuit is reached through an arc. Press-pack devices are built to stay shorted and do so for a long time, although the alloyed contact ages and can open in the end \cite{gunturi2006}.
+
+\paragraph{The breaker as a whole.} The most likely end of an overloaded breaker is therefore a short circuit: the varistor conducts for good, or the switch does. The open circuit is less likely but real: a varistor that bursts, bond wires that fuse.
+
+\subsection{What the circuit sees after a failure}
+\label{sec:after}
+
+\paragraph{Failed short.} The breaker is a small resistance. The fault current rises again towards its prospective value and something upstream must clear it. Voltages are low; the stress is current and Joule integral.
+
+\paragraph{Failed open.} The current of the inductance has no path. The voltage across the breaker rises, at a rate set by the stray capacitance ($\mathrm{d}v/\mathrm{d}t = i/C$: \SI{2}{\kilo\ampere} into \SI{20}{\nano\farad} is \SI{100}{\volt\per\micro\second}), until something breaks down: the semiconductors of the breaker in avalanche, the air, or a component next to the breaker. That component then takes what is left of the energy, at its own breakdown voltage. This is the worst case for the neighbours, and it is the case that the model is built to reproduce.
+
+A remark on the word \emph{arc}. A real arc that burns freely in air over a few centimetres has a voltage of tens to a few hundreds of volts \cite{garzon2002}, far below a source of some kilovolts: such an arc does not interrupt the current and, for the circuit, it is one more form of short circuit. The dynamic arc models of the literature, Cassie and Mayr \cite{cassie1939,mayr1943,schavemaker2000}, describe how the conductance of an arc follows the power fed to it and are made for the interruption at a current zero in AC breakers. They are not used here. In the model the \emph{arc} is a deliberate envelope: a voltage that rises at a chosen rate until the current is zero, whatever voltage that takes. It is the pessimistic side for the insulation and for the neighbours; the short circuit is the pessimistic side for the currents. A study that covers both has bracketed the real behaviour.
+
+% =============================================================
+\section{The component \texorpdfstring{\code{sscb.sscb}}{sscb.sscb}}
+\label{sec:model}
+
+\subsection{Idea}
+\label{sec:idea}
+
+The component is in \code{library\cslash foundation\cslash semiconductors\cslash +sscb} (file \code{sscb.ssc}, block of \code{sscb\_lib.slx}). It has two electrical terminals, \code{p} and \code{n}, a command input \code{G} and a measurement output \code{M}. Seen from the terminals it is one of the three branches of Figure~\ref{fig:equivalent}: a resistance $R\ped{on}$ when closed, a leakage conductance $G\ped{off}$ with a clamp in parallel when open, a resistance $R\ped{fs}$ when failed short. It works in the same way for both directions of the current. A state machine (a Simscape mode chart) chooses the branch.
+
+\begin{figure}[H]
+	\centering
+	\begin{circuitikz}[scale=0.9, transform shape, font=\small]
+		\ctikzset{bipoles/length=1.0cm}
+		% closed
+		\draw (0,0) node[left] {\code{p}} to[short, o-] (0.4,0) to[R, l=$R\ped{on}$] (2.6,0) to[short, -o] (3.0,0) node[right] {\code{n}};
+		\node[font=\footnotesize] at (1.5,-0.9) {closed};
+		% open
+		\draw (5.0,0) node[left] {\code{p}} to[short, o-] (5.5,0) coordinate (a);
+		\draw (a) -- ++(0,0.9) coordinate (a1) to[R, l=$G\ped{off}$] ++(4.4,0) coordinate (b1);
+		\draw (a) -- ++(0,-0.9) coordinate (a2) to[R, l_=$R\ped{cl}$] ++(2.0,0) to[zzD*] ++(1.2,0) to[zzD*, invert] ++(1.2,0) coordinate (b2);
+		\draw (b1) -- (b2);
+		\draw ($(b1)!0.5!(b2)$) to[short, -o] ++(0.5,0) node[right] {\code{n}};
+		\node[font=\footnotesize] at (8.9,-1.55) {level $u$};
+		\node[font=\footnotesize] at (7.7,-2.2) {open, or failed and arcing ($u$ rising)};
+		% failed short
+		\draw (12.2,0) node[left] {\code{p}} to[short, o-] (12.6,0) to[R, l=$R\ped{fs}$] (14.8,0) to[short, -o] (15.2,0) node[right] {\code{n}};
+		\node[font=\footnotesize] at (13.7,-0.9) {failed short};
+	\end{circuitikz}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[The three electrical branches of the model.]{The breaker seen from its terminals. Closed: a resistance. Open: a leakage conductance in parallel with a clamp that conducts above the level $u$ in either direction, with the dynamic resistance $R\ped{cl}$; after a failure to an open circuit the same branch is the arc, with $u$ rising, and then $G\ped{off}$ alone. Failed short: a resistance.}
+	\label{fig:equivalent}
+\end{figure}
+
+\subsection{The healthy breaker}
+\label{sec:healthy}
+
+The breaker is closed when the command is high, $G > V\ped{th}$ (a dimensionless signal, threshold 0.5), and open when it is low:
+\begin{align}
+	\text{closed:}\quad & v = R\ped{on}\,i , \label{eq:closed}\\
+	\text{open:}\quad & i = G\ped{off}\,v + i\ped{cl}, \qquad
+	i\ped{cl} = \frac{\max(v - u,\,0) + \min(v + u,\,0)}{R\ped{cl}} . \label{eq:open}
+\end{align}
+The clamp current $i\ped{cl}$ is zero while $-u < v < u$ and rises with the slope $1/R\ped{cl}$ outside (Figure~\ref{fig:characteristic}). The level of the healthy clamp is $u = k\ped{cl}V\ped{nom}$. An opening on an inductive circuit therefore has its crest at $k\ped{cl}V\ped{nom} + R\ped{cl}I_0$, whatever the current: with the defaults \SI{6000}{\volt} plus \SI{3.6}{\volt} at \SI{3600}{\ampere}. The turn-off of the semiconductor is not modelled: the voltage steps to the clamp level in the instant of the command.
+
+The energy absorbed by the clamp is a state of the component,
+\begin{equation}
+	\frac{\mathrm{d}E}{\mathrm{d}t} = v\,i\ped{cl} - \frac{E}{\tau\ped{c}} ,
+	\label{eq:E}
+\end{equation}
+with $E = 0$ at the start (the initial value can be changed in the block, for a breaker that starts warm). With $\tau\ped{c} = \infty$, the default, the absorber is adiabatic and the energies of successive openings add up; a finite $\tau\ped{c}$ lets it cool between openings.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, width=0.68\linewidth, height=6.4cm,
+			xlabel={$v/V\ped{nom}$}, ylabel={$i$ (not to scale)},
+			xmin=-3.3, xmax=3.3, ymin=-1.15, ymax=1.15, ytick=\empty,
+			xtick={-1,1,2}, extra x ticks={-2}, extra x tick style={tick label style={anchor=south, yshift=2pt}},
+			axis lines=middle, axis line style={-{Latex}},
+			xlabel style={at={(ticklabel* cs:1)}, anchor=north east, yshift=-1pt},
+			ylabel style={at={(ticklabel* cs:1)}, anchor=south},
+			legend style={at={(0.0,0.97)}, anchor=north west, font=\footnotesize, fill=white},
+			grid=none]
+			\addplot[very thick, blue!70!black] coordinates {(-2.25,-1) (-2,0) (2,0) (2.25,1)};
+			\addlegendentry{open: clamp at $\pm u$}
+			\addplot[very thick, red!70!black, dashed] coordinates {(-0.1,-1) (0.1,1)};
+			\addlegendentry{closed, failed short}
+			\addplot[thick, blue!70!black, dotted] coordinates {(2.6,0) (2.85,1)};
+			\addlegendentry{arc: level rising}
+			\addplot[thick, blue!70!black, dotted, forget plot] coordinates {(-2.6,0) (-2.85,-1)};
+			\draw[-{Latex}, thick, blue!70!black] (axis cs:2.24,0.5) -- (axis cs:2.66,0.5);
+			\node[font=\footnotesize, anchor=east] at (axis cs:2.12,0.82) {slope $1/R\ped{cl}$};
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Static characteristic of the breaker.]{Static characteristic of the breaker in its states (equations \eqref{eq:closed} and \eqref{eq:open}; the leakage $G\ped{off}$ is not visible at this scale). After a failure to an open circuit the level of the clamp moves outwards with time.}
+	\label{fig:characteristic}
+\end{figure}
+
+\subsection{Overload and failure threshold}
+\label{sec:threshold}
+
+Up to the nominal energy $E_0$ nothing changes. From $E_0$ to the failure threshold $k\ped{E}E_0$ the breaker is overloaded: the overload variable
+\begin{equation}
+	x\ped{ov} = \min\!\Bigl(\max\!\Bigl(\frac{E - E_0}{(k\ped{E}-1)\,E_0},\,0\Bigr),\,1\Bigr)
+	\label{eq:xov}
+\end{equation}
+goes from 0 to 1 and can move the clamp level,
+\begin{equation}
+	u = k\ped{cl}\,V\ped{nom}\,\bigl[1 + (k\ped{V}-1)\,x\ped{ov}\bigr] .
+	\label{eq:uh}
+\end{equation}
+With $k\ped{V} = 1$ (default) the clamp stays flat, as a MOV does. With $k\ped{V} > 1$ the level rises linearly with the energy, as a clamp in avalanche that heats up; the crest of the opening then rises to $k\ped{V}k\ped{cl}V\ped{nom}$ just before the failure. At
+\begin{equation}
+	E \ge E\ped{fail} = k\ped{E}\,E_0
+	\label{eq:fail}
+\end{equation}
+the breaker fails. The failure is final: the command has no effect afterwards. The threshold is on the energy only; a dependence on the current or on the number of operations is not modelled.
+
+\subsection{The failure modes}
+\label{sec:modes}
+
+The parameter \code{fail\_mode} chooses what the breaker becomes at the threshold.
+
+\paragraph{Arc, then open circuit (default).} The clamp is lost and the voltage of the breaker runs away. The branch is still \eqref{eq:open}, but its level is now the arc voltage: it starts from the value $u\ped{f}$ it had at the instant $t\ped{f}$ of the failure, so that the voltage is continuous, and rises at the rate $S$ (parameter \code{dvdt\_arc}),
+\begin{equation}
+	u(t) = u\ped{f} + S\,(t - t\ped{f}) ,
+	\label{eq:arc}
+\end{equation}
+for as long as current flows. The energy that the breaker dissipates in this phase is counted in a second state, $\mathrm{d}E\ped{f}/\mathrm{d}t = v\,i\ped{cl}$. When the current reaches zero the arc is out and the breaker stays open for good, with $G\ped{off}$ only. If nothing else limits the voltage, the arc must bring the current to zero alone. For a circuit without resistance
+\begin{equation}
+	\hat v \simeq V\ped{s} + \sqrt{(u\ped{f} - V\ped{s})^2 + 2\,S\,L\,I\ped{f}} ,
+	\label{eq:vpk}
+\end{equation}
+where $I\ped{f}$ is the current at the failure: tens of kilovolts in the examples of Section~\ref{sec:use}. Such a number only says that something will break down before. If an element next to the breaker limits the voltage at $V\ped{av}$, the arc lasts $(V\ped{av} - u\ped{f})/S$ and that element takes the rest of the energy. The rate $S$ decides how the energy is shared (Section~\ref{sec:share}).
+
+\paragraph{Short circuit (welded).} $v = R\ped{fs}\,i$ for good. The power $v\,i$ goes into $E\ped{f}$.
+
+\paragraph{Short circuit, then arc and open circuit.} The breaker is welded until the Joule integral of the current after the failure reaches $I^2t\ped{fs}$, the bond wires that fuse; then the arc of \eqref{eq:arc} starts from zero volts. The condition is written on the energy, $E\ped{f} \ge R\ped{fs}\,I^2t\ped{fs}$, which is the same thing.
+
+\paragraph{No failure.} The clamp goes on absorbing without limit. $E$ still shows by how much the rating was passed.
+
+\subsection{State machine and internal trip}
+\label{sec:chart}
+
+Figure~\ref{fig:chart} shows the seven modes of the mode chart and their transitions, and Table~\ref{tab:modes} the equations of each mode. The states of the healthy breaker follow the command. The failure transitions leave the open states only, because the energy grows only there, and they come before the transition that closes the breaker again.
+
+The breaker can also open by itself (parameter \code{trip}, off by default). When the absolute value of the current passes $I\ped{trip}$ the chart goes to the mode DETECT, where the breaker is still closed; after the delay $t\ped{trip}$ it opens (mode TRIPPED) and stays open even with the command high. The command must go low and high again to close it. The delay stands for the detection and turn-off time of a real breaker: with a fault that rises at \SI{6}{\ampere\per\micro\second}, \SI{10}{\micro\second} of delay add \SI{60}{\ampere} to the current that is interrupted. With \code{trip} off only the command opens the breaker.
+
+At the start of a simulation the chart is in the mode CLOSED; if the command is low the first transition moves it to OPEN at $t = 0$, before any time has passed. With a variable-step solver the transitions are located in time as events; with a fixed-step solver they are taken at the ends of the steps (Section~\ref{sec:checks}).
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}[font=\footnotesize, >=Latex, node distance=1.5cm and 2.35cm,
+		st/.style={draw, thick, rounded corners=4pt, minimum width=2.25cm, minimum height=0.95cm, align=center, fill=blue!5},
+		fl/.style={st, fill=red!8},
+		lb/.style={font=\scriptsize, align=center, fill=white, inner sep=1.5pt}]
+		\node[st] (closed) {CLOSED\\$M_1 = 0$};
+		\node[st, right=of closed] (open) {OPEN\\$M_1 = 1$};
+		\node[fl, right=of open] (arc) {ARC\\$M_1 = 3$};
+		\node[fl, right=1.35cm of arc] (fopen) {FAILED\_OPEN\\$M_1 = 4$};
+		\node[st, below=of closed] (detect) {DETECT\\$M_1 = 0$};
+		\node[st, below=of open] (tripped) {TRIPPED\\$M_1 = 2$};
+		\node[fl, below=of arc] (fshort) {FAILED\_SHORT\\$M_1 = 5$};
+		\draw[->, thick] ([yshift=5pt]closed.east) -- node[lb, above] {$G$ low} ([yshift=5pt]open.west);
+		\draw[->, thick] ([yshift=-5pt]open.west) -- node[lb, below] {$G$ high} ([yshift=-5pt]closed.east);
+		\draw[->, thick] (closed) -- node[lb, left] {trip on,\\$|i| > I\ped{trip}$} (detect);
+		\draw[->, thick] (detect) -- node[lb, below] {after $t\ped{trip}$} (tripped);
+		\draw[->, thick] (detect.north east) -- node[lb, pos=0.42, right, xshift=2pt] {$G$ low} (open.south west);
+		\draw[->, thick] (tripped) -- node[lb, right] {$G$ low} (open);
+		\draw[->, thick, red!70!black] (open) -- node[lb, above] {$E \ge k\ped{E}E_0$\\mode arc} (arc);
+		\draw[->, thick, red!70!black] (open.south east) -- node[lb, pos=0.45, right, xshift=3pt] {$E \ge k\ped{E}E_0$\\modes short} (fshort.north west);
+		\draw[->, thick, red!70!black] (tripped) -- node[lb, below] {$E \ge k\ped{E}E_0$} (fshort);
+		\draw[->, thick, red!70!black] (fshort) -- node[lb, right] {$E\ped{f} \ge R\ped{fs}I^2t\ped{fs}$\\mode short, then open} (arc);
+		\draw[->, thick, red!70!black] (arc) -- node[lb, above] {$|v| < u$} (fopen);
+		\draw[->, thick] ([yshift=0.75cm]closed.north) -- (closed.north);
+		\node[lb, anchor=south] at ([yshift=0.75cm]closed.north) {start};
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Mode chart of the component.]{Mode chart of \code{sscb.sscb}. Blue: healthy breaker; red: after the failure. $M_1$ is the state code on the output \code{M}. From TRIPPED the breaker fails as from OPEN (the transition to ARC is not drawn). The condition $|v| < u$ means that the arc carries no current any more.}
+	\label{fig:chart}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Equations of the modes.]{Equations of the modes. In every mode $\mathrm{d}E/\mathrm{d}t = p\ped{abs} - E/\tau\ped{c}$ and $\mathrm{d}E\ped{f}/\mathrm{d}t = p\ped{f}$; $u\ped{h}$ is the level \eqref{eq:uh} of the healthy clamp, $i\ped{cl}$ the clamp current of \eqref{eq:open}.}
+	\label{tab:modes}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l l l l X @{}}
+		\toprule
+		\textbf{Mode} & \textbf{Electrical law} & $p\ped{abs}$ & $p\ped{f}$ & \textbf{Level $u$ (output $M_5$)} \\
+		\midrule
+		CLOSED, DETECT & $v = R\ped{on}\,i$ & 0 & 0 & $u\ped{h}$ \\
+		OPEN, TRIPPED & $i = G\ped{off}\,v + i\ped{cl}$ & $v\,i\ped{cl}$ & 0 & $u\ped{h}$ \\
+		ARC & $i = G\ped{off}\,v + i\ped{cl}$ & 0 & $v\,i\ped{cl}$ & $u\ped{f} + S\,(t - t\ped{f})$ \\
+		FAILED\_OPEN & $i = G\ped{off}\,v$ & 0 & 0 & the last arc voltage \\
+		FAILED\_SHORT & $v = R\ped{fs}\,i$ & 0 & $v\,i$ & 0 \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Ports, parameters and outputs}
+\label{sec:parameters}
+
+Table~\ref{tab:parameters} lists the parameters with their defaults, which are those of the bench of the notes; Table~\ref{tab:outputs} the measurement vector. The command \code{G} and the output \code{M} are physical signals without unit: in a Simulink model they go through a Simulink-PS Converter and a PS-Simulink Converter. All the variables of the component ($i$, $v$, $E$, $E\ped{f}$, $u$, the state code, the powers) are also in the Simscape log, together with the active mode of the chart.
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Parameters of the component.]{Parameters of \code{sscb.sscb}, in the groups of its dialog.}
+	\label{tab:parameters}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l l X @{}}
+		\toprule
+		\textbf{Parameter} & \textbf{Default} & \textbf{Meaning} \\
+		\midrule
+		\multicolumn{3}{@{}l}{\emph{Ratings}} \\
+		\code{Vnom} & \SI{3000}{\volt} & nominal voltage $V\ped{nom}$ \\
+		\code{k\_cl} & 2 & clamp level over nominal voltage, $k\ped{cl} > 1$ \\
+		\code{E0} & \SI{20}{\kilo\joule} & nominal opening energy $E_0$ \\
+		\multicolumn{3}{@{}l}{\emph{Conduction and command}} \\
+		\code{Ron} & \SI{1.4}{\milli\ohm} & resistance of the closed breaker \\
+		\code{Goff} & \SI{1}{\micro\siemens} & conductance of the open breaker \\
+		\code{Rcl} & \SI{1}{\milli\ohm} & dynamic resistance of the clamp (and of the arc) \\
+		\code{Vth} & 0.5 & command threshold: closed when $G > V\ped{th}$ \\
+		\multicolumn{3}{@{}l}{\emph{Internal overcurrent trip}} \\
+		\code{trip} & off & on: the breaker opens by itself above \code{I\_trip} \\
+		\code{I\_trip} & \SI{5000}{\ampere} & trip current, absolute value \\
+		\code{t\_trip} & \SI{10}{\micro\second} & delay from the detection to the opening \\
+		\multicolumn{3}{@{}l}{\emph{Overload and failure}} \\
+		\code{fail\_mode} & arc, then open & what the breaker becomes at the threshold: no failure; arc, then open circuit; short circuit; short circuit, then arc and open circuit \\
+		\code{kE} & 2 & failure threshold over nominal energy, $k\ped{E} \ge 1$ \\
+		\code{kV} & 1 & clamp level at the threshold over its nominal value; with $k\ped{E} = 1$ there is no overload region and \code{kV} must stay at 1 \\
+		\code{dvdt\_arc} & \SI{100}{\volt\per\micro\second} & rate of rise $S$ of the arc voltage \\
+		\code{Rfs} & \SI{1}{\milli\ohm} & resistance of the breaker failed short \\
+		\code{I2t\_fs} & \SI{1e6}{\ampere\squared\second} & Joule integral that opens a breaker failed short (third failure mode only) \\
+		\code{tau\_c} & $\infty$ & cooling time constant of the absorber ($\infty$: adiabatic) \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Measurement output of the component.]{The output \code{M}: six values without unit (SI numbers).}
+	\label{tab:outputs}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l X @{}}
+		\toprule
+		\textbf{Element} & \textbf{Content} \\
+		\midrule
+		$M_1$ & state: 0 closed, 1 open, 2 open after an internal trip, 3 failed and arcing, 4 failed open, 5 failed short \\
+		$M_2$ & current from \code{p} to \code{n} [A] \\
+		$M_3$ & voltage from \code{p} to \code{n} [V] \\
+		$M_4$ & energy absorbed by the clamp, $E$ [J] \\
+		$M_5$ & clamp level $u$ [V]: the arc voltage while arcing, its last value when failed open, 0 when failed short \\
+		$M_6$ & energy dissipated in the breaker after the failure, $E\ped{f}$ [J] \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{What is not modelled}
+\label{sec:limits_model}
+
+The component is a functional model and leaves out, on purpose: the turn-off transient of the semiconductors and the stray inductance of the clamp loop (the voltage steps to the clamp level, without the overshoot of the commutation); the snubber; the curve of a real varistor, whose voltage depends on the current (the component \code{varistor\_mov} of this library next to an ideal switch gives that); the dependence of the failure on the current, on the temperature and on the number of operations; the physics of the arc. A breaker for one direction of the current is obtained with a diode in parallel. A stray capacitance across the breaker, when it matters, is added outside as a capacitor.
+
+% =============================================================
+\section{Using the model for the worst case of the surrounding circuit}
+\label{sec:use}
+
+The examples use the bench of the notes: a \SI{3}{\kilo\volt} source, \SI{0.8}{\ohm} and \SI{2}{\milli\henry} in series with the breaker, which is closed at $t = 0$ and opened at \SI{8}{\milli\second}, when the current is \SI{3592}{\ampere}. All the curves and numbers of this section come from the script \code{check\_sscb.py} (Section~\ref{sec:checks}), which runs the equations of the component file.
+
+A worst-case study with the component goes through these steps.
+\begin{enumerate}[nosep]
+	\item Enter the ratings of the breaker, $V\ped{nom}$, $k\ped{cl}$ and $E_0$, and run the event: an opening at the highest current, or a fault with the internal trip. If $E$ stays below $E_0$ the breaker is within its rating and the circuit sees a crest of $k\ped{cl}V\ped{nom}$ (Section~\ref{sec:nominal}).
+	\item Raise the stress (source voltage, current, inductance) or lower $E_0$ until the opening passes the threshold $k\ped{E}E_0$ (Section~\ref{sec:sweep}). With $k\ped{E} = 1$ the breaker fails as soon as its rating is passed.
+	\item Run the failure in both ways: with \code{fail\_mode} at \emph{arc, then open circuit} for the voltages and for the energy that the neighbours must take (Sections~\ref{sec:failopen} and \ref{sec:share}), and at \emph{short circuit}, or \emph{short circuit, then arc and open circuit}, for the currents and for the protection upstream (Section~\ref{sec:failshort}).
+	\item Give every neighbour that can break down its own model (an avalanche or clamp level and a way to count its energy) and read from it what it must survive.
+\end{enumerate}
+
+\subsection{The opening within the rating}
+\label{sec:nominal}
+
+With the defaults ($E_0 = \SI{20}{\kilo\joule}$) the opening is within the rating (Figure~\ref{fig:nominal}). The voltage steps to \SI{6004}{\volt}, twice the nominal voltage; the current falls to zero in \SI{1.68}{\milli\second}; the clamp absorbs \SI{16.1}{\kilo\joule}; then the breaker holds the source voltage. These are the values of equation \eqref{eq:withR}.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=3.9cm, ylabel={$v$ [\si{\kilo\volt}]}, xmin=7.5, xmax=10.5, ymin=-0.5, ymax=7.5,
+			xticklabels={}, legend pos=south east]
+			\addplot[thick, blue!70!black] table[x=t_ms, y=v_kV] {figures/nominal.dat};
+			\addlegendentry{breaker voltage}
+			\addplot[thin, gray!60!black, dashed] coordinates {(7.5,3) (10.5,3)};
+			\addlegendentry{$V\ped{nom}$}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=3.9cm, ylabel={$i$ [\si{\kilo\ampere}]}, xmin=7.5, xmax=10.5, ymin=-0.3, ymax=4.3,
+			xticklabels={}]
+			\addplot[thick, red!70!black] table[x=t_ms, y=i_kA] {figures/nominal.dat};
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=3.9cm, xlabel={$t$ [\si{\milli\second}]}, ylabel={$E$ [\si{\kilo\joule}]}, xmin=7.5, xmax=10.5, ymin=-1.5, ymax=23,
+			legend pos=south east]
+			\addplot[thick, orange!85!black] table[x=t_ms, y=E_kJ] {figures/nominal.dat};
+			\addlegendentry{energy in the clamp}
+			\addplot[thin, gray!60!black, dashed] coordinates {(7.5,20) (10.5,20)};
+			\addlegendentry{$E_0$}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Opening within the rating.]{Opening within the rating on the bench (\SI{3}{\kilo\volt}, \SI{0.8}{\ohm}, \SI{2}{\milli\henry}, opened at \SI{8}{\milli\second}): voltage and current of the breaker, energy absorbed by the clamp.}
+	\label{fig:nominal}
+\end{figure}
+
+\subsection{Raising the stress until the breaker fails}
+\label{sec:sweep}
+
+A worst-case study gives the breaker a nominal energy $E_0$ and then makes it open on more than it can take, for example by raising the source voltage. The current at the opening grows with the voltage and, since the clamp stays at $k\ped{cl}V\ped{nom}$, the factor $u/(u - V\ped{s})$ of equation \eqref{eq:energy} grows too: the energy of the opening rises faster than the square of the voltage (Figure~\ref{fig:sweep}). On the bench the opening takes $E_0 = \SI{20}{\kilo\joule}$ at \SI{3.30}{\kilo\volt}, 1.10 times the nominal voltage, and reaches the failure threshold $k\ped{E}E_0 = \SI{40}{\kilo\joule}$ at \SI{4.39}{\kilo\volt}, 1.46 times. Just below this voltage the breaker opens as usual, with more energy than its rating; just above, it fails during the opening. A source at or above the clamp level can never be opened: the current does not fall and the breaker fails in any case.
+
+The same study can be made at the nominal voltage by lowering $E_0$ (or $k\ped{E}$): the examples that follow use $E_0 = \SI{5}{\kilo\joule}$, so that the opening of Figure~\ref{fig:nominal}, \SI{16.1}{\kilo\joule}, passes the threshold of \SI{10}{\kilo\joule} after \SI{0.60}{\milli\second}, with \SI{2025}{\ampere} still flowing.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, width=0.74\linewidth, height=6.4cm,
+			xlabel={source voltage $V\ped{s}$ [\si{\kilo\volt}]}, ylabel={energy of the opening [\si{\kilo\joule}]},
+			xmin=1, xmax=5.2, ymin=0, ymax=70, legend pos=north west]
+			\addplot[thick, blue!70!black] table[x=Vs_kV, y=E_kJ] {figures/energy_vs_source.dat};
+			\addlegendentry{clamp, closed form}
+			\addplot[thick, gray!70!black, dashed] table[x=Vs_kV, y=EL_kJ] {figures/energy_vs_source.dat};
+			\addlegendentry{inductance, $\tfrac12 L I_0^2$}
+			\addplot[only marks, mark=*, mark size=2pt, orange!85!black] table[x=Vs_kV, y=E_kJ] {figures/energy_vs_source_points.dat};
+			\addlegendentry{model: $E$ at the end of the run}
+			\addplot[thin, black, dotted] coordinates {(1,20) (5.2,20)};
+			\addplot[thin, red!70!black, dotted] coordinates {(1,40) (5.2,40)};
+			\node[font=\scriptsize, anchor=south west] at (axis cs:1.05,20) {$E_0$};
+			\node[font=\scriptsize, anchor=south west, red!70!black] at (axis cs:1.05,40) {$k\ped{E}E_0$: failure};
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Energy of the opening against the source voltage.]{Energy that the opening of the bench asks of the clamp against the source voltage (breaker closed for \SI{8}{\milli\second}, clamp at \SI{6}{\kilo\volt}). The marks are runs of the model with the defaults: above \SI{4.39}{\kilo\volt} the clamp stops at $k\ped{E}E_0 = \SI{40}{\kilo\joule}$ because the breaker fails there.}
+	\label{fig:sweep}
+\end{figure}
+
+\subsection{Failure to an open circuit}
+\label{sec:failopen}
+
+Figure~\ref{fig:failopen} shows the failure with nothing next to the breaker and with an element in parallel that avalanches at $V\ped{av} = \SI{7.5}{\kilo\volt}$ with a dynamic resistance of \SI{50}{\milli\ohm} (for example a device of a neighbouring converter, or a protection). Until the failure the two runs are the opening of Figure~\ref{fig:nominal}.
+
+\emph{Alone}, the arc voltage rises at \SI{100}{\volt\per\micro\second} for \SI{247}{\micro\second} and reaches \SI{30.7}{\kilo\volt}, ten times the nominal voltage, before the current is zero; the arc dissipates \SI{4.6}{\kilo\joule}. Equation \eqref{eq:vpk} gives \SI{31.6}{\kilo\volt} without the resistance. No real circuit would let the voltage go that far: the number says that the circuit has no other path for the energy.
+
+\emph{With the element in parallel}, the voltage reaches \SI{7.5}{\kilo\volt} after \SI{15}{\micro\second}; the current moves from the breaker to the element in one more microsecond (Figure~\ref{fig:failzoom}) and the breaker is open. The voltage stays at \SI{7.6}{\kilo\volt}, above the avalanche voltage of the element by the drop on its dynamic resistance, while the element brings the current to zero. Of the energy left at the failure the element takes \SI{5.3}{\kilo\joule} and the arc \SI{0.2}{\kilo\joule}. The first number is what the element must survive: it is close to the energy \eqref{eq:withR} of an opening at \SI{7.5}{\kilo\volt} from the current of the failure.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=4.6cm, ylabel={$v$ [\si{\kilo\volt}]}, xmin=7.5, xmax=10.5, ymin=-2, ymax=34,
+			xticklabels={}, legend pos=north east]
+			\addplot[thick, blue!70!black] table[x=t_ms, y=v_kV] {figures/fail_open.dat};
+			\addlegendentry{alone}
+			\addplot[thick, green!45!black] table[x=t_ms, y=v_kV] {figures/fail_open_adj.dat};
+			\addlegendentry{with an element at \SI{7.5}{\kilo\volt}}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=4.2cm, ylabel={$i$ [\si{\kilo\ampere}]}, xmin=7.5, xmax=10.5, ymin=-0.3, ymax=4.3,
+			xticklabels={}, legend pos=north east]
+			\addplot[thick, blue!70!black] table[x=t_ms, y=i_kA] {figures/fail_open.dat};
+			\addlegendentry{breaker, alone}
+			\addplot[thick, green!45!black] table[x=t_ms, y=i_kA] {figures/fail_open_adj.dat};
+			\addlegendentry{breaker, with the element}
+			\addplot[thick, green!45!black, dashed] table[x=t_ms, y=iadj_kA] {figures/fail_open_adj.dat};
+			\addlegendentry{element}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=4.6cm, xlabel={$t$ [\si{\milli\second}]}, ylabel={energy [\si{\kilo\joule}]}, xmin=7.5, xmax=10.5, ymin=-1, ymax=19,
+			ytick={0,5,10,15}, legend pos=north east, legend columns=2]
+			\addplot[thick, orange!85!black] table[x=t_ms, y=E_kJ] {figures/fail_open.dat};
+			\addlegendentry{clamp $E$}
+			\addplot[thick, blue!70!black] table[x=t_ms, y=Ef_kJ] {figures/fail_open.dat};
+			\addlegendentry{arc $E\ped{f}$, alone}
+			\addplot[thick, green!45!black] table[x=t_ms, y=Ef_kJ] {figures/fail_open_adj.dat};
+			\addlegendentry{arc $E\ped{f}$, with the element}
+			\addplot[thin, red!70!black, dotted] coordinates {(7.5,10) (10.5,10)};
+			\addlegendentry{$k\ped{E}E_0$}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Failure to an open circuit.]{Failure to an open circuit ($E_0 = \SI{5}{\kilo\joule}$, threshold \SI{10}{\kilo\joule}, \code{dvdt\_arc} = \SI{100}{\volt\per\micro\second}), alone and with an element in parallel that avalanches at \SI{7.5}{\kilo\volt}: voltage of the breaker, currents, energies.}
+	\label{fig:failopen}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, width=0.7\linewidth, height=5.2cm, xlabel={time after the failure [\si{\micro\second}]},
+			ylabel={[\si{\kilo\volt}], [\si{\kilo\ampere}]}, xmin=-10, xmax=40, ymin=-0.5, ymax=9.5,
+			legend style={at={(0.5,0.47)}, anchor=center, font=\footnotesize, fill=white}, legend columns=4]
+			\addplot[thick, blue!70!black] table[x expr={(\thisrow{t_ms}-8.5999209)*1000}, y=v_kV] {figures/fail_open_adj_zoom.dat};
+			\addlegendentry{$v$}
+			\addplot[thick, gray!70!black, dotted] table[x expr={(\thisrow{t_ms}-8.5999209)*1000}, y=u_kV] {figures/fail_open_adj_zoom.dat};
+			\addlegendentry{level $u$}
+			\addplot[thick, red!70!black] table[x expr={(\thisrow{t_ms}-8.5999209)*1000}, y=i_kA] {figures/fail_open_adj_zoom.dat};
+			\addlegendentry{$i$ breaker}
+			\addplot[thick, green!45!black, dashed] table[x expr={(\thisrow{t_ms}-8.5999209)*1000}, y=iadj_kA] {figures/fail_open_adj_zoom.dat};
+			\addlegendentry{$i$ element}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[The instants after the failure, with an element in parallel.]{The instants after the failure with the element in parallel: the arc voltage rises from the clamp level, reaches the avalanche voltage of the element, and the current moves to the element. After the arc is out, $u$ keeps its last value and the breaker voltage is that of the element.}
+	\label{fig:failzoom}
+\end{figure}
+
+\subsection{The rate of rise of the arc voltage}
+\label{sec:share}
+
+The parameter \code{dvdt\_arc} decides how fast the breaker gives the current to the neighbours and therefore how much energy it keeps. Table~\ref{tab:share} and Figure~\ref{fig:share} show the same failure for rates from 0.3 to \SI{1000}{\volt\per\micro\second}. With a slow arc the breaker goes on absorbing most of the energy itself, as a clamp whose voltage drifts upwards; under about \SI{1}{\volt\per\micro\second} the voltage never reaches the element. With a fast arc the breaker is, in practice, an ideal opening: the element takes everything that is left, and its stress no longer depends on the rate.
+
+For the worst case of the neighbours the rate must be fast: the default \SI{100}{\volt\per\micro\second} leaves \SI{96}{\percent} of the energy to the element, and it is the rate at which a current of \SI{2}{\kilo\ampere} charges \SI{20}{\nano\farad} of stray capacitance. A slow arc with nothing in parallel is a way to model a breaker whose voltage rises above the clamp level but which still brings the current to zero by itself.
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Energy after the failure against the rate of rise of the arc voltage.]{The failure of Figure~\ref{fig:failopen} with the element at \SI{7.5}{\kilo\volt} in parallel, against the rate of rise of the arc voltage: duration of the arc, energy in the arc and in the element, peak voltage.}
+	\label{tab:share}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabular}{@{} S[table-format=4.1] S[table-format=4.1] S[table-format=1.2] S[table-format=1.2] S[table-format=3.0] S[table-format=1.2] @{}}
+		\toprule
+		{\textbf{\code{dvdt\_arc}}} & {\textbf{arc}} & {\textbf{arc $E\ped{f}$}} & {\textbf{element}} & {\textbf{share of the}} & {\textbf{peak}} \\
+		{[\si{\volt\per\micro\second}]} & {[\si{\micro\second}]} & {[\si{\kilo\joule}]} & {[\si{\kilo\joule}]} & {\textbf{element} [\si{\percent}]} & {[\si{\kilo\volt}]} \\
+		\midrule
+		0.3 & 1032.8 & 6.02 & 0.00 & 0 & 6.31 \\
+		1 & 949.6 & 5.91 & 0.00 & 0 & 6.95 \\
+		3 & 512.8 & 4.77 & 0.94 & 16 & 7.54 \\
+		10 & 158.0 & 1.90 & 3.68 & 66 & 7.58 \\
+		30 & 53.1 & 0.68 & 4.86 & 88 & 7.59 \\
+		100 & 16.0 & 0.21 & 5.32 & 96 & 7.60 \\
+		300 & 5.3 & 0.07 & 5.45 & 99 & 7.60 \\
+		1000 & 1.6 & 0.02 & 5.50 & 100 & 7.60 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{semilogxaxis}[sscbaxis, width=0.7\linewidth, height=5.4cm,
+			xlabel={\code{dvdt\_arc} [\si{\volt\per\micro\second}]}, ylabel={energy after the failure [\si{\kilo\joule}]},
+			xmin=0.3, xmax=1000, ymin=0, ymax=7, legend pos=north east, legend style={at={(0.97,0.6)}, anchor=east}]
+			\addplot[thick, mark=*, mark size=1.8pt, blue!70!black] table[x=dvdt, y=Ef_kJ] {figures/share.dat};
+			\addlegendentry{arc of the breaker, $E\ped{f}$}
+			\addplot[thick, mark=square*, mark size=1.8pt, green!45!black] table[x=dvdt, y=Eadj_kJ] {figures/share.dat};
+			\addlegendentry{element in parallel}
+		\end{semilogxaxis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Sharing of the energy against the rate of rise of the arc voltage.]{Energy dissipated after the failure in the arc of the breaker and in the element in parallel, against the rate of rise of the arc voltage (Table~\ref{tab:share}).}
+	\label{fig:share}
+\end{figure}
+
+\subsection{Failure to a short circuit}
+\label{sec:failshort}
+
+With \code{fail\_mode} at \emph{short circuit} the breaker becomes \SI{1}{\milli\ohm} at the threshold (Figure~\ref{fig:failshort}): the voltage falls from the clamp level to a few volts, and the current, which had fallen to \SI{2025}{\ampere}, rises again towards $V\ped{s}/(R + R\ped{fs}) = \SI{3745}{\ampere}$ with the time constant of the circuit. Nothing in the model stops it: the protection upstream must.
+
+With \emph{short circuit, then arc and open circuit} the welded breaker opens when the Joule integral reaches $I^2t\ped{fs}$. In the figure $I^2t\ped{fs} = \SI{1e5}{\ampere\squared\second}$ is reached \SI{9.1}{\milli\second} after the failure, with the current back at \SI{3.7}{\kilo\ampere}; the arc then starts from zero volts and must bring to zero a larger current than in Section~\ref{sec:failopen}: alone it takes \SI{395}{\micro\second} and \SI{39.5}{\kilo\volt}. This is the most severe sequence for an element next to the breaker, because the current to interrupt is the full fault current and the clamp of the breaker has taken no part of the energy of this second opening.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=4.4cm, ylabel={$i$ [\si{\kilo\ampere}]}, xmin=7.5, xmax=20, ymin=-0.3, ymax=4.6,
+			xticklabels={}, legend pos=south east]
+			\addplot[thick, red!70!black] table[x=t_ms, y=i_kA] {figures/fail_short.dat};
+			\addlegendentry{short circuit}
+			\addplot[thick, blue!70!black, dashed] table[x=t_ms, y=i_kA] {figures/fail_short_open.dat};
+			\addlegendentry{short circuit, then open}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, height=4.4cm, xlabel={$t$ [\si{\milli\second}]}, ylabel={$v$ [\si{\kilo\volt}]}, xmin=7.5, xmax=20, ymin=-3, ymax=43,
+			legend pos=north west]
+			\addplot[thick, red!70!black] table[x=t_ms, y=v_kV] {figures/fail_short.dat};
+			\addlegendentry{short circuit}
+			\addplot[thick, blue!70!black, dashed] table[x=t_ms, y=v_kV] {figures/fail_short_open.dat};
+			\addlegendentry{short circuit, then open}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Failure to a short circuit.]{Failure to a short circuit ($E_0 = \SI{5}{\kilo\joule}$): the breaker welds \SI{0.6}{\milli\second} after the opening and the current rises again. Dashed: the welded breaker opens when the Joule integral reaches \SI{1e5}{\ampere\squared\second}, with nothing in parallel.}
+	\label{fig:failshort}
+\end{figure}
+
+\subsection{A clamp level that rises with the overload}
+\label{sec:rising}
+
+With $k\ped{V} = 1.25$ the level of the clamp rises from \SI{6}{\kilo\volt} at $E_0$ to \SI{7.5}{\kilo\volt} at the threshold (Figure~\ref{fig:rising}). The opening is faster in the overload region, the power in the clamp is higher, and the threshold is reached earlier: \SI{0.562}{\milli\second} after the opening instead of \SI{0.600}{\milli\second}. The arc then starts from \SI{7.5}{\kilo\volt}. With an element at \SI{7.5}{\kilo\volt} in parallel, this element would already conduct before the failure: a clamp that drifts upwards hands part of the energy over without failing.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[sscbaxis, width=0.74\linewidth, height=5.2cm, xlabel={$t$ [\si{\milli\second}]}, ylabel={$v$ [\si{\kilo\volt}]},
+			xmin=7.9, xmax=8.75, ymin=0, ymax=13, legend pos=north west]
+			\addplot[thick, blue!70!black] table[x=t_ms, y=v_kV] {figures/fail_open.dat};
+			\addlegendentry{$k\ped{V} = 1$: flat clamp}
+			\addplot[thick, orange!85!black] table[x=t_ms, y=v_kV] {figures/rising.dat};
+			\addlegendentry{$k\ped{V} = 1.25$}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Clamp level rising with the overload.]{Voltage of the breaker with a flat clamp and with a clamp level that rises in the overload region ($E_0 = \SI{5}{\kilo\joule}$, $k\ped{E} = 2$): from \SI{5}{\kilo\joule} the level goes up, and the failure, where the arc voltage starts to run, comes earlier.}
+	\label{fig:rising}
+\end{figure}
+
+% =============================================================
+\section{Checks}
+\label{sec:checks}
+
+\paragraph{Python.} The script \code{check\_sscb.py} does not contain the equations of the model: it reads the parameters, the intermediates, the equations of each mode, the entry actions and the transitions from \code{sscb.ssc} and evaluates them as written. Only the circuit around the breaker (source, resistance, inductance and, when asked, the element in parallel) is written in the script. The integration is implicit (the circuit is stiff when the breaker blocks) and the instants of the transitions are located inside the step. The script makes 118 checks, all passed:
+\begin{itemize}[nosep]
+	\item the structure of the file: the same equations in the same order in every mode, as the mode charts require, the dialog that lists every parameter, the breaker that never gives power back in any mode;
+	\item the opening against the closed forms of Section~\ref{sec:opening}, with the leakage and the clamp resistance included: current, crest, clearing time and energy agree to seven digits; the clamp factors 1.5, 2 and 2.5;
+	\item the instant of the failure, the duration of the arc, its last voltage and its energy against the closed form of a circuit on a voltage ramp; the welded breaker; the Joule integral; the rising clamp; the sharing of Table~\ref{tab:share};
+	\item the internal trip and the cooling of the absorber;
+	\item the sweep of the source voltage of Section~\ref{sec:sweep}: the breaker fails just above the voltage given by the closed form and not just below;
+	\item the energy balance of every run (source = resistance + inductance + breaker + element), closed to better than $10^{-8}$.
+\end{itemize}
+
+\paragraph{Simscape.} The function \code{sscb.test\_sscb} builds the same circuits in a Simulink model with the component, runs them and compares the results with the values of the script: 14 cases and 61 checks (the opening in both polarities, a start with the command low, the failure modes with and without the element in parallel, the rising clamp, the source just below and just above the failure voltage, the internal trip, the cooling and two openings in a row). It was run with MATLAB R2026b in three ways; Table~\ref{tab:simscape} lists the main values.
+\begin{itemize}[nosep]
+	\item \emph{Variable step} (\code{ode15s}, relative tolerance $10^{-6}$): the 61 checks pass with a tolerance of \SI{0.2}{\percent}, and the values agree with those of the script to five or six digits.
+	\item \emph{Fixed step of \SI{1}{\micro\second}} with the Simscape local solver (backward Euler, fixed cost), which is the setting of the benches of this library; the call is \code{sscb.test\_sscb([], 1e-6)}. The 61 checks pass with a tolerance of \SI{2}{\percent}. The instants move by some microseconds and the energies of the openings by about \SI{0.1}{\percent}; the peak voltage of an arc with nothing in parallel is \SIrange{0.3}{1.1}{\percent} lower, and the energy of the short arc before the current moves to the element \SI{3}{\percent} lower.
+	\item \emph{Fixed step of \SI{12.5}{\micro\second}}: no solver error and the right final state in every case, but 8 checks out of 61 are outside the tolerance of \SI{2}{\percent}, all of them on peak voltages and energies after a failure.
+\end{itemize}
+With a fixed step the transitions of the mode chart are taken at the ends of the steps. An instant is then known within a step, the delay of the internal trip becomes a whole number of steps, and during the arc the level moves by $S\,h$ per step: \SI{100}{\volt} at \SI{1}{\micro\second} with the default rate, \SI{1.25}{\kilo\volt} at \SI{12.5}{\micro\second}. The failure is also seen a little late, when the current has fallen further, so the voltages and energies after the failure come out too low: at \SI{12.5}{\micro\second} the peak voltage of an arc alone by \SIrange{2}{13}{\percent} and the energy of the element in parallel by \SI{3.4}{\percent}. The voltage with the element in parallel does not move, because the element sets it. For a failure study the step should be of a few microseconds at most; with a longer step keep a margin on these numbers.
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The script against Simscape.]{Main values of the cases of \code{sscb.test\_sscb}: the script \code{check\_sscb.py}, Simscape with a variable step, and Simscape with the local solver at a fixed step of 1 and \SI{12.5}{\micro\second} (MATLAB R2026b).}
+	\label{tab:simscape}
+	\footnotesize
+	\setlength{\tabcolsep}{4.5pt}
+	\begin{tabular}{@{} l l r r r r @{}}
+		\toprule
+		 & & & \multicolumn{3}{c}{\textbf{Simscape}} \\
+		\cmidrule(l){4-6}
+		\textbf{Case} & \textbf{Quantity} & \textbf{Script} & \textbf{variable step} & \textbf{\SI{1}{\micro\second}} & \textbf{\SI{12.5}{\micro\second}} \\
+		\midrule
+		opening in the rating & current at the opening [A] & 3591.71 & 3591.71 & 3591.61 & 3590.49 \\
+		 & clearing time [ms] & 1.67897 & 1.67897 & 1.679 & 1.6875 \\
+		 & energy in the clamp [J] & 16084.7 & 16084.7 & 16076.5 & 15981.6 \\
+		\addlinespace[3pt]
+		open circuit, alone & failure after the opening [ms] & 0.599921 & 0.599921 & 0.602 & 0.625 \\
+		 & duration of the arc [ms] & 0.247361 & 0.247361 & 0.247 & 0.250 \\
+		 & peak voltage [V] & 30736.2 & 30736.1 & 30600 & 29750 \\
+		 & energy in the arc [J] & 4647.46 & 4647.46 & 4615.92 & 4271.40 \\
+		\addlinespace[3pt]
+		open circuit, with element & duration of the arc [\si{\micro\second}] & 15.9907 & 15.9907 & 16 & 25 \\
+		 & peak voltage [V] & 7599.07 & 7599.07 & 7598.94 & 7596.17 \\
+		 & energy in the arc [J] & 210.297 & 210.297 & 203.860 & 177.838 \\
+		 & energy in the element [J] & 5316.97 & 5316.97 & 5305.21 & 5135.36 \\
+		\addlinespace[3pt]
+		short circuit & current at \SI{20}{\milli\second} [A] & 3727.42 & 3727.42 & 3727.37 & 3726.84 \\
+		\addlinespace[3pt]
+		short circuit, then open & welded for [ms] & 9.09985 & 9.09985 & 9.103 & 9.1375 \\
+		 & peak voltage [V] & 39522.3 & 39522.3 & 39400 & 38750 \\
+		\addlinespace[3pt]
+		rising clamp & failure after the opening [ms] & 0.562262 & 0.562263 & 0.564 & 0.5875 \\
+		\addlinespace[3pt]
+		source just below & energy in the clamp [J] & 39488.0 & 39488.0 & 39478.7 & 39371.7 \\
+		source just above & failure after the opening [ms] & 2.78658 & 2.78658 & 2.792 & 2.8625 \\
+		 & peak voltage [V] & 16889.8 & 16889.7 & 16700 & 14750 \\
+		\addlinespace[3pt]
+		internal trip & opening [ms] & 0.922848 & 0.922848 & 0.924 & 0.950 \\
+		 & peak current [A] & 5049.81 & 5049.81 & 5050.10 & 5116.72 \\
+		\addlinespace[3pt]
+		two openings & energy in the clamp [J] & 32169.5 & 32169.5 & 32152.9 & 31963.1 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+% =============================================================
+\section{Limits and open points}
+\label{sec:open}
+
+\begin{itemize}[nosep]
+	\item The failure threshold is a number chosen by the user. The literature supports a margin of two to three on the rated single-pulse energy of a varistor (Section~\ref{sec:absorber}), but the real threshold of a given breaker depends on its absorber, on the current and on its history. For a worst case the threshold is a parameter to sweep, not a result.
+	\item The open circuit after an arc is an envelope, not a prediction: a real breaker would most likely end as a short circuit (Section~\ref{sec:failure}). The peak voltages computed without anything in parallel have no physical meaning beyond the statement that the energy has no path.
+	\item The model has no stray capacitance and no commutation inductance: the first microseconds of the opening (overshoot, rate of rise of the voltage) are not represented. When they matter, a capacitor across the breaker and an inductance in series with it can be added outside, or a device-level model can be used for the switch (\code{igbt\_dyn} with \code{tvs\_clamp} and \code{varistor\_mov} of this library \cite{clamp_note}).
+	\item The nominal energy is compared with the energy absorbed since the start of the simulation (minus the cooling, if any). The rating of a real absorber for repeated operations is lower than for a single one, and its ageing is not modelled; the note \cite{dump_note} treats the repeated duty of the varistor bank of the bench.
+\end{itemize}
+
+\end{onehalfspace}
+
+% =============================================================
+\begin{thebibliography}{99}
+	\setlength{\itemsep}{2pt}
+	\bibitem{dump_note} D.~Bagnara, \emph{Dump-resistor energy extraction for a high-current solid-state switch: an alternative to repetitive MOV clamping for million-cycle test-bench duty}, pwr-control note, \code{repositories-documentation\cslash research\cslash power\_electronics\cslash dump\_resistor\_energy\_extraction}.
+	\bibitem{crowbar_note} pwr-control, \emph{Bidirectional self-triggered thyristor crowbar: bypass protection of a low-impedance element in the 3~kV / 3600~A bench}, \code{library\cslash documentation\cslash crowbar\_bidir}, \url{https://github.com/pwr-control/library}.
+	\bibitem{clamp_note} pwr-control, \emph{Active clamping of high-voltage IGBTs: theory, design for a 6.5~kV / 1000~A module and a Simscape TVS model}, \code{library\cslash documentation\cslash active\_clamping\_5sna1000g650300}, \url{https://github.com/pwr-control/library}.
+	\bibitem{rodrigues2021} R.~Rodrigues, Y.~Du, A.~Antoniazzi, and P.~Cairoli, ``A review of solid-state circuit breakers,'' \emph{IEEE Trans. Power Electron.}, vol.~36, no.~1, pp.~364--377, Jan. 2021, doi: 10.1109/TPEL.2020.3003358.
+	\bibitem{gregis2024} G.~Gregis, L.~Piegari, L.~Raciti, and T.~Masper, ``A review of voltage-clamping methods for solid-state circuit breakers,'' \emph{IEEE Open J. Power Electron.}, vol.~5, pp.~873--890, 2024, doi: 10.1109/OJPEL.2024.3411110.
+	\bibitem{callavik2012} M.~Callavik, A.~Blomberg, J.~H\"afner, and B.~Jacobson, ``Break-through! ABB's hybrid HVDC breaker, an innovation breakthrough enabling reliable HVDC grids,'' \emph{ABB Review}, no.~2, pp.~6--13, 2013.
+	\bibitem{iec60947_10} IEC 60947-10:2026, \emph{Low-voltage switchgear and controlgear -- Part 10: Semiconductor circuit-breakers}, Ed.~1.0, International Electrotechnical Commission, 2026.
+	\bibitem{xu2023} Xu \emph{et al.}, ``The analysis, design, and optimization of an electronic MOV circuit for the solid-state circuit breaker applications,'' in \emph{Proc. IEEE Energy Convers. Congr. Expo. (ECCE)}, 2023, doi: 10.1109/ECCE53617.2023.10362174.
+	\bibitem{tdk_siov} TDK Electronics, \emph{SIOV metal oxide varistors: General technical information}, data book chapter, 2026.
+	\bibitem{long2025} C.~Long, Y.~Bai, Y.~Wu \emph{et al.}, ``Study on the impulse aging and failure characteristics of metal oxide varistors under direct current interruption conditions,'' \emph{J. Xi'an Jiaotong Univ.}, vol.~59, no.~9, pp.~53--64, 2025, doi: 10.7652/xjtuxb202509006 (in Chinese).
+	\bibitem{ringler1997} K.~G. Ringler, P.~Kirkby, C.~C. Erven, M.~V. Lat, and T.~A. Malkiewicz, ``The energy absorption capability and time-to-failure of varistors used in station-class metal-oxide surge arresters,'' \emph{IEEE Trans. Power Del.}, vol.~12, no.~1, Jan. 1997, doi: 10.1109/61.568242.
+	\bibitem{lutz2018} J.~Lutz, H.~Schlangenotto, U.~Scheuermann, and R.~De~Doncker, \emph{Semiconductor Power Devices: Physics, Characteristics, Reliability}, 2nd~ed. Springer, 2018.
+	\bibitem{eda1984} K.~Eda, ``Destruction mechanism of ZnO varistors due to high currents,'' \emph{J. Appl. Phys.}, vol.~56, no.~10, pp.~2948--2955, 1984, doi: 10.1063/1.333836.
+	\bibitem{bartkowiak1999} M.~Bartkowiak, M.~G. Comber, and G.~D. Mahan, ``Failure modes and energy absorption capability of ZnO varistors,'' \emph{IEEE Trans. Power Del.}, vol.~14, no.~1, pp.~152--162, Jan. 1999.
+	\bibitem{littelfuse_an9311} Littelfuse, \emph{The ABCs of MOVs}, Application Note AN9311.6, 1999.
+	\bibitem{wu2013} R.~Wu, F.~Blaabjerg, H.~Wang, M.~Liserre, and F.~Iannuzzo, ``Catastrophic failure and fault-tolerant design of IGBT power electronic converters -- an overview,'' in \emph{Proc. 39th Annu. Conf. IEEE Ind. Electron. Soc. (IECON)}, 2013, pp.~507--513, doi: 10.1109/IECON.2013.6699187.
+	\bibitem{gekenidis1999} S.~Gekenidis, E.~Ramezani, and H.~Zeller, ``Explosion tests on IGBT high voltage modules,'' in \emph{Proc. 11th Int. Symp. Power Semicond. Devices and ICs (ISPSD)}, Toronto, 1999, pp.~129--132, doi: 10.1109/ISPSD.1999.764079.
+	\bibitem{gunturi2006} S.~Gunturi and D.~Schneider, ``On the operation of a press pack IGBT module under short circuit conditions,'' \emph{IEEE Trans. Adv. Packag.}, vol.~29, no.~3, pp.~433--440, Aug. 2006, doi: 10.1109/TADVP.2006.875090.
+	\bibitem{garzon2002} R.~D. Garzon, \emph{High Voltage Circuit Breakers: Design and Applications}, 2nd~ed. Marcel Dekker, 2002.
+	\bibitem{cassie1939} A.~M. Cassie, ``Arc rupture and circuit severity: a new theory,'' CIGRE Report~102, Paris, 1939.
+	\bibitem{mayr1943} O.~Mayr, ``Beitr\"age zur Theorie des statischen und des dynamischen Lichtbogens,'' \emph{Archiv f\"ur Elektrotechnik}, vol.~37, no.~12, pp.~588--608, 1943.
+	\bibitem{schavemaker2000} P.~H. Schavemaker and L.~van~der~Sluis, ``An improved Mayr-type arc model based on current-zero measurements,'' \emph{IEEE Trans. Power Del.}, vol.~15, no.~2, pp.~580--584, Apr. 2000.
+\end{thebibliography}
+
+\end{document}

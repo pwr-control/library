@@ -64,6 +64,16 @@ with thermal ports** (losses and temperatures, no transient).
 - **`tvs_clamp`** — Bidirectional TVS stack (N series × M parallel) for IGBT active clamping:
   symmetric avalanche with an algebraic smooth knee, dynamic resistance, leakage and junction
   capacitance. Device temperature is a parameter, no self-heating. Defaults: 1.5KE440CA.
+- **`sscb`** — Solid-state circuit breaker seen from its terminals, for worst-case studies of the
+  circuit around it. Entered with the nominal voltage `Vnom` and the nominal opening energy `E0`:
+  it opens on the command `G` (or on its own overcurrent trip) with a flat clamp at `k_cl`·`Vnom`
+  (default 2), counts the energy absorbed by the clamp and, at `kE`·`E0`, fails in the way chosen
+  with `fail_mode`: an arc whose voltage runs away until the current is zero (so above the
+  avalanche of whatever is next to the breaker) and then an open circuit; a short circuit; a short
+  circuit and then the arc; or no failure. The output `M` gives the state, current, voltage,
+  energies and clamp level. `check_sscb.py` reads the equations from the file and checks them
+  against closed forms; `test_sscb.m` runs the same cases in Simscape, also with the fixed-step
+  local solver. Defaults: the 3 kV / 3600 A bench. Note in `documentation/sscb`.
 
 ## `pwr_electronics`
 

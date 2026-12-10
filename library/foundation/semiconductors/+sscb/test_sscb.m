@@ -6,7 +6,9 @@ function nfail = test_sscb(tol, h)
 %   nfail = sscb.test_sscb([], h)     the same cases with a fixed step h [s], for example 1e-6: Simscape
 %                                     local solver, backward Euler, fixed cost with 5 nonlinear and 2 mode
 %                                     iterations, as in the benches of this library. Default tolerance
-%                                     2e-2, and the instants may move by three steps
+%                                     2e-2, and the instants may move by three steps: it fits a step of
+%                                     1 us (with 12.5 us the peak voltages and the energies of the arc
+%                                     are a few per cent lower and some checks fail)
 %
 %   For each case a model is built in memory with a Simscape Component block on the source file, so no
 %   ssc_build is needed: a DC source, a resistor and an inductor in series with the breaker, the command
@@ -189,7 +191,8 @@ function nfail = test_sscb(tol, h)
         t3 = t_state(r, 3);
         t4 = t_state(r, 4);
         nfail = nfail + chk('failure: time after the opening [ms]', (t3 - t_open)*1e3, x.tf*1e3, tol*x.tf*1e3 + dt);
-        nfail = nfail + chk('clamp level just before the failure [V]', at(r, r.u, t3 - 1e-7), 7500, 10);
+        % with a fixed step the log has no sample between two steps: the level is read one step before
+        nfail = nfail + chk('clamp level just before the failure [V]', at(r, r.u, t3 - max(1e-7, h)), 7500, 10);
         nfail = nfail + chk('arc: duration [ms]', (t4 - t3)*1e3, x.tarc*1e3, tol*x.tarc*1e3 + dt);
         nfail = nfail + chk('peak voltage [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the arc E_f [J]', r.Ef(end), x.Ef, tol*x.Ef);
