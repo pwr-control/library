@@ -40,6 +40,18 @@ function nfail = test_sscb(tol, h)
 %   energy comes out low by about h*V*I/2, I being the current at the start. The checks of those
 %   energies allow h*V*I on top of the relative tolerance (0.6 % of the energy of a failed opening at
 %   1 us, 8 % at 12.5 us).
+%
+%   How the log is read:
+%   - the instant at which a current reaches zero is the first logged instant after the last one at
+%     which it is above 1 mA. With a variable step that is the event located by the solver, while the
+%     last instant above the threshold is an ordinary step before it (up to 10 us); with a fixed step
+%     it is the end of the step in which the current reaches zero;
+%   - the reverse voltage on D3 is read at the instant of the crest of the breaker voltage and not as
+%     the minimum of the run. At t6 the source E2 falls to zero as an ideal step while the reactor
+%     carries the leakage current of the open breaker (2 mA): with a variable step the load side goes
+%     to -2 kV for a few nanoseconds (Ltun*Goff = 2 ns), with 4 nJ behind it;
+%   - the current at a failure is the one of the last logged instant before the state becomes 2: with
+%     a fixed step the first instant in that state is already one step without MOV.
 
     if nargin < 2 || isempty(h)
         h = 0;                        % 0: variable step
@@ -84,7 +96,7 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('current at the opening [A]', at(r, r.i, t_open), x.I0, tol*x.I0);
         nfail = nfail + chk('crest voltage [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('crest voltage over Vnom (k_cl = 1.8)', max(r.v)/2000, 1.8, 5e-3);
-        nfail = nfail + chk('clearing time [ms]', (t_last(r, r.imov > 1e-3) - t_open)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('clearing time [ms]', (t_end(r, r.imov > 1e-3) - t_open)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
         nfail = nfail + chk('energy absorbed by the MOV, E [J]', r.E(end), x.E, tol*x.E);
         nfail = nfail + chk('voltage once the current is zero = source [V]', at(r, r.v, 25e-3), Vs, 0.1);
@@ -122,7 +134,7 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('peak voltage = k_ov*Vnom + R_ov*I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the breaker without MOV, E_ov [J]', r.Eov(end), x.Eov, tol*x.Eov + h*x.vpk*I0);
         nfail = nfail + chk('energy taken by the MOV before it opens, E [J]', r.E(end), 0, 1 + 2*h*ref.alone.vpk*I0);
-        nfail = nfail + chk('current at zero after [ms]', (t_last(r, r.iov > 1e-3) - t_open)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('current at zero after [ms]', (t_end(r, r.iov > 1e-3) - t_open)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
         nfail = nfail + chk('commanded closed again: current at the end, leakage [A]', r.i(end), x.i_end, 1e-5);
         nfail = nfail + chk('commanded closed again: state at the end (2 = MOV failed)', r.st(end), x.st, 0);
@@ -146,11 +158,11 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('conduction phase: current through D2, into E2 [A]', at(r, r.iD2, tm), 0, 1e-3);
         nfail = nfail + chk('current at the opening I0 [A]', at(r, r.i, t5), x.I0, tol*x.I0);
         nfail = nfail + chk('crest of the opening [V]', max(r.v), x.vpk, tol*x.vpk);
-        nfail = nfail + chk('clearing time [ms]', (t_last(r, r.imov > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('clearing time [ms]', (t_end(r, r.imov > 1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
         nfail = nfail + chk('energy absorbed by the MOV, E [J]', r.E(end), x.E, tol*x.E);
         nfail = nfail + chk('breaker voltage after the opening = E2 - Vfd [V]', at(r, r.v, 38.5e-3), 1999, 0.5);
-        nfail = nfail + chk('reverse voltage on D3 at the crest [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('reverse voltage on D3 at the crest [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);
         nfail = nfail + chk('state at the end (1 = open)', r.st(end), x.st, 0);
         nfail = nfail + chk('energy after a failure, E_ov [J]', r.Eov(end), 0, 1e-9);
         m_end = [r.st(end) r.i(end) r.v(end) r.E(end) r.Eov(end)];
@@ -171,9 +183,9 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('peak voltage = k_ov*Vnom + R_ov*I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the breaker without MOV, E_ov [J]', r.Eov(end), x.Eov, tol*x.Eov + h*x.vpk*I0);
         nfail = nfail + chk('energy taken by the MOV before it opens, E [J]', r.E(end), 0, 1 + 2*h*ref.normal.vpk*I0);
-        nfail = nfail + chk('current at zero after [ms]', (t_last(r, r.iov > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('current at zero after [ms]', (t_end(r, r.iov > 1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
-        nfail = nfail + chk('reverse voltage on D3 [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('reverse voltage on D3 [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);
         nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
     catch ME
         nfail = nfail + failed(ME);
@@ -185,8 +197,8 @@ function nfail = test_sscb(tol, h)
         x = ref.fail_mid;
         tf = t_state(r, 2);
         nfail = nfail + chk('failure after the opening [ms]', (tf - t5)*1e3, x.tf*1e3, (tol*x.tf + dt)*1e3);
-        % the current falls by about 1.5 A/us while the MOV conducts
-        nfail = nfail + chk('current at the failure [A]', at(r, r.i, tf), x.i_f, tol*x.i_f + 3*h*1.5e6);
+        % read one instant before the failure; the current falls by about 1.5 A/us while the MOV conducts
+        nfail = nfail + chk('current at the failure [A]', before_state(r, r.i, 2), x.i_f, tol*x.i_f + 3*h*1.5e6);
         nfail = nfail + chk('peak voltage [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the MOV, E [J]', r.E(end), x.E, tol*x.E + 2*h*ref.normal.vpk*x.i_f);
         nfail = nfail + chk('energy in the breaker without MOV, E_ov [J]', r.Eov(end), x.Eov, tol*x.Eov + h*x.vpk*x.i_f);
@@ -202,9 +214,9 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('peak breaker voltage = E2 - Vfd + clamp [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the clamp [J]', r.Ecl(end), x.Ecl, tol*x.Ecl + h*x.vD3*I0);
         nfail = nfail + chk('energy in the breaker, E_ov [J]', r.Eov(end), 0, 1e-3);
-        nfail = nfail + chk('reactor current at zero after [ms]', (t_last(r, r.icl < -1e-3) - t5)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('reactor current at zero after [ms]', (t_end(r, r.icl < -1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
-        nfail = nfail + chk('reverse voltage on D3 = clamp [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('reverse voltage on D3 = clamp [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);
         nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
     catch ME
         nfail = nfail + failed(ME);
@@ -217,9 +229,9 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('peak breaker voltage: the backup MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the backup MOV [J]', r.Ebk(end), x.Ep, tol*x.Ep + h*x.vpk*I0);
         nfail = nfail + chk('energy in the breaker, E_ov [J]', r.Eov(end), 0, 1e-3);
-        nfail = nfail + chk('current at zero after [ms]', (t_last(r, r.ibk > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('current at zero after [ms]', (t_end(r, r.ibk > 1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
-        nfail = nfail + chk('reverse voltage on D3 [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('reverse voltage on D3 [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);
         nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
     catch ME
         nfail = nfail + failed(ME);
@@ -232,9 +244,9 @@ function nfail = test_sscb(tol, h)
         nfail = nfail + chk('peak breaker voltage = E2 - Vfd + MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the MOV across the load [J]', r.Efw(end), x.Ep, tol*x.Ep + h*x.vD3*I0);
         nfail = nfail + chk('energy in the breaker, E_ov [J]', r.Eov(end), 0, 1e-3);
-        nfail = nfail + chk('reactor current at zero after [ms]', (t_last(r, r.ifw > 1e-3) - t5)*1e3, x.tclear*1e3, ...
+        nfail = nfail + chk('reactor current at zero after [ms]', (t_end(r, r.ifw > 1e-3) - t5)*1e3, x.tclear*1e3, ...
             (tol*x.tclear + dt)*1e3);
-        nfail = nfail + chk('reverse voltage on D3 = MOV - Vfd [V]', -min(r.vD3), x.vD3, tol*x.vD3);
+        nfail = nfail + chk('reverse voltage on D3 = MOV - Vfd [V]', -at_crest(r, r.vD3), x.vD3, tol*x.vD3);
         nfail = nfail + chk('state at the end (2 = MOV failed)', r.st(end), x.st, 0);
     catch ME
         nfail = nfail + failed(ME);
@@ -516,13 +528,31 @@ function t = t_state(r, code)
     end
 end
 
-function t = t_last(r, mask)
-%T_LAST  Last instant at which mask is true (NaN when it never is).
+function t = t_end(r, mask)
+%T_END  Instant at which mask stops being true for the last time: the first logged instant after the last
+%   one at which it is true (NaN when it never is; the last instant of the run when it is still true there).
     k = find(mask, 1, 'last');
     if isempty(k)
         t = NaN;
     else
-        t = r.t(k);
+        t = r.t(min(k + 1, numel(r.t)));
+    end
+end
+
+function y = at_crest(r, x)
+%AT_CREST  Value of the logged variable x at the instant of the largest breaker voltage.
+    [~, k] = max(abs(r.v));
+    y = x(k);
+end
+
+function y = before_state(r, x, code)
+%BEFORE_STATE  Value of the logged variable x at the last instant before the state becomes code for the
+%   first time (NaN when it never does, or when it is code from the start).
+    k = find(r.st == code, 1);
+    if isempty(k) || k < 2
+        y = NaN;
+    else
+        y = x(k - 1);
     end
 end
 

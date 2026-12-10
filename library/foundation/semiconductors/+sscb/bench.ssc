@@ -101,8 +101,8 @@ component bench
   components (ExternalAccess = observe)
     seq  = sscb.sequence(I1 = I1, E2 = E2, t0 = t0, t1 = t1, t1e = t1e, t2 = t2, t3 = t3, ...
                t4 = t4, t5 = t5, t6 = t6, t7 = t7);
-    isrc = foundation.electrical.sources.controlled_current_source;
-    esrc = foundation.electrical.sources.controlled_voltage_source;
+    isrc = foundation.electrical.sources.controlled_current;
+    esrc = foundation.electrical.sources.controlled_voltage;
     S1   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
                Threshold = {0.5, '1'});
     S2   = foundation.electrical.elements.controlled_switch(R_closed = Rsw, G_open = Gleak, ...
@@ -135,9 +135,10 @@ component bench
     connect(seq.e2, esrc.vT);
     connect(brk.M, M);
     % return rail
-    connect(N, isrc.p, esrc.n, D3.n, Rl.n);
-    % current source, S1 (its diode conducts towards the source), D1
-    connect(isrc.n, S1.p, S1d.n);
+    connect(N, isrc.tail, esrc.n, D3.n, Rl.n);
+    % current source (a positive iT comes out of its node head), S1 (its diode
+    % conducts towards the source), D1
+    connect(isrc.head, S1.p, S1d.n);
     connect(S1.n, S1d.p, D1.p);
     % voltage source, S2 (its diode conducts towards the source), D2
     connect(esrc.p, S2.p, S2d.n);
