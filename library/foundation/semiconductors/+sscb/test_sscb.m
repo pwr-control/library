@@ -1,4 +1,4 @@
-function nfail = test_sscb(tol, h)
+function [nfail, res] = test_sscb(tol, h)
 %TEST_SSCB  Simscape check of sscb.sscb, alone and on its bench sscb.bench, against check_sscb.py.
 %
 %   nfail = sscb.test_sscb            (library/foundation/semiconductors on the path, any folder)
@@ -8,6 +8,11 @@ function nfail = test_sscb(tol, h)
 %                                     iterations, as in the benches of this library. Default tolerance
 %                                     2e-2; the instants may move by three steps and the energies of a
 %                                     failed opening have a further allowance of h*V*I (see below)
+%   [nfail, res] = sscb.test_sscb(...) also returns what was read from the log of each case, for a plot
+%                                     or a closer look: res.normal.t, .v, .i (breaker voltage and
+%                                     current), .E, .Eov, .imov, .iov, .st, .M, on the bench .vD3, .iD2
+%                                     and, where the block is there, .Ecl, .icl (clamp), .Ebk, .ibk
+%                                     (backup MOV), .Efw, .ifw (MOV across the load)
 %
 %   For each case a model is built in memory with Simscape Component blocks on the source files, so no
 %   ssc_build is needed. The model runs with ode15s (relative tolerance 1e-6, maximum step 10 us), or
@@ -76,6 +81,7 @@ function nfail = test_sscb(tol, h)
     fail0 = {'mov_fail', 'simscape.enum.onoff.on', 'E_max', '0'};
     dt = 2e-7 + 3*h;                  % absolute tolerance on the instants [s]: 0.2 us, plus three steps
     nfail = 0;
+    res = struct();
     if h > 0
         fprintf('\ntest_sscb: local solver, backward Euler, step %g us, fixed cost (MATLAB %s)\n', h*1e6, version);
     else
@@ -92,6 +98,7 @@ function nfail = test_sscb(tol, h)
     fprintf('alone: 2 kV, 2/3 Ohm, 2 mH, closed at 0, opened at 20 ms, closed again at 26 ms\n');
     try
         r = run_alone(alone);
+        res.alone = r;
         x = ref.alone;
         nfail = nfail + chk('current at the opening [A]', at(r, r.i, t_open), x.I0, tol*x.I0);
         nfail = nfail + chk('crest voltage [V]', max(r.v), x.vpk, tol*x.vpk);
@@ -115,6 +122,7 @@ function nfail = test_sscb(tol, h)
     fprintf('alone_neg: source reversed\n');
     try
         r = run_alone(setf(alone, 'Vs', -Vs));
+        res.alone_neg = r;
         x = ref.alone;
         nfail = nfail + chk('crest voltage [V]', min(r.v), -x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy absorbed by the MOV, E [J]', r.E(end), x.E, tol*x.E);
@@ -127,6 +135,7 @@ function nfail = test_sscb(tol, h)
     fprintf('alone_fail: mov_fail on, E_max = 0, commanded closed again at 26 ms\n');
     try
         r = run_alone(setf(alone, 'par', fail0));
+        res.alone_fail = r;
         x = ref.alone_fail;
         I0 = ref.alone.I0;
         nfail = nfail + chk('state before the opening (0 = closed)', st_at(r, t_open - 1e-4), 0, 0);
@@ -152,6 +161,7 @@ function nfail = test_sscb(tol, h)
     fprintf('normal: sscb.bench with its defaults, healthy breaker\n');
     try
         r = run_bench(bench);
+        res.normal = r;
         x = ref.normal;
         nfail = nfail + chk('conduction phase: current in the breaker [A]', at(r, r.i, tm), 3000, tol*3000);
         nfail = nfail + chk('conduction phase: breaker voltage Ron*I1 [V]', at(r, r.v, tm), 3, tol*3);
@@ -176,6 +186,7 @@ function nfail = test_sscb(tol, h)
     fprintf('fail_start: mov_fail on, E_max = 0: the MOV opens at the opening\n');
     try
         r = run_bench(setf(bench, 'par', fail0));
+        res.fail_start = r;
         x = ref.fail_start;
         nfail = nfail + chk('state before t0 (1 = open, MOV in service)', st_at(r, 0.5e-3), 1, 0);
         nfail = nfail + chk('state in the conduction phase (0 = closed)', st_at(r, tm), 0, 0);
@@ -194,6 +205,7 @@ function nfail = test_sscb(tol, h)
     fprintf('fail_mid: mov_fail on, E_max = 5 kJ: the MOV opens in the middle of the opening\n');
     try
         r = run_bench(setf(bench, 'par', {'mov_fail', 'simscape.enum.onoff.on', 'E_max', '5e3'}));
+        res.fail_mid = r;
         x = ref.fail_mid;
         tf = t_state(r, 2);
         nfail = nfail + chk('failure after the opening [ms]', (tf - t5)*1e3, x.tf*1e3, (tol*x.tf + dt)*1e3);
@@ -210,6 +222,7 @@ function nfail = test_sscb(tol, h)
     fprintf('fail_clamp: as fail_start with sscb.clamp (4 kV, 10 mOhm) between R and N\n');
     try
         r = run_bench(setf(bench, 'par', fail0, 'clamp', true));
+        res.fail_clamp = r;
         x = ref.fail_clamp;
         nfail = nfail + chk('peak breaker voltage = E2 - Vfd + clamp [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the clamp [J]', r.Ecl(end), x.Ecl, tol*x.Ecl + h*x.vD3*I0);
@@ -225,6 +238,7 @@ function nfail = test_sscb(tol, h)
     fprintf('fail_backup: as fail_start with a backup MOV across the breaker (5320 V at 3000 A, alpha 20)\n');
     try
         r = run_bench(setf(bench, 'par', fail0, 'backup', true));
+        res.fail_backup = r;
         x = ref.fail_backup;
         nfail = nfail + chk('peak breaker voltage: the backup MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the backup MOV [J]', r.Ebk(end), x.Ep, tol*x.Ep + h*x.vpk*I0);
@@ -240,6 +254,7 @@ function nfail = test_sscb(tol, h)
     fprintf('fail_freewheel: as fail_start with a MOV and its diode across the load, N to X (2660 V at 3000 A)\n');
     try
         r = run_bench(setf(bench, 'par', fail0, 'freewheel', true));
+        res.fail_freewheel = r;
         x = ref.fail_freewheel;
         nfail = nfail + chk('peak breaker voltage = E2 - Vfd + MOV at I0 [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the MOV across the load [J]', r.Efw(end), x.Ep, tol*x.Ep + h*x.vD3*I0);
@@ -255,6 +270,7 @@ function nfail = test_sscb(tol, h)
     fprintf('normal_prot: healthy breaker with the backup MOV and the MOV across the load on the bench\n');
     try
         r = run_bench(setf(bench, 'backup', true, 'freewheel', true));
+        res.normal_prot = r;
         x = ref.normal;
         nfail = nfail + chk('energy absorbed by the MOV of the breaker, E [J]', r.E(end), x.E, tol*x.E);
         nfail = nfail + chk('energy in the backup MOV [J]', r.Ebk(end), 0, 1e-6);
