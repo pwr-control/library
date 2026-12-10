@@ -1,16 +1,22 @@
-function nfail = test_sscb(tol)
+function nfail = test_sscb(tol, h)
 %TEST_SSCB  Simscape check of sscb.sscb against the values of check_sscb.py.
 %
-%   nfail = sscb.test_sscb          (library/foundation/semiconductors on the path, any folder)
-%   nfail = sscb.test_sscb(tol)     relative tolerance, default 2e-3
+%   nfail = sscb.test_sscb            (library/foundation/semiconductors on the path, any folder)
+%   nfail = sscb.test_sscb(tol)       relative tolerance, default 2e-3
+%   nfail = sscb.test_sscb([], h)     the same cases with a fixed step h [s], for example 1e-6: Simscape
+%                                     local solver, backward Euler, fixed cost with 5 nonlinear and 2 mode
+%                                     iterations, as in the benches of this library. Default tolerance
+%                                     2e-2, and the instants may move by three steps
 %
 %   For each case a model is built in memory with a Simscape Component block on the source file, so no
 %   ssc_build is needed: a DC source, a resistor and an inductor in series with the breaker, the command
 %   G from Simulink steps through a Simulink-PS Converter, the output M to the workspace through a
 %   PS-Simulink Converter. In the case "open_adj" a second sscb.sscb, always open and without failure,
 %   is in parallel with the breaker: its clamp at 7.5 kV (50 mOhm) stands for an adjacent element that
-%   avalanches. The model runs with ode15s (relative tolerance 1e-6, maximum step 10 us) and the
-%   variables of the breaker are read from the Simscape log.
+%   avalanches. The model runs with ode15s (relative tolerance 1e-6, maximum step 10 us), or with the
+%   local solver when a step h is given, and the variables of the breaker are read from the Simscape log.
+%   With a fixed step the transitions of the mode chart are taken at the ends of the steps: the instants
+%   are known within a step and the arc voltage moves by dvdt_arc*h per step (100 V at 1 us).
 %
 %   Cases (bench of the pwr-control notes: 3 kV, 0.8 Ohm, 2 mH, closed at 0 and opened at 8 ms):
 %     nominal      defaults (E0 = 20 kJ): opening within the rating, crest at 2 Vnom, output M
@@ -22,6 +28,8 @@ function nfail = test_sscb(tol)
 %     short_open   welded, then arc and open circuit when the Joule integral reaches 1e5 A^2 s
 %     rising       clamp level rising with the overload (kV = 1.25)
 %     none         no failure: the clamp absorbs the whole opening
+%     source_below defaults, source raised to 4365 V: the opening takes 39.5 kJ, just under kE*E0 = 40 kJ
+%     source_above defaults, source raised to 4409 V: the opening reaches 40 kJ and the breaker fails
 %     trip         internal overcurrent trip on a fault (3 kV, 0.1 Ohm, 0.5 mH)
 %     cooling      two openings with the cooling time constant tau_c = 20 ms
 %     two_shots    two openings, adiabatic
@@ -29,8 +37,15 @@ function nfail = test_sscb(tol)
 %   with the equations read from sscb.ssc, themselves checked against closed forms. One line per check
 %   is printed; the function returns the number of failed checks.
 
-    if nargin < 1
-        tol = 2e-3;
+    if nargin < 2 || isempty(h)
+        h = 0;                        % 0: variable step
+    end
+    if nargin < 1 || isempty(tol)
+        if h > 0
+            tol = 2e-2;
+        else
+            tol = 2e-3;
+        end
     end
     % check_sscb.py, part F (SI units)
     ref.nominal     = struct('I0', 3591.7099, 'vpk', 6003.5917, 'tclear', 0.0016789655, 'E', 16084.745, 'st', 1);
@@ -45,14 +60,21 @@ function nfail = test_sscb(tol)
     ref.trip        = struct('tdet', 0.00091284755, 'ipk', 5049.8095, 'E', 11473.793, 'st', 2);
     ref.cooling     = struct('E30', 5498.1104, 'Eend', 13542.296, 'st', 1);
     ref.two_shots   = struct('Eend', 32169.491, 'st', 1);
+    ref.source_below = struct('Vs', 4365.3089, 'E', 39487.991, 'st', 1);
+    ref.source_above = struct('Vs', 4409.1813, 'tf', 0.0027865824, 'vpk', 16889.764, 'E', 40000, 'Ef', 266.23086, 'st', 4);
 
-    base = struct('Vs', 3000, 'R', 0.8, 'L', 2e-3, 'G', [0 1; 8e-3 0], 'Tend', 14e-3, 'adj', false);
+    base = struct('Vs', 3000, 'R', 0.8, 'L', 2e-3, 'G', [0 1; 8e-3 0], 'Tend', 14e-3, 'adj', false, 'h', h);
     base.par = {};
     t_open = 8e-3;
     over = {'E0', '5e3'};             % nominal energy 5 kJ: the opening of the bench (16 kJ) is an overload
-    dt = 2e-4;                        % absolute tolerance on the instants [ms]
+    dt = 2e-4 + 3e3*h;                % absolute tolerance on the instants [ms]: 0.2 us, plus three steps
     nfail = 0;
-    fprintf('\ntest_sscb: sscb.sscb on 3 kV, 0.8 Ohm, 2 mH, closed at 0 and opened at 8 ms (ode15s, RelTol 1e-6)\n');
+    if h > 0
+        fprintf(['\ntest_sscb: sscb.sscb on 3 kV, 0.8 Ohm, 2 mH, closed at 0 and opened at 8 ms ' ...
+            '(local solver, backward Euler, step %g us, fixed cost)\n'], h*1e6);
+    else
+        fprintf('\ntest_sscb: sscb.sscb on 3 kV, 0.8 Ohm, 2 mH, closed at 0 and opened at 8 ms (ode15s, RelTol 1e-6)\n');
+    end
 
     % ------------------------------------------------------------------ opening within the rating
     fprintf('nominal: defaults, E0 = 20 kJ\n');
@@ -122,7 +144,8 @@ function nfail = test_sscb(tol)
         nfail = nfail + chk('arc: duration [us]', (t4 - t3)*1e6, x.tarc*1e6, tol*x.tarc*1e6 + 1e3*dt);
         nfail = nfail + chk('peak voltage [V]', max(r.v), x.vpk, tol*x.vpk);
         nfail = nfail + chk('energy in the clamp E [J]', r.E(end), x.E, tol*x.E);
-        nfail = nfail + chk('energy in the arc E_f [J]', r.Ef(end), x.Ef, 5*tol*x.Ef);
+        % the arc lasts 16 us: with a fixed step it gains or loses up to two steps at 7.6 kV and 2 kA
+        nfail = nfail + chk('energy in the arc E_f [J]', r.Ef(end), x.Ef, 5*tol*x.Ef + 2*h*x.vpk*2025);
         nfail = nfail + chk('energy in the adjacent element [J]', r.Eadj(end), x.Eadj, tol*x.Eadj);
         nfail = nfail + chk('state at the end (4 = failed open)', r.st(end), x.st, 0);
     catch ME
@@ -185,6 +208,32 @@ function nfail = test_sscb(tol)
         nfail = nfail + failed(ME);
     end
 
+    % ------------------------------------------------------------------ source raised until the failure
+    fprintf('source_below: defaults, source at 4365 V, 0.5 %% under the voltage of the failure\n');
+    try
+        x = ref.source_below;
+        r = run_case(setf(base, 'Vs', x.Vs, 'Tend', 16e-3));
+        nfail = nfail + chk('energy absorbed by the clamp E [J]', r.E(end), x.E, tol*x.E);
+        nfail = nfail + chk('state at the end (1 = open)', r.st(end), x.st, 0);
+    catch ME
+        nfail = nfail + failed(ME);
+    end
+
+    fprintf('source_above: defaults, source at 4409 V, 0.5 %% above: failure at kE*E0 = 40 kJ\n');
+    try
+        x = ref.source_above;
+        r = run_case(setf(base, 'Vs', x.Vs, 'Tend', 16e-3));
+        nfail = nfail + chk('failure: time after the opening [ms]', (t_state(r, 3) - t_open)*1e3, x.tf*1e3, tol*x.tf*1e3 + dt);
+        nfail = nfail + chk('peak voltage [V]', max(r.v), x.vpk, tol*x.vpk);
+        nfail = nfail + chk('energy in the clamp E [J]', r.E(end), x.E, tol*x.E);
+        % the failure comes at the end of the opening, with little current left: the arc energy is small
+        % and follows the instant of the failure
+        nfail = nfail + chk('energy in the arc E_f [J]', r.Ef(end), x.Ef, 5*tol*x.Ef);
+        nfail = nfail + chk('state at the end (4 = failed open)', r.st(end), x.st, 0);
+    catch ME
+        nfail = nfail + failed(ME);
+    end
+
     % ------------------------------------------------------------------ trip and cooling
     fprintf('trip: internal overcurrent trip on a fault, 3 kV, 0.1 Ohm, 0.5 mH\n');
     try
@@ -239,7 +288,12 @@ function r = run_case(c)
     new_system(mdl);
     cleanup = onCleanup(@() close_system(mdl, 0));
     build_model(mdl, c);
-    set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'ode15s', 'RelTol', '1e-6', 'MaxStep', '1e-5');
+    if c.h > 0
+        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'SolverType', 'Fixed-step', ...
+            'Solver', 'FixedStepDiscrete', 'FixedStep', num2str(c.h, 17));
+    else
+        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'ode15s', 'RelTol', '1e-6', 'MaxStep', '1e-5');
+    end
     % the Simscape logging parameters exist only once the model has a Simscape block; the whole run is kept
     set_param(mdl, 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off');
     out = sim(mdl, 'ReturnWorkspaceOutputs', 'on');
@@ -263,6 +317,12 @@ function build_model(mdl, c)
     fl = 'fl_lib/Electrical/Electrical ';
     comp = library_block('nesl_utility', '^Simscape\s+Component$');
     sc = add_block('nesl_utility/Solver Configuration', [mdl '/solver'], 'Position', [40 300 80 330]);
+    if c.h > 0
+        % fixed step: the local solver of the benches of this library (backward Euler, fixed cost)
+        set_param(sc, 'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_BACKWARD_EULER_ADVANCER', ...
+            'LocalSolverSampleTime', num2str(c.h, 17), 'DoFixedCost', 'on', 'MaxNonlinIter', '5', ...
+            'MaxModeIter', '2');
+    end
     gnd = add_block([fl 'Elements/Electrical Reference'], [mdl '/ground'], 'Position', [120 380 140 400]);
     hg = pconn(gnd);
     add_line(mdl, pconn(sc), hg, 'autorouting', 'on');

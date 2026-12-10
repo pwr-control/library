@@ -129,19 +129,54 @@ D. Internal overcurrent trip and cooling of the absorber
   three openings, adiabatic: the third one fails (state 4)           got            4, expected            4 (+- 0)  OK
     energy in the clamp at the end [J] = kE*E0                       got        40000, expected        40000 (+- 1e-06)  OK
 
-F. Reference values for test_sscb.m (SI units)
-   ref.nominal     = struct('I0', 3591.7099, 'vpk', 6003.5917, 'tclear', 0.0016789655, 'E', 16084.745, 'st', 1);
-   ref.start_open  = struct('i_end', 2063.7635, 'st0', 1, 'st', 0);
-   ref.nominal_neg = struct('vpk', -6003.5917, 'E', 16084.745, 'st', 1);
-   ref.open        = struct('tf', 0.00059992093, 'tarc', 0.00024736082, 'vpk', 30736.198, 'E', 10000, 'Ef', 4647.4634, 'st', 4);
-   ref.open_adj    = struct('tarc', 1.5990711e-05, 'vpk', 7599.0711, 'E', 10000, 'Ef', 210.29681, 'Eadj', 5316.9744, 'st', 4);
-   ref.short       = struct('tf', 0.00059992093, 'i_end', 3727.4194, 'E', 10000, 'Ef', 131.76209, 'st', 5);
-   ref.short_open  = struct('tw', 0.0090998492, 'tarc', 0.00039522293, 'vpk', 39522.303, 'Ef', 14411.3, 'st', 4);
-   ref.rising      = struct('tf', 0.00056226178, 'tarc', 0.00023340505, 'vpk', 30840.511, 'Ef', 4511.5908, 'st', 4);
-   ref.none        = struct('E', 16084.745, 'st', 1);
-   ref.trip        = struct('tdet', 0.00091284755, 'ipk', 5049.8095, 'E', 11473.793, 'st', 2);
-   ref.cooling     = struct('E30', 5498.1104, 'Eend', 13542.296, 'st', 1);
-   ref.two_shots   = struct('Eend', 32169.491, 'st', 1);
+E. Raising the source voltage until the breaker fails (defaults: E0 = 20 kJ, kE = 2, clamp at 6 kV)
+   closed form: the opening takes E0 = 20 kJ at Vs = 3298.2 V (1.099 Vnom) and kE*E0 = 40 kJ at 4387.2 V (1.462 Vnom)
+   Vs V     I0 A      E closed form J   E simulated J   state at the end
+    2000.0   2394.5         6569.7            6569.7       1
+  Vs = 2000.0 V: energy [J] as the closed form, breaker open and healthy got      6569.75, expected      6569.75 (+- 0.00066)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got -1.28621e-11, expected            0 (+- 1e-08)  OK
+    3000.0   3591.7        16084.7           16084.7       1
+  Vs = 3000.0 V: energy [J] as the closed form, breaker open and healthy got      16084.7, expected      16084.7 (+- 0.0016)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got  -8.2135e-12, expected            0 (+- 1e-08)  OK
+    3298.2   3948.7        20000.0           20000.0       1
+  Vs = 3298.2 V: energy [J] as the closed form, breaker open and healthy got        20000, expected        20000 (+- 0.002)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got -7.54743e-12, expected            0 (+- 1e-08)  OK
+    3600.0   4310.1        24569.1           24569.1       1
+  Vs = 3600.0 V: energy [J] as the closed form, breaker open and healthy got      24569.1, expected      24569.1 (+- 0.0025)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got  -6.7634e-12, expected            0 (+- 1e-08)  OK
+    4365.3   5226.3        39488.0           39488.0       1
+  Vs = 4365.3 V: energy [J] as the closed form, breaker open and healthy got        39488, expected        39488 (+- 0.0039)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got -5.34959e-12, expected            0 (+- 1e-08)  OK
+    4409.2   5278.8        40517.5           40000.0       4
+  Vs = 4409.2 V: the clamp stops at kE*E0 [J] and the breaker fails  got        40000, expected        40000 (+- 1e-06)  OK
+    state at the end (4 = failed open)                               got            4, expected            4 (+- 0)  OK
+    energy balance (relative)                                        got -9.83155e-11, expected            0 (+- 1e-08)  OK
+    4200.0   5028.4        35797.8           35797.8       1
+  Vs = 4200.0 V: energy [J] as the closed form, breaker open and healthy got      35797.8, expected      35797.8 (+- 0.0036)  OK
+    state at the end (1)                                             got            1, expected            1 (+- 0)  OK
+    energy balance (relative)                                        got  -5.4896e-12, expected            0 (+- 1e-08)  OK
+  the breaker fails just above 4387.2 V and not just below           OK
 
-96 checks, 0 failed
+F. Reference values for test_sscb.m (SI units)
+   ref.nominal      = struct('I0', 3591.7099, 'vpk', 6003.5917, 'tclear', 0.0016789655, 'E', 16084.745, 'st', 1);
+   ref.start_open   = struct('i_end', 2063.7635, 'st0', 1, 'st', 0);
+   ref.nominal_neg  = struct('vpk', -6003.5917, 'E', 16084.745, 'st', 1);
+   ref.open         = struct('tf', 0.00059992093, 'tarc', 0.00024736082, 'vpk', 30736.198, 'E', 10000, 'Ef', 4647.4634, 'st', 4);
+   ref.open_adj     = struct('tarc', 1.5990711e-05, 'vpk', 7599.0711, 'E', 10000, 'Ef', 210.29681, 'Eadj', 5316.9744, 'st', 4);
+   ref.short        = struct('tf', 0.00059992093, 'i_end', 3727.4194, 'E', 10000, 'Ef', 131.76209, 'st', 5);
+   ref.short_open   = struct('tw', 0.0090998492, 'tarc', 0.00039522293, 'vpk', 39522.303, 'Ef', 14411.3, 'st', 4);
+   ref.rising       = struct('tf', 0.00056226178, 'tarc', 0.00023340505, 'vpk', 30840.511, 'Ef', 4511.5908, 'st', 4);
+   ref.none         = struct('E', 16084.745, 'st', 1);
+   ref.trip         = struct('tdet', 0.00091284755, 'ipk', 5049.8095, 'E', 11473.793, 'st', 2);
+   ref.cooling      = struct('E30', 5498.1104, 'Eend', 13542.296, 'st', 1);
+   ref.two_shots    = struct('Eend', 32169.491, 'st', 1);
+   ref.source_below = struct('Vs', 4365.3089, 'E', 39487.991, 'st', 1);
+   ref.source_above = struct('Vs', 4409.1813, 'tf', 0.0027865824, 'vpk', 16889.764, 'E', 40000, 'Ef', 266.23086, 'st', 4);
+
+118 checks, 0 failed
 ALL CHECKS PASSED

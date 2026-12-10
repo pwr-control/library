@@ -20,8 +20,11 @@ and breaks down when the breaker voltage runs away.
      the overload, the breaker that never fails, and the sharing of the energy with the adjacent
      element against the rate of rise of the arc voltage;
   D. internal overcurrent trip and cooling of the absorber between two openings;
-  E. energy balance of every run (source = resistor + inductor + breaker + adjacent element);
+  E. the worst-case study as it is meant to be run: the source voltage is raised until the energy
+     of the opening passes the failure threshold, and the breaker fails just above that voltage;
   F. the reference values of the cases that test_sscb.m runs in Simscape.
+Every run also closes its energy balance (source = resistor + inductor + breaker + adjacent
+element).
 
 Run:  python3 check_sscb.py [path/to/sscb.ssc] [--figures DIR]
 With --figures the data files of the figures of documentation/sscb (pgfplots tables) are written
@@ -982,7 +985,47 @@ def part_d(m):
     return ref
 
 
-def write_figures(folder, s_nom, rows, runs, share, m):
+def opening_energy(p, Vs, R=0.8, L=2e-3, t_on=8e-3):
+    """Closed form: current after t_on on the source Vs and energy of the opening that follows."""
+    I0 = rl_closed(Vs, R + p['Ron'], L, t_on)
+    cf = Cond(Vs, R, L, I0, p['Vcl'], 0.0, p['Rcl'], p['Goff'])
+    tz = cf.t_stop()
+    return I0, cf.energy(tz), tz
+
+
+def part_e(m):
+    print('\nE. Raising the source voltage until the breaker fails (defaults: E0 = 20 kJ, kE = 2, clamp at 6 kV)')
+    p = m.namespace()
+    v_e0 = bisect(lambda V: opening_energy(p, V)[1] - p['E0'], 1000.0, 5500.0)
+    v_fail = bisect(lambda V: opening_energy(p, V)[1] - p['E_fail'], 1000.0, 5500.0)
+    print('   closed form: the opening takes E0 = %.0f kJ at Vs = %.1f V (%.3f Vnom) and kE*E0 = %.0f kJ at %.1f V (%.3f Vnom)'
+          % (p['E0'] / 1e3, v_e0, v_e0 / p['Vnom'], p['E_fail'] / 1e3, v_fail, v_fail / p['Vnom']))
+    print('   Vs V     I0 A      E closed form J   E simulated J   state at the end')
+    sweep = []
+    ref = {}
+    for Vs in (2000.0, 3000.0, v_e0, 3600.0, 0.995 * v_fail, 1.005 * v_fail, 4200.0):
+        I0, E, tz = opening_energy(p, Vs)
+        s = bench(m, Vs=Vs).run(16e-3)
+        sweep.append((Vs, I0, E, s.E[-1], s.st[-1], s.v.max()))
+        if Vs == 0.995 * v_fail:
+            ref['source_below'] = dict(Vs=Vs, E=s.E[-1], st=s.st[-1])
+        if Vs == 1.005 * v_fail:
+            ref['source_above'] = dict(Vs=Vs, tf=s.when('OPEN', 'ARC') - 8e-3, vpk=s.v.max(), E=s.E[-1],
+                                       Ef=s.E_f[-1], st=s.st[-1])
+        print('   %7.1f  %7.1f   %12.1f      %12.1f       %d' % sweep[-1][:5])
+        if E < p['E_fail']:
+            chk('Vs = %.1f V: energy [J] as the closed form, breaker open and healthy' % Vs, s.E[-1], E, 1e-7 * E)
+            chk('  state at the end (1)', s.st[-1], 1, 0)
+        else:
+            chk('Vs = %.1f V: the clamp stops at kE*E0 [J] and the breaker fails' % Vs, s.E[-1], p['E_fail'], 1e-6)
+            chk('  state at the end (4 = failed open)', s.st[-1], 4, 0)
+        chk('  energy balance (relative)', s.balance(), 0, 1e-8)
+    chk_true('the breaker fails just above %.1f V and not just below' % v_fail,
+             sweep[4][4] == 1 and sweep[5][4] == 4)
+    return dict(v_e0=v_e0, v_fail=v_fail, sweep=sweep, ref=ref)
+
+
+def write_figures(folder, s_nom, rows, runs, share, m, vs=None):
     os.makedirs(folder, exist_ok=True)
 
     def table(name, s, t0, t1, n=600):
@@ -1015,6 +1058,17 @@ def write_figures(folder, s_nom, rows, runs, share, m):
         f.write('k EoverEL tclear_pu\n')
         for k in np.linspace(1.2, 3.0, 91):
             f.write('%.4f %.6f %.6f\n' % (k, k / (k - 1), 1 / (k - 1)))
+    if vs is not None:
+        p = m.namespace()
+        with open(os.path.join(folder, 'energy_vs_source.dat'), 'w') as f:
+            f.write('Vs_kV I0_kA E_kJ EL_kJ tclear_ms\n')
+            for V in np.linspace(1000.0, 5200.0, 85):
+                I0, E, tz = opening_energy(p, float(V))
+                f.write('%.4f %.6f %.6f %.6f %.6f\n' % (V / 1e3, I0 / 1e3, E / 1e3, 0.5 * 2e-3 * I0 ** 2 / 1e3, tz * 1e3))
+        with open(os.path.join(folder, 'energy_vs_source_points.dat'), 'w') as f:
+            f.write('Vs_kV E_kJ st vpk_kV\n')
+            for Vs_, I0, E, Es, st, vpk in vs['sweep']:
+                f.write('%.4f %.6f %g %.6f\n' % (Vs_ / 1e3, Es / 1e3, st, vpk / 1e3))
     with open(os.path.join(folder, 'clamp_factor_points.dat'), 'w') as f:
         f.write('k EoverEL tclear_ms EoverEL_R tclear_ms_R crest_V\n')
         for r in rows:
@@ -1043,15 +1097,17 @@ def main(argv):
     ref_b, s_nom, rows = part_b(m)
     ref_c, runs, share = part_c(m)
     ref_d = part_d(m)
+    vs = part_e(m)
     ref = {}
     ref.update(ref_b)
     ref.update(ref_c)
     ref.update(ref_d)
+    ref.update(vs['ref'])
     print('\nF. Reference values for test_sscb.m (SI units)')
     for case in ref:
-        print('   ref.%-11s = struct(%s);' % (case, ', '.join("'%s', %.8g" % kv for kv in ref[case].items())))
+        print('   ref.%-12s = struct(%s);' % (case, ', '.join("'%s', %.8g" % kv for kv in ref[case].items())))
     if figures:
-        write_figures(figures, s_nom, rows, runs, share, m)
+        write_figures(figures, s_nom, rows, runs, share, m, vs)
     print('\n%d checks, %d failed' % (nchk, nfail))
     print('ALL CHECKS PASSED' if nfail == 0 else '%d CHECK(S) FAILED' % nfail)
     return nfail
