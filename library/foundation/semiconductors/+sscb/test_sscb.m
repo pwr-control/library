@@ -7,8 +7,8 @@ function nfail = test_sscb(tol, h)
 %                                     local solver, backward Euler, fixed cost with 5 nonlinear and 2 mode
 %                                     iterations, as in the benches of this library. Default tolerance
 %                                     2e-2, and the instants may move by three steps: it fits a step of
-%                                     1 us (with 12.5 us the peak voltages and the energies of the arc
-%                                     are a few per cent lower and some checks fail)
+%                                     1 us (with 12.5 us the peak voltage of an arc is 2 to 13 % lower,
+%                                     its energy 4 to 35 % lower, and 8 checks fail)
 %
 %   For each case a model is built in memory with a Simscape Component block on the source file, so no
 %   ssc_build is needed: a DC source, a resistor and an inductor in series with the breaker, the command
