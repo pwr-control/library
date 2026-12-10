@@ -254,7 +254,7 @@ function r = run_case(c)
     if c.adj
         r.Eadj = out.simlog.adj.E.series.values('J');
     end
-    r.M = out.M;
+    r.M = squeeze(out.M).';           % the 6-by-1 signal M is saved as a 6-by-1-by-N array: one row per instant
     clear cleanup
 end
 
