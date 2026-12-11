@@ -149,5 +149,18 @@ G. reference values for test_sscb.m: the closed forms (SI units)
     ref.fail_clamp     = struct('vpk', 6028.7697, 'Ecl', 6720.7122, 'tclear', 0.0012051943, 'vD3', 4028.7697, 'st', 2);
     ref.fail_backup    = struct('vpk', 5315.0656, 'Ep', 10385.718, 'tclear', 0.0015742528, 'vD3', 3321.0196, 'st', 2);
     ref.fail_freewheel = struct('vpk', 4656.5328, 'Ep', 5938.8899, 'tclear', 0.0017876999, 'vD3', 2656.5328, 'st', 2);
-131 checks, 0 failed
+H. the library sscb_lib.slx (written by ssc_build) against the .ssc files
+  the library can be read: ../sscb_lib.slx                   OK
+  one block for each component: bench, clamp, mov, sequence, sscb OK
+  sscb.bench: name of the block; ports: 2 left or top, 3 right or bottom OK
+  sscb.bench: 27 parameters with defaults and units, 0 variables OK
+  sscb.clamp: name of the block; ports: 1 left or top, 1 right or bottom OK
+  sscb.clamp: 3 parameters with defaults and units, 3 variables OK
+  sscb.mov: name of the block; ports: 1 left or top, 1 right or bottom OK
+  sscb.mov: 5 parameters with defaults and units, 3 variables OK
+  sscb.sequence: name of the block; ports: 0 left or top, 7 right or bottom OK
+  sscb.sequence: 11 parameters with defaults and units, 0 variables OK
+  sscb.sscb: name of the block; ports: 2 left or top, 2 right or bottom OK
+  sscb.sscb: 11 parameters with defaults and units, 7 variables OK
+143 checks, 0 failed
 ALL CHECKS PASSED

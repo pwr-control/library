@@ -78,9 +78,11 @@ with thermal ports** (losses and temperatures, no transient).
   `sequence`; `mov`, a MOV with the same piecewise-linear curve and an optional series diode, for
   the protections of the bench (a backup MOV across the breaker, a freewheeling path with a
   threshold across the load); and `clamp`, an ideal clamp that stands for a neighbour that breaks
-  down. `check_sscb.py` reads the equations from the files and checks them against closed forms;
-  `test_sscb.m` runs the block alone and the bench, with and without the protections, in Simscape,
-  also with the fixed-step local solver. Defaults: 2 kV / 3000 A, crest at 3.6 kV.
+  down. `check_sscb.py` reads the equations from the files and checks them against closed forms,
+  and checks that `sscb_lib.slx` is the library built from them (blocks, ports, parameters with
+  their defaults, variables); `test_sscb.m` runs the block alone and the bench, with and without
+  the protections, in Simscape, also with the fixed-step local solver. Defaults: 2 kV / 3000 A,
+  crest at 3.6 kV.
 
 ## `pwr_electronics`
 

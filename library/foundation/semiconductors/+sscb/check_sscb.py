@@ -38,7 +38,11 @@ mov.ssc:
      closing again, failure, reversed source, against the closed forms;
   F. the runs of the bench with a fixed step and backward Euler, as the Simscape local solver
      takes them;
-  G. the reference values of the cases that test_sscb.m runs in Simscape (the closed forms).
+  G. the reference values of the cases that test_sscb.m runs in Simscape (the closed forms);
+  H. the library ../sscb_lib.slx is the one that ssc_build writes from these files: one block for
+     each component, with its name, its ports, its parameters with their defaults and units, its
+     variables. After a change to one of them the check fails until the library is built again
+     (ssc_build sscb in the folder above, in MATLAB).
 
 Run:  python3 check_sscb.py [folder of the .ssc files] [--figures DIR]
 With --figures the waveforms of the normal and of the failed opening are written to DIR as tables
@@ -55,6 +59,8 @@ import math
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 
 import numpy as np
 
@@ -99,9 +105,10 @@ def to_python(expr):
 
 
 def read_ssc(path):
-    """Sections of a .ssc file: public parameters (name -> value), private parameters and
-    intermediates (name -> expression), the equations of each mode of a mode chart (name -> list),
-    the whole text without comments."""
+    """Sections of a .ssc file: public parameters (name -> value, name -> unit), private parameters
+    and intermediates (name -> expression), the names of the variables, the equations of each mode of
+    a mode chart (name -> list), the title (the name of the block), the side of each port, the whole
+    text without comments."""
     with open(path, encoding='utf-8') as f:
         raw = f.read()
     lines = [strip_comment(s).rstrip() for s in raw.splitlines()]
@@ -115,7 +122,8 @@ def read_ssc(path):
             joined.append(buf + s)
             buf = ''
     text = '\n'.join(joined)
-    out = {'text': text, 'par': {}, 'private': {}, 'inter': {}, 'layout': [], 'modes': {}}
+    out = {'text': text, 'par': {}, 'unit': {}, 'private': {}, 'inter': {}, 'var': [], 'layout': [],
+           'modes': {}, 'title': '', 'sides': {}}
 
     def blocks(keyword):
         res = []
@@ -133,6 +141,11 @@ def read_ssc(path):
                 out['private'][m.group(1)] = to_python(m.group(2))
             else:
                 out['par'][m.group(1)] = eval(to_python(m.group(2)), {'__builtins__': {}}, {})
+                u = re.match(r"\{.*,\s*'([^']*)'\s*\}$", m.group(2).strip(), re.S)
+                out['unit'][m.group(1)] = u.group(1) if u else None
+    for attr, body in blocks('variables'):
+        if 'private' not in attr:
+            out['var'] += re.findall(r'^\s*(\w+)\s*=', body, re.M)
     for attr, body in blocks('intermediates'):
         for stmt in body.split(';'):
             m = re.match(r'\s*(\w+)\s*=\s*(.+)$', stmt.strip(), re.S)
@@ -144,7 +157,67 @@ def read_ssc(path):
     if m:
         for g in re.finditer(r'UIGroup\(\s*"[^"]*"\s*,([^)]*)\)', m.group(1)):
             out['layout'] += [s.strip() for s in g.group(1).split(',') if s.strip()]
+    # from the comments: the title (first comment line, without the scale of the icon ": 1.5") and the
+    # side of each port ("% label:side"; without it inputs and nodes are on the left, outputs on the right)
+    m = re.search(r'^component[ \t]+\w+[^\n]*\n%[ \t]*([^\n]*)', raw, re.M)
+    if m:
+        out['title'] = re.sub(r'\s*:\s*[\d.]+\s*$', '', m.group(1)).strip()
+    for m in re.finditer(r'^[ \t]*(nodes|inputs|outputs)[ \t]*(?:\([^)\n]*\))?[ \t]*\n(.*?)^[ \t]*end[ \t]*$', raw,
+                         re.S | re.M):
+        for line in m.group(2).splitlines():
+            d = re.match(r'\s*(\w+)\s*=[^%]*;\s*(?:%\s*(.*))?$', line)
+            if d:
+                a = re.search(r':\s*(left|right|top|bottom)\s*$', d.group(2) or '')
+                out['sides'][d.group(1)] = a.group(1) if a else ('right' if m.group(1) == 'outputs' else 'left')
     return out
+
+
+# ================================================================================ the built library
+def read_library(path):
+    """Blocks of a library written by ssc_build, by component (sscb.<name>): the name of the block, its
+    ports (how many on the left or top, how many on the right or bottom), its parameters (name ->
+    text of the value, unit) and the names of its variables. A .slx file is a zip archive with the
+    blocks in simulink/systems/system_root.xml; in the mask of a block a parameter comes with
+    <name>_unit and <name>_conf, a variable with <name>_priority."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read('simulink/systems/system_root.xml'))
+    lib = {}
+    for blk in root.iter('Block'):
+        src = [q.text for q in blk.findall('P') if q.get('Name') == 'SourceFile']
+        if not src:
+            continue
+        val = {q.get('Name'): (q.findtext('Value') or '') for q in blk.iter('MaskParameter')}
+        pc = blk.find('PortCounts')
+        lib[src[0]] = {'name': ' '.join(blk.get('Name').split()),
+                       'ports': (int(pc.get('lconn', 0)), int(pc.get('rconn', 0))) if pc is not None else (0, 0),
+                       'par': {k: (v, val.get(k + '_unit')) for k, v in val.items() if k + '_conf' in val},
+                       'var': [k for k in val if k + '_priority' in val]}
+    return lib
+
+
+def library_differences(ssc, blk):
+    """What the dialog of a block of the library has different from its component: parameters (names,
+    defaults, units) and variables (names). A list of lines, empty when they agree."""
+    diff = []
+    for k, want in ssc['par'].items():
+        if k not in blk['par']:
+            diff.append('%s: in the file, not in the block' % k)
+            continue
+        text, unit = blk['par'][k]
+        try:
+            value = eval(to_python(text), {'__builtins__': {}}, {})
+        except Exception:
+            value = text
+        if value != want:
+            diff.append('%s: %s in the block, %s in the file'
+                        % (k, text, ('on' if want else 'off') if isinstance(want, bool) else want))
+        if ssc['unit'][k] is not None and unit != ssc['unit'][k]:
+            diff.append('%s: unit %s in the block, %s in the file' % (k, unit, ssc['unit'][k]))
+    diff += ['%s: in the block, not in the file' % k for k in blk['par'] if k not in ssc['par']]
+    if sorted(blk['var']) != sorted(ssc['var']):
+        diff.append('variables: %s in the block, %s in the file' % (' '.join(sorted(blk['var'])) or 'none',
+                                                                    ' '.join(sorted(ssc['var'])) or 'none'))
+    return diff
 
 
 class Curve:
@@ -979,6 +1052,37 @@ def main():
                  'fail_freewheel'):
         items = ', '.join("'%s', %.8g" % (k, v) for k, v in ref[name].items())
         print('    ref.%-14s = struct(%s);' % (name, items))
+
+    # ------------------------------------------------------------------------------------------ H
+    libpath = os.path.join(os.path.dirname(os.path.abspath(folder)), 'sscb_lib.slx')
+    names = sorted(f[:-4] for f in os.listdir(folder) if f.endswith('.ssc'))
+    if args and not os.path.exists(libpath):
+        print('H. the library sscb_lib.slx: none next to %s, not checked' % folder)
+    else:
+        print('H. the library sscb_lib.slx (written by ssc_build) against the .ssc files')
+        try:
+            lib = read_library(libpath)
+        except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError) as err:
+            lib = None
+            print('      %s: %s' % (type(err).__name__, err))
+        if chk_true('the library can be read: ../sscb_lib.slx', lib is not None):
+            chk_true('one block for each component: %s' % ', '.join(names),
+                     sorted(lib) == ['sscb.' + n for n in names])
+            for n in names:
+                blk = lib.get('sscb.' + n)
+                if blk is None:
+                    chk_true('sscb.%s: block in the library' % n, False)
+                    continue
+                c = read_ssc(os.path.join(folder, n + '.ssc'))
+                side = list(c['sides'].values())
+                ports = (side.count('left') + side.count('top'), side.count('right') + side.count('bottom'))
+                chk_true('sscb.%s: name of the block; ports: %d left or top, %d right or bottom' % ((n,) + ports),
+                         blk['name'] == c['title'] and blk['ports'] == ports)
+                diff = library_differences(c, blk)
+                chk_true('sscb.%s: %d parameters with defaults and units, %d variables'
+                         % (n, len(c['par']), len(c['var'])), not diff)
+                for d in diff:
+                    print('      ' + d)
 
     if figdir:
         os.makedirs(figdir, exist_ok=True)
