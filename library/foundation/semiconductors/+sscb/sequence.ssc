@@ -1,0 +1,96 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component sequence
+% SSCB test bench sequence
+% Commands of the two-source test bench of sscb.bench, "normal operation
+% mode", as physical signals:
+%   t0   S1, S3 and the breaker close
+%   t1   the current source I1 goes to its value, off again at t1e
+%   t2   S1 and S3 open
+%   t3   S2 and S4 close
+%   t4   the voltage source E2 goes to its value
+%   t5   the breaker is opened: it absorbs the energy of the opening
+%   t6   E2 back to zero
+%   t7   S2 and S4 open
+% Outputs s1 ... s4 and g are 1 (closed) or 0 (open); i1 is in amperes and
+% e2 in volts.
+
+  outputs
+    s1 = {0, '1'}; % S1:right
+    s2 = {0, '1'}; % S2:right
+    s3 = {0, '1'}; % S3:right
+    s4 = {0, '1'}; % S4:right
+    g  = {0, '1'}; % G:right
+    i1 = {0, 'A'}; % I1:right
+    e2 = {0, 'V'}; % E2:right
+  end
+
+  parameters
+    I1  = {3000,  'A'}; % Current of the source I1
+    E2  = {2000,  'V'}; % Voltage of the source E2
+    t0  = {1e-3,  's'}; % t0: S1, S3 and the breaker close
+    t1  = {2e-3,  's'}; % t1: I1 on
+    t1e = {12e-3, 's'}; % I1 off (before t2)
+    t2  = {13e-3, 's'}; % t2: S1 and S3 open
+    t3  = {14e-3, 's'}; % t3: S2 and S4 close
+    t4  = {15e-3, 's'}; % t4: E2 on
+    t5  = {35e-3, 's'}; % t5: the breaker opens
+    t6  = {40e-3, 's'}; % t6: E2 off
+    t7  = {41e-3, 's'}; % t7: S2 and S4 open
+  end
+
+  equations
+    assert(t0 <= t1 && t1 < t1e && t1e <= t2 && t2 <= t3 && t3 <= t4 && t4 < t5 && t5 < t6 && t6 <= t7, ...
+           'The instants of the sequence must be in the order t0, t1, t1e, t2, t3, t4, t5, t6, t7')
+    if time >= t0 && time < t2
+      s1 == 1;
+      s3 == 1;
+    else
+      s1 == 0;
+      s3 == 0;
+    end
+    if time >= t3 && time < t7
+      s2 == 1;
+      s4 == 1;
+    else
+      s2 == 0;
+      s4 == 0;
+    end
+    if time >= t0 && time < t5
+      g == 1;
+    else
+      g == 0;
+    end
+    if time >= t1 && time < t1e
+      i1 == I1;
+    else
+      i1 == {0, 'A'};
+    end
+    if time >= t4 && time < t6
+      e2 == E2;
+    else
+      e2 == {0, 'V'};
+    end
+  end
+
+end

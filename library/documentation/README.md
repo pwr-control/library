@@ -104,6 +104,24 @@ microseconds in either polarity — with the coordination rules for snubber capa
 reactor, firing level and thermal duty, a worked example and a test procedure. Contains
 `ssc/crowbar_bidir.ssc`.
 
+### `sscb`
+**Describes the first version of the component** (flat clamp, failure modes with arc and short
+circuit), replaced in December 2026 by the model with the MOV curve that is now in
+`foundation/semiconductors/+sscb`; the part on the literature still holds. To be rewritten with
+the two-source bench and its protections.
+
+*Solid-State Circuit Breaker — Opening, Clamp Voltage and Failure in the Literature, and the
+Functional Simscape Model `sscb.sscb`* (Rev. 00). A guide to the literature for the circuit around
+a breaker: why the clamp must sit above the source voltage and what a clamp factor of 1.5 to 2.5
+costs in energy and clearing time (the clamp takes k/(k − 1) times the energy of the inductance),
+what limits a varistor absorber and by how much its rating can be passed, how varistors and
+semiconductors fail, and what the circuit sees after a failure to a short or to an open circuit.
+Then the component `sscb` of `foundation/semiconductors`: equations, mode chart, parameters, and
+its use for worst-case studies on the 3 kV / 3600 A bench (opening within the rating, source
+raised until the breaker fails, failure to an open circuit with and without an adjacent element
+that avalanches, sharing of the energy against the rate of rise of the arc voltage, failure to a
+short circuit). Contains `ssc/sscb.ssc`, `py/check_sscb.py` and the figure data.
+
 ### `snubber_design`
 *Snubber Design Guidelines for a Half-Bridge Leg Based on the Infineon FZ2400R33HE4 IHM-B Module.*
 Defines the voltage budget, quantifies the commutation loop inductance, compares the practical

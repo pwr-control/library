@@ -1,0 +1,101 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component mov
+% MOV with a piecewise-linear curve
+% Metal-oxide varistor for the protections of a bench, with the same kind of
+% curve as the MOV inside sscb.sscb: v = Vref*(i/Iref)^(1/alpha), taken as
+% four straight segments through its points at 0.1 %, 1 %, 10 %, 100 % and
+% 1000 % of Iref. Below the first point, Vref*10^(-3/alpha), only the
+% leakage Goff*v. The curve is piecewise linear, so the block suits the
+% fixed-step local solver.
+%
+%   series_diode = off   symmetric: the same curve for both polarities
+%                        (a backup MOV across a breaker)
+%   series_diode = on    an ideal diode in series, anode on p: the block
+%                        conducts only from p to n and only above the curve,
+%                        and blocks the other polarity (a freewheeling path
+%                        with a threshold across an inductive load)
+%
+% E is the energy it has absorbed. Not modelled: the tolerance of the
+% curve, its drift with temperature and ageing, the forward voltage of the
+% series diode.
+%
+% Defaults: 2.66 kV at 3000 A with alpha = 20: no conduction up to 1.88 kV,
+% about 15 A at 2.0 kV (10 A on the power law).
+
+  nodes
+    p = foundation.electrical.electrical; % p:left
+    n = foundation.electrical.electrical; % n:right
+  end
+
+  parameters
+    Vref  = {2660,  'V'    }; % Voltage at the reference current, V_ref
+    Iref  = {3000,  'A'    }; % Reference current, I_ref
+    alpha = {20,    '1'    }; % Exponent of the V-I curve, alpha
+    series_diode = simscape.enum.onoff.off; % Series diode (conducts only from p to n)
+    Goff  = {1e-9,  '1/Ohm'}; % Leakage conductance
+  end
+
+  parameters (Access = private)
+    V0 = Vref*10^(-3/alpha);               % Voltage at 0.1 % of Iref: start of conduction
+    V1 = Vref*10^(-2/alpha);               % Voltage at 1 % of Iref
+    V2 = Vref*10^(-1/alpha);               % Voltage at 10 % of Iref
+    ga = 0.01*Iref/(Vref*(10^(-2/alpha) - 10^(-3/alpha))); % Slope from 0 to 1 % of Iref
+    gb = 0.09*Iref/(Vref*(10^(-1/alpha) - 10^(-2/alpha))); % Slope from 1 % to 10 %
+    gc = 0.9*Iref/(Vref*(1 - 10^(-1/alpha)));              % Slope from 10 % to 100 %
+    gd = 9*Iref/(Vref*(10^(1/alpha) - 1));                 % Slope above Iref
+  end
+
+  variables
+    i = {0, 'A'};  % Current p -> n
+    v = {0, 'V'};  % Voltage p - n
+    E = {value = {0, 'J'}, priority = priority.high}; % Absorbed energy
+  end
+
+  intermediates (ExternalAccess = observe)
+    % current of the curve for v > 0 and for v < 0: zero inside -V0 ... V0, then the four segments
+    i_fwd = ga*max(v - V0, {0, 'V'}) + (gb - ga)*max(v - V1, {0, 'V'}) ...
+          + (gc - gb)*max(v - V2, {0, 'V'}) + (gd - gc)*max(v - Vref, {0, 'V'});
+    i_rev = ga*min(v + V0, {0, 'V'}) + (gb - ga)*min(v + V1, {0, 'V'}) ...
+          + (gc - gb)*min(v + V2, {0, 'V'}) + (gd - gc)*min(v + Vref, {0, 'V'});
+  end
+
+  branches
+    i : p.i -> n.i;
+  end
+
+  equations
+    assert(Vref > 0 && Iref > 0, 'The reference voltage Vref and the reference current Iref must be positive')
+    assert(alpha > 1, 'The exponent alpha of the curve must be greater than 1')
+    assert(Goff >= 0, 'Goff must not be negative')
+    v == p.v - n.v;
+    if series_diode == simscape.enum.onoff.on
+      i == Goff*v + i_fwd;
+      der(E) == v*i_fwd;
+    else
+      i == Goff*v + i_fwd + i_rev;
+      der(E) == v*(i_fwd + i_rev);
+    end
+  end
+
+end
