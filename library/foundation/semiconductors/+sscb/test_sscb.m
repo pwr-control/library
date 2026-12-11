@@ -1,4 +1,4 @@
-function [nfail, res] = test_sscb(tol, h)
+function [nfail, res] = test_sscb(tol, h, lib)
 %TEST_SSCB  Simscape check of sscb.sscb, alone and on its bench sscb.bench, against check_sscb.py.
 %
 %   nfail = sscb.test_sscb            (library/foundation/semiconductors on the path, any folder)
@@ -8,6 +8,9 @@ function [nfail, res] = test_sscb(tol, h)
 %                                     iterations, as in the benches of this library. Default tolerance
 %                                     2e-2; the instants may move by three steps and the energies of a
 %                                     failed opening have a further allowance of h*V*I (see below)
+%   nfail = sscb.test_sscb([], h, true)  the same cases with the blocks copied from the library
+%                                     sscb_lib.slx, as in a model that uses it: it checks the library
+%                                     that ssc_build wrote (h empty or 0 for the variable step)
 %   [nfail, res] = sscb.test_sscb(...) also returns what was read from the log of each case, for a plot
 %                                     or a closer look: res.normal.t, .v, .i (breaker voltage and
 %                                     current), .E, .Eov, .imov, .iov, .st, .M, on the bench .vD3, .iD2
@@ -15,7 +18,8 @@ function [nfail, res] = test_sscb(tol, h)
 %                                     (backup MOV), .Efw, .ifw (MOV across the load)
 %
 %   For each case a model is built in memory with Simscape Component blocks on the source files, so no
-%   ssc_build is needed. The model runs with ode15s (relative tolerance 1e-6, maximum step 10 us), or
+%   ssc_build is needed; with the third argument the blocks are the ones of sscb_lib.slx, found by
+%   their source file. The model runs with ode15s (relative tolerance 1e-6, maximum step 10 us), or
 %   with the local solver when a step h is given, and the variables are read from the Simscape log.
 %
 %   The block alone: a DC source of 2 kV, a resistor of 2/3 Ohm and an inductor of 2 mH in series with
@@ -58,6 +62,9 @@ function [nfail, res] = test_sscb(tol, h)
 %   - the current at a failure is the one of the last logged instant before the state becomes 2: with
 %     a fixed step the first instant in that state is already one step without MOV.
 
+    if nargin < 3 || isempty(lib)
+        lib = false;                  % false: Simscape Component blocks on the source files
+    end
     if nargin < 2 || isempty(h)
         h = 0;                        % 0: variable step
     end
@@ -87,12 +94,25 @@ function [nfail, res] = test_sscb(tol, h)
     else
         fprintf('\ntest_sscb: ode15s, RelTol 1e-6 (MATLAB %s)\n', version);
     end
+    if lib
+        was_loaded = bdIsLoaded('sscb_lib');
+        try
+            load_system('sscb_lib');
+        catch ME
+            error(['test_sscb: cannot load sscb_lib.slx (%s); build it with ssc_build sscb in ' ...
+                'library/foundation/semiconductors and put that folder on the MATLAB path'], ME.message);
+        end
+        if ~was_loaded
+            close_lib = onCleanup(@() close_system('sscb_lib', 0)); %#ok<NASGU>
+        end
+        fprintf('blocks copied from the library %s\n', get_param('sscb_lib', 'FileName'));
+    end
 
     % =========================================================================== the block alone
     Vs = 2000;
     t_open = 20e-3;
     t_close = 26e-3;
-    alone = struct('Vs', Vs, 'R', 2/3, 'L', 2e-3, 'G', [0 1; t_open 0; t_close 1], 'Tend', 30e-3, 'h', h);
+    alone = struct('Vs', Vs, 'R', 2/3, 'L', 2e-3, 'G', [0 1; t_open 0; t_close 1], 'Tend', 30e-3, 'h', h, 'lib', lib);
     alone.par = {};
 
     fprintf('alone: 2 kV, 2/3 Ohm, 2 mH, closed at 0, opened at 20 ms, closed again at 26 ms\n');
@@ -154,7 +174,7 @@ function [nfail, res] = test_sscb(tol, h)
     % ================================================================================ the bench
     t5 = 35e-3;                       % defaults of sscb.bench: the breaker opens
     tm = 7e-3;                        % middle of the conduction phase (I1 on from 2 to 12 ms)
-    bench = struct('Tend', 42e-3, 'clamp', false, 'backup', false, 'freewheel', false, 'h', h);
+    bench = struct('Tend', 42e-3, 'clamp', false, 'backup', false, 'freewheel', false, 'h', h, 'lib', lib);
     bench.par = {};
     I0 = ref.normal.I0;
 
@@ -304,7 +324,7 @@ function r = run_alone(c)
     pl = get_param(ind, 'PortHandles');
 
     brk = [mdl '/brk'];
-    component_block(brk, 'sscb.sscb', [440 80 520 140], c.par);
+    component_block(brk, 'sscb.sscb', [440 80 520 140], c.par, c.lib);
     [hp, hn, hG, hM] = ports_by_side(brk);
 
     add_line(mdl, ps.LConn(1), pr.LConn(1), 'autorouting', 'on');
@@ -346,26 +366,26 @@ function r = run_bench(c)
     hg = solver_and_reference(mdl, c.h);
 
     bench = [mdl '/bench'];
-    component_block(bench, 'sscb.bench', [240 100 400 220], c.par);
+    component_block(bench, 'sscb.bench', [240 100 400 220], c.par, c.lib);
     [hL, hR, hX, hN, hM] = bench_ports(bench);
     add_line(mdl, hN, hg, 'autorouting', 'on');
     if c.clamp
         cl = [mdl '/clamp'];
-        component_block(cl, 'sscb.clamp', [500 260 560 300], {});
+        component_block(cl, 'sscb.clamp', [500 260 560 300], {}, c.lib);
         pc = get_param(cl, 'PortHandles');
         add_line(mdl, hR, pc.LConn(1), 'autorouting', 'on');
         add_line(mdl, pc.RConn(1), hg, 'autorouting', 'on');
     end
     if c.backup
         bk = [mdl '/backup'];
-        component_block(bk, 'sscb.mov', [290 20 350 60], {'Vref', '5320'});
+        component_block(bk, 'sscb.mov', [290 20 350 60], {'Vref', '5320'}, c.lib);
         pb = get_param(bk, 'PortHandles');
         add_line(mdl, hL, pb.LConn(1), 'autorouting', 'on');
         add_line(mdl, pb.RConn(1), hR, 'autorouting', 'on');
     end
     if c.freewheel
         fw = [mdl '/freewheel'];
-        component_block(fw, 'sscb.mov', [500 340 560 380], {'series_diode', 'simscape.enum.onoff.on'});
+        component_block(fw, 'sscb.mov', [500 340 560 380], {'series_diode', 'simscape.enum.onoff.on'}, c.lib);
         pf = get_param(fw, 'PortHandles');
         add_line(mdl, pf.LConn(1), hg, 'autorouting', 'on');
         add_line(mdl, pf.RConn(1), hX, 'autorouting', 'on');
@@ -414,23 +434,47 @@ function hg = solver_and_reference(mdl, h)
     add_line(mdl, pconn(sc), hg, 'autorouting', 'on');
 end
 
-function component_block(blk, comp, pos, par)
-%COMPONENT_BLOCK  Simscape Component block on the source file of comp, with the parameters par.
-    src = library_block('nesl_utility', '^Simscape\s+Component$');
-    add_block(src, blk, 'Position', pos);
-    try
-        set_param(blk, 'ComponentPath', comp);
-    catch
+function component_block(blk, comp, pos, par, lib)
+%COMPONENT_BLOCK  Block of the component comp with the parameters par: a Simscape Component block on
+%   its source file or, with lib, a copy of its block of sscb_lib.slx.
+    if lib
+        add_block(sscb_lib_block(comp), blk, 'Position', pos);
+    else
+        src = library_block('nesl_utility', '^Simscape\s+Component$');
+        add_block(src, blk, 'Position', pos);
         try
-            set_param(blk, 'SourceFile', comp);
-        catch ME
-            error('test_sscb: cannot load %s (%s); put library/foundation/semiconductors on the MATLAB path', ...
-                comp, ME.message);
+            set_param(blk, 'ComponentPath', comp);
+        catch
+            try
+                set_param(blk, 'SourceFile', comp);
+            catch ME
+                error('test_sscb: cannot load %s (%s); put library/foundation/semiconductors on the MATLAB path', ...
+                    comp, ME.message);
+            end
         end
     end
     for k = 1:2:numel(par)
         set_param(blk, par{k}, par{k + 1});
     end
+end
+
+function src = sscb_lib_block(comp)
+%SSCB_LIB_BLOCK  Path of the block of sscb_lib.slx made from the component comp. It is found by its
+%   source file, because the names of the blocks are the titles of the components, with line breaks.
+    b = find_system('sscb_lib', 'SearchDepth', 1, 'Type', 'block');
+    k = false(size(b));
+    for j = 1:numel(b)
+        for name = {'SourceFile', 'ComponentPath'}
+            try
+                k(j) = k(j) || strcmp(get_param(b{j}, name{1}), comp);
+            catch
+                % a block without that parameter
+            end
+        end
+    end
+    assert(nnz(k) == 1, 'test_sscb: sscb_lib.slx has %d blocks of %s, 1 expected; build it again (ssc_build sscb)', ...
+        nnz(k), comp);
+    src = b{k};
 end
 
 function to_workspace(mdl, hM)
