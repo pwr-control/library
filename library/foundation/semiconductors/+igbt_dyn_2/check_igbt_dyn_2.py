@@ -36,7 +36,8 @@ test of the datasheets, with the load as an ideal current source:
   E. gate charge test (constant gate current) against the gate charge curve of the datasheet;
   F. fixed step, backward Euler, as the Simscape local solver takes the block: the values at 10 ns
      ... 1 us against the reference, and the same runs with the capacitances written as
-     C(v)*dv/dt, the voltages as states: the charge is no longer conserved;
+     C(v)*dv/dt, the voltages as states: the charge is no longer conserved; the advance of one
+     step that comes from the command being taken at the end of the step;
   G. trends away from the fitted point (collector current, gate resistances) against the curves
      of the datasheet: where the model follows them and where it does not;
   H. reference values of the cases that test_igbt_dyn_2.m runs in Simscape;
@@ -47,8 +48,10 @@ test of the datasheets, with the load as an ideal current source:
 
 Run:  python3 check_igbt_dyn_2.py [folder of igbt_dyn_2.ssc] [--figures DIR] [--quick]
 With --figures the curves and the waveforms of the note are written to DIR as tables. With
---quick the parts E, F and G are skipped. The output of a run without arguments is kept in
-check_igbt_dyn_2_output.txt (about two minutes). With a folder, the test file and the library
+--quick the long runs are left out: the first version in the test (part D), parts E and G, and
+in part F the runs with C(v)*dv/dt, the advance and the steps that test_igbt_dyn_2.m does not
+use. The output of a run without arguments is kept in check_igbt_dyn_2_output.txt (about two
+minutes). With a folder, the test file and the library
 are checked only if they are next to it, and the components of the other packages (diode_rr,
 igbt_dyn) are looked for next to it and then in this library.
 
@@ -144,6 +147,20 @@ def pct(x):
 
 def info(label, text):
     print('  %-62s %s' % (label, text))
+
+
+part_first = {}
+
+
+def part(letter):
+    """Start of a part: the number of checks so far, for the count of each part in the note."""
+    part_first[letter] = nchk
+
+
+def part_counts():
+    letters = sorted(part_first)
+    ends = [part_first[k] for k in letters[1:]] + [nchk]
+    return [(k, e - part_first[k]) for k, e in zip(letters, ends)]
 
 
 # ====================================================================================== .ssc files
@@ -870,6 +887,7 @@ def main():
     print('check_igbt_dyn_2: igbt_dyn_2.ssc' + ('' if os.path.abspath(folder) == HERE else ' in %s' % folder))
 
     # ------------------------------------------------------------------------------------------ A
+    part('A')
     print('A. structure of igbt_dyn_2.ssc')
     text = S['text']
     code = re.sub(r"'[^']*'", "''", text)
@@ -899,6 +917,7 @@ def main():
     chk('the equations of the file hold for what this script integrates', worst, 0.0, 1e-12)
 
     # ------------------------------------------------------------------------------------------ B
+    part('B')
     print('B. conduction (Vth = %g V, Kp = %g A/V^2, Vk = %g V, ftail = %g, dsm = %g V)'
           % (p['Vth'], p['Kp'], p['Vk'], p['ftail'], p['dsm']))
     vg = np.array([-15.0, 0.0, p['Vth'], 10.0, 15.0, 20.0])
@@ -984,6 +1003,7 @@ def main():
         val['old_vcesat'] = '%.2f' % v_old
 
     # ------------------------------------------------------------------------------------------ C
+    part('C')
     print('C. charges (Cge = %g nF, Cgen = %g nF, Cgc0 = %g nF, Vjc = %g V, mc = %g, Cce0 = %g nF, Vjo = %g V, mo = %g)'
           % (p['Cge']*1e9, p['Cgen']*1e9, p['Cgc0']*1e9, p['Vjc'], p['mc'], p['Cce0']*1e9, p['Vjo'], p['mo']))
     dv = 1e-4
@@ -1031,6 +1051,7 @@ def main():
     val['cies10'] = '%.0f' % (1e9*(p['Cge'] + float(cap_gc(p, -10.0))))
 
     # ------------------------------------------------------------------------------------------ D
+    part('D')
     print('D. double pulse test at the datasheet point: %g V, %g A, %g nH, +-%g V, RG(off) %g Ohm, RG(on) %g Ohm'
           % (DS['VCC'], DS['IC'], DS['Ls']*1e9, DS['VGE'], DS['RGoff'], DS['RGon']))
     ref, run, start = {}, {}, {}
@@ -1201,6 +1222,7 @@ def main():
             val['new0.%s.%s' % (kind, first)] = '%.4g' % m0[first]
 
     # ------------------------------------------------------------------------------------------ E
+    part('E')
     qg_run = None
     if quick:
         print('E. gate charge test: skipped (--quick)')
@@ -1239,6 +1261,7 @@ def main():
     be = {'off': {}, 'on': {}}
     bev = {}
     berun = {}
+    part('F')
     print('F. fixed step, backward Euler (the Simscape local solver): charges as states, and C(v)*dv/dt')
     for kind, mfun in (('off', m_off), ('on', m_on)):
         dp = Dpt(q, d, kind)
@@ -1290,6 +1313,22 @@ def main():
             chk_true('%g ns: error of td(off) %.3f us with the charges, %.3f us with C(v)*dv/dt' % (h*1e9, eq_, ev_), ev_ > 5*eq_)
             chk_true('%g ns: C(v)*dv/dt loses %.2f uC of the %.2f uC of the gate' % (h*1e9, abs(bev[h]['qerr']), abs(mo['dqg'])),
                      abs(bev[h]['qerr']) > 1e-2*abs(mo['dqg']))
+    adv = {}
+    if not quick:
+        # a fixed-step run has the command of the end of the step: the commutation starts one step early
+        t_half = cross(run['off']['t'], run['off']['vce'], 0.5*DS['VCC'], +1)
+        print('   turn-off, advance on the reference when vce passes VCC/2 [us]: charges as states, C(v)*dv/dt')
+        for h in sorted(be['off']):
+            adv[h] = [1e6*(t_half - cross(berun['off', h, f_]['t'], berun['off', h, f_]['vce'], 0.5*DS['VCC'], +1))
+                      if ('off', h, f_) in berun else math.nan for f_ in ('Q', 'V')]
+            print('     %5g ns  %8.3f  %8.3f' % (h*1e9, adv[h][0], adv[h][1]))
+        for h in (100e-9, 250e-9):
+            chk('%g ns: advance of the block, in steps (the command acts one step early)' % (h*1e9),
+                adv[h][0]/(h*1e6), 1.0, 0.2)
+    for h in adv:
+        val['be%d.off.adv' % round(h*1e9)] = '%.2f' % adv[h][0]
+        if np.isfinite(adv[h][1]):
+            val['bev%d.off.adv' % round(h*1e9)] = '%.2f' % adv[h][1]
     for h in sorted(be['off']):
         for k in OFF_KEYS:
             val['be%d.off.%s' % (round(h*1e9), k)] = '%.4g' % be['off'][h][k]
@@ -1313,6 +1352,7 @@ def main():
             val['be%d.on.%s.dev' % (round(h*1e9), k)] = pct(100*(be['on'][h][k]/mn[k] - 1))
 
     # ------------------------------------------------------------------------------------------ G
+    part('G')
     trend = {}
     if quick:
         print('G. trends away from the datasheet point: skipped (--quick)')
@@ -1392,6 +1432,7 @@ def main():
         val['trend.td78'] = '%.1f' % rg_off[78.0]['td_off']
 
     # ------------------------------------------------------------------------------------------ H
+    part('H')
     print('H. reference values for test_igbt_dyn_2.m (us, J, V, A, uC): variable step, and backward Euler')
     lines = []
     for kind, keys, extra in (('off', OFF_KEYS, ('dqg', 'ic0', 'vce0', 'itl0')), ('on', ON_KEYS, ('dqg', 'ic0', 'vce0', 'vD0'))):
@@ -1415,6 +1456,7 @@ def main():
             print('      not in the test: ' + s_[:60] + ' ...')
 
     # ------------------------------------------------------------------------------------------ I
+    part('I')
     libpath = os.path.join(up, 'igbt_dyn_2_lib.slx')
     if args and not os.path.exists(libpath):
         print('I. the library igbt_dyn_2_lib.slx: none next to %s, not checked' % folder)
@@ -1444,6 +1486,8 @@ def main():
 
     if figdir:
         val['nchk'], val['nfail'] = '%d' % nchk, '%d' % nfail
+        for k, n in part_counts():
+            val['nchk.%s' % k] = '%d' % n
         write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1)
         print('figures: tables and values written to %s' % figdir)
 

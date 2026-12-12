@@ -1,0 +1,1490 @@
+% =============================================================
+%  igbt_dyn_2: a behavioural IGBT for switching transients, charge based
+%  pwr-control documentation - compile with pdflatex (three times) from inside this folder:
+%      pdflatex igbt_dyn_2.tex
+%  The data files of the figures and the numbers of the text are written by
+%      python3 ../../foundation/semiconductors/+igbt_dyn_2/check_igbt_dyn_2.py --figures figures
+%                                                    (figures/*.dat, figures/values.tex)
+%      matlab/simscape_tables.m, matlab/first_version_dpt.m  in MATLAB
+%                                                    (figures/simscape_*, figures/first_version_values.tex)
+%  ../../AAA_template_latex_settings/ is the copy of the pwr-control template kept in this library.
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\input{../../AAA_template_latex_settings/settings}
+
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+\usepgfplotslibrary{groupplots}
+\usepackage[european,straightvoltages]{circuitikz}
+\ctikzset{voltage dir=EF}
+\usepackage[section]{placeins}
+
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+% code names: typewriter, with a possible line break after each underscore and after \cslash
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\DeclareRobustCommand{\code}[1]{\texttt{\let\_\codeus #1}}
+\newcommand{\cslash}{/\allowbreak}
+% numbers written by the scripts: \igv{key} from the Python check, \igs{key} from the Simscape runs
+\newcommand{\igv}[1]{\csname igv@#1\endcsname}
+\newcommand{\igs}[1]{\csname igs@#1\endcsname}
+\input{figures/values.tex}
+\input{figures/simscape_values.tex}
+\input{figures/first_version_values.tex}
+% a value rounded to #1 decimals, and a signed difference in per cent
+\newcommand{\igr}[2]{\num[round-mode=places, round-precision=#1]{\igv{#2}}}
+\newcommand{\igsr}[2]{\num[round-mode=places, round-precision=#1]{\igs{#2}}}
+\newcommand{\igd}[1]{$\igv{#1}$\,\%}
+% smooth functions
+\newcommand{\pos}{\operatorname{pos}}
+% floats: fewer half-empty float pages
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\emergencystretch}{3em}
+\sisetup{per-mode=symbol}
+% figures in grey levels with marks, for a black-and-white print: the lines are the reference
+% (script), the marks are either samples of the same curve or the Simscape samples
+\pgfplotsset{
+	igaxis/.style={
+		width=0.86\linewidth, grid=major, grid style={gray!25},
+		legend style={font=\footnotesize, fill=white, draw=gray!60}, legend cell align=left,
+		tick label style={font=\footnotesize}, label style={font=\small},
+		every axis plot/.append style={line join=round}},
+	ln1/.style={black, thick},
+	ln2/.style={black, thick, densely dashed},
+	ln3/.style={gray!65!black, thick},
+	ln4/.style={gray!65!black, thick, densely dotted},
+	mk1/.style={only marks, mark=o, mark size=1.9pt, black, mark options={solid, thin}},
+	mk2/.style={only marks, mark=square, mark size=1.7pt, black, mark options={solid, thin}},
+	mk3/.style={only marks, mark=star, mark size=2.3pt, black, mark options={solid, thin}},
+	mk4/.style={only marks, mark=triangle, mark size=2.2pt, black, mark options={solid, thin}},
+	ds/.style={only marks, mark=*, mark size=1.9pt, black, mark options={solid, fill=gray!45}}}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Electronics and Control Systems}
+
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries A behavioural IGBT for switching transients} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries the charge-based Simscape block \code{igbt\_dyn\_2}:\\[4pt] model, parameters from a datasheet, checks}
+}
+
+\newcommand{\DocSubtitle}{%
+	Second version of \code{igbt\_dyn}, with the same idea of few datasheet parameters and continuous laws: the charges of the gate and of the collector as states, a conduction current that is zero at zero voltage, and the datasheet definitions of times and energies.
+}
+
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{December 2026}
+
+\newcommand{\DocAbstract}{%
+	\code{igbt\_dyn\_2} is a Simscape block for the commutation of an IGBT: voltage and current edges, Miller plateau, tail current, switching times and energies, sharing of the current between modules in parallel. It is the second version of \code{igbt\_dyn} and keeps its idea: about twenty parameters, nearly all of them read from a datasheet, and continuous laws only, without events. Three things change. The three capacitances are written with two states, the charge of the gate and the charge of the collector: the model has no constraint between its states, and the charge is conserved by any solver at any step. The conduction current is exactly zero at zero voltage and has the sign of the voltage, behind a knee voltage that gives the saturation voltage of the datasheet. The parameters are checked with the datasheet definitions of the switching times and energies. The note describes the laws, shows how the parameters come from a datasheet with the Mitsubishi CM1000HG-130XA (\SI{6.5}{\kilo\volt}, \SI{1000}{\ampere}) as the example, compares the block with the datasheet in the double pulse test, and gives the solver settings and the checks, made with a Python script that reads the laws from the component file and in Simscape (MATLAB R2026b).
+}
+
+\newcommand{\RevisionHistory}{%
+	00 & December 2026 & First issue: the model, the parameters from a datasheet, the double pulse test, solver settings, checks. & \DocAuthor \\
+}
+
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/library.git}
+\newcommand{\MetaValueALabel}{library.git}
+
+\newcommand{\MetaLabelB}{Framework}
+\newcommand{\MetaValueB}{MATLAB/Simulink/Simscape, Python}
+
+\begin{document}
+
+\input{../../AAA_template_latex_settings/titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\begin{onehalfspace}
+
+% =============================================================
+\section*{Nomenclature}
+\addcontentsline{toc}{section}{Nomenclature}
+\markboth{Nomenclature}{Nomenclature}
+\label{sec:nomenclature}
+
+\begingroup
+\rowcolors{2}{tableShade}{white}
+\begin{longtable}{@{} l p{0.74\linewidth} @{}}
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\bottomrule
+	\endlastfoot
+	DPT & double pulse test: the commutation of one switch against a free-wheeling diode with an inductive load, the test circuit of the datasheets \\
+	$v\ped{ge}$ & gate-emitter voltage at the chip, after the internal gate resistance \\
+	$v\ped{GE}$ & gate-emitter voltage at the terminals of the block, the one of the datasheet definitions \\
+	$v\ped{ce}$, $v\ped{gc}$ & collector-emitter voltage; gate-collector voltage $v\ped{ge} - v\ped{ce}$ \\
+	$i\ped{c}$, $i\ped{g}$ & currents into the terminals \code{C} and \code{G} \\
+	$i\ped{ch0}$ & static conduction current: the output characteristic \\
+	$i\ped{cnd}$ & conduction current from \code{C} to \code{E}: channel and tail \\
+	$i\ped{tl}$ & tail state, a current \\
+	$i\ped{lk}$, $i\ped{av}$ & current of the off state (leakage and avalanche); avalanche current \\
+	$v\ped{ov}$, $v\ped{d}$, $v\ped{x}$ & gate overdrive, voltage across the channel, their smooth minimum \\
+	$s\ped{d}$ & smooth sign of $v\ped{d}$ \\
+	$q\ped{ge}$, $q\ped{gc}$, $q\ped{ce}$ & charges of the three capacitances \\
+	$q\ped{g}$, $q\ped{c}$ & the two states of the capacitances: charge of the gate $q\ped{ge} + q\ped{gc}$ and charge of the collector $q\ped{ce} - q\ped{gc}$ \\
+	$c\ped{ge}$, $c\ped{gc}$, $c\ped{ce}$ & incremental capacitances $\mathrm{d}q/\mathrm{d}v$ of the three charge laws \\
+	$C\ped{ies}$, $C\ped{oes}$, $C\ped{res}$ & small-signal capacitances of the datasheet at $v\ped{GE} = 0$: $c\ped{ge}+c\ped{gc}$, $c\ped{ce}+c\ped{gc}$, $c\ped{gc}$ \\
+	$V\ped{th}$, $K\ped{p}$, $\lambda$ & threshold, transconductance parameter and output-conductance coefficient of the square law \\
+	$V\ped{k}$ & knee voltage of the on-state characteristic \\
+	$C\ped{ge}$, $C\ped{gen}$ & gate-emitter capacitance above and below \SI{0}{\volt} \\
+	$C\ped{gc0}$, $V\ped{jc}$, $m\ped{c}$ & Miller law: capacitance for $v\ped{gc} > 0$, junction potential and grading coefficient for $v\ped{gc} < 0$ \\
+	$C\ped{ce0}$, $V\ped{jo}$, $m\ped{o}$ & law of the output capacitance \\
+	$R\ped{g}$, $R\ped{G}$ & internal gate resistance of the block; external gate resistance \\
+	$f\ped{tail}$, $\tau\ped{T}$ & tail fraction of the on-state current and its time constant \\
+	$G\ped{off}$, $V\ped{br}$, $R\ped{br}$ & off-state conductance; avalanche voltage and slope resistance \\
+	$\delta$, $\delta\ped{av}$ & smoothing widths, parameters \code{dsm} and \code{dav} \\
+	$V\ped{CC}$, $I\ped{C}$, $L\ped{s}$ & voltage, load current and stray inductance of the double pulse test \\
+	$V\ped{pl}$ & gate voltage of the Miller plateau, $V\ped{th} + \sqrt{2 I\ped{C}/K\ped{p}}$ \\
+	$Q\ped{M}$ & Miller charge: change of $q\ped{gc}$ while $v\ped{ce}$ goes from the on-state value to $V\ped{CC}$ \\
+	$t\ped{d(off)}$, $t\ped{f}$, $E\ped{off}$ & turn-off delay time, fall time and turn-off energy (definitions in Table~\ref{tab:definitions}) \\
+	$t\ped{d(on)}$, $t\ped{r}$, $E\ped{on}$ & turn-on delay time, rise time and turn-on energy \\
+	$I\ped{rr}$, $Q\ped{rr}$, $t\ped{rr}$, $E\ped{rec}$ & reverse recovery of the diode: peak current, charge, time and energy \\
+	$Q\ped{G}$ & total gate charge of the datasheet, from $-15$ to \SI{+15}{\volt} \\
+	$W$ & energy stored in the three capacitances \\
+	$h$ & step of a fixed-step solver \\
+	\code{M} & measurement output of the block, seven values (Table~\ref{tab:outputs}) \\
+\end{longtable}
+\addtocounter{table}{-1}
+\rowcolors{1}{white}{white}
+\endgroup
+
+% =============================================================
+\section{Introduction and scope}
+\label{sec:intro}
+
+A commutation study needs a switch that makes its own edges. How fast the voltage rises at turn-off, how high it goes on the stray inductance, how the current is shared between modules in parallel while it falls, what a gate resistor or a clamp changes: none of this comes out of an ideal switch, and all of it comes out of a few properties of the device, which are its transfer characteristic, its capacitances and its tail current. The component \code{igbt\_dyn} of this library \cite{igbt_dyn_note} is a behavioural model built on these properties: a MOS channel with a square law, three nonlinear capacitances written as charges, an internal gate resistance and a tail current. It has few parameters, all of them meant to be read from a datasheet, and it is written with continuous laws only, without \code{if} and without events, so that a variable-step solver does not have to locate discontinuities.
+
+\code{igbt\_dyn\_2} is a second version with the same idea. It was written after a review of the first one in a study of the commutation of \SI{6.5}{\kilo\volt} modules in parallel, which found four points.
+\begin{enumerate}[nosep]
+	\item \emph{The states.} \code{igbt\_dyn} has one charge for each of the three capacitances. The three capacitances form a loop between gate, collector and emitter, so the three charges are functions of two voltages only and the model has a constraint between its states. In the double pulse test built for this note (Section~\ref{sec:first}) the turn-off with a variable-step solver does not compile or stops on the minimum step size, and with the fixed-step local solver the charge of the gate is not conserved: on the low side \SI{\igs{fv.be100.low.off.v1.qerr}}{\micro\coulomb} are lost, out of about nine, and the commutation happens at the wrong instant.
+	\item \emph{The conduction current around zero voltage.} The current of \code{igbt\_dyn} at $v\ped{ce} = 0$ is not zero: it is $K\ped{p}\,v\ped{ov}\,\delta/2$, \SI{\igv{old_i0}}{\ampere} at \SI{15}{\volt} for the module of the example. Its tail current does not depend on $v\ped{ce}$, so it keeps flowing when the voltage reverses and the block then delivers power. There is no knee voltage: at the rated current the model has \SI{\igv{old_vcesat}}{\volt} where the datasheet has \SI{2.60}{\volt}.
+	\item \emph{The definitions.} The switching times and energies of a datasheet have precise definitions (IEC~60747-9). In particular, the levels of the gate voltage are counted from \SI{0}{\volt} and not on the swing of the driver. A set of parameters fitted with other levels is a different set: Section~\ref{sec:definitions} gives the size of the effect.
+	\item \emph{The gate below \SI{0}{\volt}.} With a driver that goes to \SI{-15}{\volt} nearly half of the gate charge of the datasheet is exchanged below \SI{0}{\volt}, where the gate charge curve has a slope that the constant $C\ped{ge}$ of the positive side does not give.
+\end{enumerate}
+The second version has the charge of the gate and the charge of the collector as its two states, a conduction law that is exactly zero at zero voltage behind a knee voltage, a second gate-emitter capacitance for negative gate voltage, an off-state conductance, an avalanche knee and a measurement output. \code{igbt\_dyn} stays in the library as it is, and the models that use it are not touched. With $V\ped{k} = 0$ and $C\ped{gen} = C\ped{ge}$ the new block has the same waveforms as the old one within \SI{\igv{old.off.dev}}{\percent} (Section~\ref{sec:first}).
+
+The block is for the transient of one commutation or of a few: it has no thermal port, one set of parameters holds at one junction temperature, and the antiparallel diode is not included (it is paired with \code{diode\_rr} \cite{igbt_dyn_note}). For losses and temperatures over many periods the library has \code{igbt\_simple\_2th}.
+
+Section~\ref{sec:model} describes the laws of the block. Section~\ref{sec:parameters} is the procedure to get the parameters from a datasheet, with the Mitsubishi CM1000HG-130XA \cite{cm1000} at \SI{25}{\celsius} as the example; its values are the defaults of the block. Section~\ref{sec:dpt} puts the block in the double pulse test of the datasheet, with a wiring drawing of the circuit, and compares times, energies and trends. Section~\ref{sec:solver} gives the solver settings, Section~\ref{sec:checks} lists the checks and Section~\ref{sec:open} the limits.
+
+% =============================================================
+\section{The model}
+\label{sec:model}
+
+\subsection{Structure}
+\label{sec:structure}
+
+Seen from its terminals the block is the network of Figure~\ref{fig:structure}. The internal gate resistance $R\ped{g}$ connects the terminal \code{G} to the gate of the chip. Three voltage-dependent capacitances sit between the gate of the chip, the collector and the emitter. A current source from \code{C} to \code{E} carries the conduction current $i\ped{cnd}$, which is the MOS channel together with the tail. A last branch carries the off-state current $i\ped{lk}$: a conductance and an avalanche knee. The voltages of the laws are $v\ped{ge}$, between the gate of the chip and \code{E}, $v\ped{ce}$ between \code{C} and \code{E}, and $v\ped{gc} = v\ped{ge} - v\ped{ce}$.
+
+There are no inductances in the block. The stray inductances of the module and of the circuit are outside, where the study needs them: in the collector, in the emitter, between the emitters of modules in parallel, in the gate loop.
+
+\begin{figure}[H]
+	\centering
+	\begin{circuitikz}[scale=0.95, transform shape, font=\small]
+		\ctikzset{bipoles/length=1.0cm}
+		\coordinate (g) at (2.8,0);
+		\draw (0,0) node[left] {\code{G}} to[R, o-*, l=$R\ped{g}$] (g);
+		\draw (g) to[C, l=$q\ped{gc}(v\ped{gc})$] (2.8,2.3) coordinate (ct);
+		\draw (g) to[C, l_=$q\ped{ge}(v\ped{ge})$] (2.8,-2.3) coordinate (et);
+		\draw (ct) -- (11.0,2.3);
+		\draw (et) -- (11.0,-2.3);
+		\draw (6.0,2.3) to[C, l=$q\ped{ce}(v\ped{ce})$, *-*] (6.0,-2.3);
+		\draw (8.7,2.3) to[american controlled current source, l=$i\ped{cnd}$, *-*] (8.7,-2.3);
+		\draw (11.0,2.3) to[generic, l=$i\ped{lk}$] (11.0,-2.3);
+		\draw (7.3,2.3) to[short, *-o] (7.3,3.2) node[above] {\code{C}};
+		\draw (7.3,-2.3) to[short, *-o] (7.3,-3.2) node[below] {\code{E}};
+		\node[font=\footnotesize, anchor=south west] at (2.95,0.05) {gate of the chip};
+		\node[font=\footnotesize, align=left, anchor=west] at (11.45,0.9) {off state:\\$G\ped{off}$, avalanche};
+		\node[font=\footnotesize, align=left, anchor=east] at (8.2,-1.3) {channel\\and tail};
+	\end{circuitikz}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Equivalent circuit of the block.]{Equivalent circuit of \code{igbt\_dyn\_2}: internal gate resistance, the three capacitances as charge laws, the conduction current (channel and tail) and the off-state branch. The antiparallel diode is a separate block.}
+	\label{fig:structure}
+\end{figure}
+
+\subsection{Smooth functions}
+\label{sec:smooth}
+
+The laws are piecewise by nature: a channel that conducts above a threshold, a capacitance that changes law when a voltage changes sign. As in \code{igbt\_dyn}, each piece is joined to the next with a smooth function instead of an \code{if}. Three functions are used, all with the width $\delta$ (parameter \code{dsm}, \SI{0.1}{\volt}):
+\begin{equation}
+	\pos(x) = \tfrac12\left(x + \sqrt{x^2 + \delta^2}\right),
+	\qquad
+	\operatorname{smin}(a,b) = \frac{a\,b}{\left(a^8 + b^8\right)^{1/8}},
+	\qquad
+	\operatorname{sgn}_\delta(x) = \frac{x}{\sqrt{x^2 + \delta^2}} .
+	\label{eq:smooth}
+\end{equation}
+$\pos(x)$ is the positive part of $x$: it tends to $x$ for $x \gg \delta$ and to zero for $x \ll -\delta$, and it is always positive. $\operatorname{smin}(a,b)$ is the smaller of $a$ and $b$ when $b > 0$: it tends to $a$ for $|a| \ll b$ and to $b$ for $a \gg b$, it is zero when $a$ is zero and it has the sign of $a$. $\operatorname{sgn}_\delta$ is a sign that passes through zero with a finite slope. In the component file the eighth root is written as three square roots, and the laws contain sums, products, powers and square roots only.
+
+\subsection{Conduction}
+\label{sec:conduction}
+
+The static characteristic is a MOS square law in series with a knee voltage $V\ped{k}$, which stands for the collector junction of the IGBT:
+\begin{align}
+	v\ped{ov} &= \pos\left(v\ped{ge} - V\ped{th}\right), \label{eq:vov}\\
+	v\ped{d} &= \pos\left(v\ped{ce} - V\ped{k}\right) - \pos\left(-V\ped{k}\right), \label{eq:vd}\\
+	v\ped{x} &= \operatorname{smin}\left(v\ped{d}, v\ped{ov}\right), \label{eq:vx}\\
+	i\ped{ch0} &= K\ped{p}\,v\ped{x}\left(v\ped{ov} - \tfrac12 v\ped{x}\right)\left(1 + \lambda\,\pos(v\ped{ce})\right). \label{eq:ich0}
+\end{align}
+$v\ped{ov}$ is the gate overdrive and $v\ped{d}$ is the voltage across the channel, which is what is left of $v\ped{ce}$ beyond the knee. The second term of \eqref{eq:vd} is a constant that makes $v\ped{d}$ exactly zero at $v\ped{ce} = 0$. The law has these properties, all of them checked by the script of Section~\ref{sec:checks}:
+\begin{itemize}[nosep]
+	\item \emph{at $v\ped{ce} = 0$ the current is exactly zero}, for any gate voltage, and it has the sign of $v\ped{ce}$ everywhere, because $|v\ped{x}| \le v\ped{ov}$ keeps the bracket of \eqref{eq:ich0} positive;
+	\item for $v\ped{d} \ll v\ped{ov}$ (linear region) $i\ped{ch0} = K\ped{p}\,v\ped{d}\,(v\ped{ov} - v\ped{d}/2)$: the on-state voltage at a given current is $V\ped{k}$ plus the drop on the channel;
+	\item for $v\ped{d} \gg v\ped{ov}$ (saturation) $i\ped{ch0} = \tfrac12 K\ped{p}\,v\ped{ov}^2\,(1 + \lambda v\ped{ce})$: the transfer characteristic, and with the default set \SI{\igv{isat15}}{\ampere} at \SI{15}{\volt};
+	\item the current increases with $v\ped{ce}$ and with $v\ped{ge}$ everywhere;
+	\item for $v\ped{ce} < 0$ the block does not conduct: $v\ped{d}$ stays between $-\delta/2$ and zero, and the reverse current is that of the off-state conductance plus a small channel term. The reverse path is the diode, outside the block.
+\end{itemize}
+Figure~\ref{fig:static} shows the two characteristics with the default set and the points of the datasheet; Section~\ref{sec:extraction} says how the three parameters are found. Figure~\ref{fig:origin} compares the law with that of \code{igbt\_dyn} for the same $K\ped{p}$ and $V\ped{th}$. The first version has neither the knee nor the zero: its smooth minimum is taken between $\pos(v\ped{ce})$ and $v\ped{ov}$, and $\pos(0) = \delta/2$ leaves \SI{\igv{old_i0}}{\ampere} at $v\ped{ce} = 0$.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.9cm}, igaxis, width=0.47\linewidth, height=6.6cm]
+			\nextgroupplot[xlabel={$v\ped{ce}$ [\si{\volt}]}, ylabel={$i\ped{c}$ [\si{\ampere}]}, xmin=0, xmax=6, ymin=0, ymax=2600,
+				title={\footnotesize output characteristic}, legend pos=north west]
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic9] {figures/output.dat};
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic10] {figures/output.dat};
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic11] {figures/output.dat};
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic12] {figures/output.dat};
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic13] {figures/output.dat};
+			\addplot[ln3, thin, forget plot] table[x=vce, y=ic20] {figures/output.dat};
+			\addplot[ln1] table[x=vce, y=ic15] {figures/output.dat};
+			\addlegendentry{model, \SI{15}{\volt}}
+			\addplot[ds] table[x=vce, y=ic] {figures/output_ds.dat};
+			\addlegendentry{datasheet, \SI{15}{\volt}}
+			\node[font=\scriptsize, anchor=south east] at (axis cs:6,181) {\SI{9}{\volt}};
+			\node[font=\scriptsize, anchor=south east] at (axis cs:6,501) {\SI{10}{\volt}};
+			\node[font=\scriptsize, anchor=south east] at (axis cs:6,980) {\SI{11}{\volt}};
+			\node[font=\scriptsize, anchor=south east] at (axis cs:6,1617) {\SI{12}{\volt}};
+			\node[font=\scriptsize, anchor=south east] at (axis cs:6,2414) {\SI{13}{\volt}};
+			\node[font=\scriptsize, anchor=west] at (axis cs:4.0,2150) {\SI{15}{\volt}};
+			\node[font=\scriptsize, anchor=east] at (axis cs:2.75,2150) {\SI{20}{\volt}};
+			\nextgroupplot[xlabel={$v\ped{ge} = v\ped{ce}$ [\si{\volt}]}, ylabel={$i\ped{c}$ [\si{\ampere}]}, xmin=7, xmax=13, ymin=0, ymax=2600,
+				title={\footnotesize transfer characteristic}, legend pos=north west]
+			\addplot[ln1] table[x=vge, y=ic] {figures/transfer.dat};
+			\addlegendentry{model}
+			\addplot[ds] table[x=vge, y=ic] {figures/transfer_ds.dat};
+			\addlegendentry{datasheet}
+		\end{groupplot}
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Static characteristics of the default set.]{Static characteristics of the default set (CM1000HG-130XA, \SI{25}{\celsius}) and the points read from the graphs of the datasheet. Left: output characteristic at seven gate voltages; the datasheet gives the curve at \SI{25}{\celsius} for \SI{15}{\volt} only. Right: transfer characteristic.}
+	\label{fig:static}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[igaxis, width=0.68\linewidth, height=6.4cm, xlabel={$v\ped{ce}$ [\si{\volt}]}, ylabel={$i\ped{c}$ at $v\ped{ge} = \SI{15}{\volt}$ [\si{\ampere}]},
+			xmin=-0.5, xmax=3.5, ymin=-150, ymax=1900, legend pos=north west]
+			\addplot[ln1, mark=o, mark repeat=16, mark size=1.9pt, mark options={solid, thin}] table[x=vce, y=ic] {figures/origin.dat};
+			\addlegendentry{\code{igbt\_dyn\_2}}
+			\addplot[ln2, mark=square, mark repeat=16, mark phase=8, mark size=1.7pt, mark options={solid, thin}] table[x=vce, y=ic_first] {figures/origin.dat};
+			\addlegendentry{\code{igbt\_dyn}, same $K\ped{p}$ and $V\ped{th}$}
+			\addplot[ds] table[x=vce, y=ic] {figures/output_ds.dat};
+			\addlegendentry{datasheet}
+			\addplot[black, thin, forget plot] coordinates {(-0.5,0) (3.5,0)};
+			\addplot[black, thin, forget plot] coordinates {(0,-150) (0,1900)};
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[The conduction law around the origin, against the first version.]{The conduction law at \SI{15}{\volt} around the origin. \code{igbt\_dyn\_2} passes through zero and has the knee of the collector junction; \code{igbt\_dyn} carries \SI{\igv{old_i0}}{\ampere} at $v\ped{ce} = 0$ and reaches the rated current at \SI{\igv{old_vcesat}}{\volt}.}
+	\label{fig:origin}
+\end{figure}
+
+\subsection{Tail current}
+\label{sec:tail}
+
+At turn-off the MOS channel closes with the gate voltage, but part of the current goes on for some microseconds while the charge stored in the drift region recombines. As in the first version, this is a fraction $f\ped{tail}$ of the conduction current that follows the channel through a first-order lag:
+\begin{align}
+	\tau\ped{T}\,\frac{\mathrm{d}i\ped{tl}}{\mathrm{d}t} &= f\ped{tail}\,s\ped{d}\,i\ped{ch0} - i\ped{tl},
+	\qquad s\ped{d} = \operatorname{sgn}_\delta(v\ped{d}), \label{eq:tail}\\
+	i\ped{cnd} &= i\ped{ch0}\left(1 - f\ped{tail}\,s\ped{d}^2\right) + s\ped{d}\,i\ped{tl}. \label{eq:icnd}
+\end{align}
+In the steady state $i\ped{tl} = f\ped{tail}\,s\ped{d}\,i\ped{ch0}$ and $i\ped{cnd} = i\ped{ch0}$: the tail does not change the static curve. When the channel closes, $i\ped{ch0}$ goes to zero and $i\ped{cnd}$ is left with $s\ped{d}\,i\ped{tl}$, which decays with $\tau\ped{T}$. The factor $s\ped{d}$ is 1 as soon as $v\ped{ce}$ is a few tenths of a volt beyond the knee and it is what is new here. Since $s\ped{d}\,i\ped{ch0} \ge 0$ always, the state $i\ped{tl}$ never becomes negative, both terms of \eqref{eq:icnd} have the sign of $v\ped{ce}$ and vanish with it, and
+\begin{equation}
+	v\ped{ce}\,i\ped{cnd} \ge 0
+	\label{eq:passive}
+\end{equation}
+at every instant, whatever the tail state: the conduction branch never delivers power. In \code{igbt\_dyn} the tail is a current source that does not know the voltage. With $v\ped{ce} = \SI{-1}{\volt}$ and the tail of the rated current still there, the first version pushes \SI{\igv{old_tail_w}}{\ampere} from \code{C} to \code{E} against the voltage.
+
+\subsection{Off state and avalanche}
+\label{sec:offstate}
+
+\begin{equation}
+	i\ped{lk} = G\ped{off}\,v\ped{ce} + i\ped{av},
+	\qquad
+	i\ped{av} = \frac{\pos_{\delta\ped{av}}\left(v\ped{ce} - V\ped{br}\right) - \pos_{\delta\ped{av}}\left(-V\ped{br}\right)}{R\ped{br}} .
+	\label{eq:leak}
+\end{equation}
+$G\ped{off}$ is the leakage of the blocking device; it also keeps a floating collector at a defined voltage. Above $V\ped{br}$ the block conducts with the slope resistance $R\ped{br}$. This is a sign that the voltage went beyond the rating, with a finite current instead of an unlimited voltage; it is not a model of the dynamic avalanche of the device. The avalanche current is on the output \code{M}.
+
+\subsection{Charges}
+\label{sec:charges}
+
+The three capacitances are written as charges, functions of their own voltage only. With $x^{+} = \pos(x)$ and $x^{-} = x - \pos(x)$, the positive and the negative part of a voltage,
+\begin{align}
+	q\ped{ge} &= C\ped{ge}\,v\ped{ge}^{+} + C\ped{gen}\,v\ped{ge}^{-}, \label{eq:qge}\\
+	q\ped{gc} &= C\ped{gc0}\,v\ped{gc}^{+} - \frac{C\ped{gc0}\,V\ped{jc}}{1-m\ped{c}}\left[\left(1 - \frac{v\ped{gc}^{-}}{V\ped{jc}}\right)^{1-m\ped{c}} - 1\right], \label{eq:qgc}\\
+	q\ped{ce} &= \frac{C\ped{ce0}\,V\ped{jo}}{1-m\ped{o}}\left[\left(1 + \frac{v\ped{ce}^{+}}{V\ped{jo}}\right)^{1-m\ped{o}} - 1\right] + C\ped{ce0}\,v\ped{ce}^{-}. \label{eq:qce}
+\end{align}
+Their derivatives are the incremental capacitances:
+\begin{equation}
+	\begin{gathered}
+		c\ped{ge} = \begin{cases} C\ped{ge} & v\ped{ge} > 0\\ C\ped{gen} & v\ped{ge} < 0 \end{cases}
+		\qquad\qquad
+		c\ped{gc} = \begin{cases} C\ped{gc0} & v\ped{gc} > 0\\[2pt] C\ped{gc0}\left(1 - \dfrac{v\ped{gc}}{V\ped{jc}}\right)^{-m\ped{c}} & v\ped{gc} < 0 \end{cases}
+		\\[6pt]
+		c\ped{ce} = \begin{cases} C\ped{ce0}\left(1 + \dfrac{v\ped{ce}}{V\ped{jo}}\right)^{-m\ped{o}} & v\ped{ce} > 0\\[2pt] C\ped{ce0} & v\ped{ce} < 0 \end{cases}
+	\end{gathered}
+	\label{eq:caps}
+\end{equation}
+The gate-emitter capacitance has two values, because the gate charge curve of a datasheet has two slopes there: for the module of the example the gate takes more than twice the charge per volt below \SI{0}{\volt} than above (Figure~\ref{fig:gatecharge}). The Miller capacitance is the large oxide capacitance $C\ped{gc0}$ while the device is on ($v\ped{gc} > 0$: the gate is above the collector) and falls with a depletion law when the collector rises above the gate. The output capacitance is a depletion law of $v\ped{ce}$. The laws \eqref{eq:qgc} and \eqref{eq:qce} are those of \code{igbt\_dyn}; $C\ped{gen}$ is new.
+
+The datasheet gives the small-signal capacitances at $v\ped{GE} = 0$ against $v\ped{ce}$, where $v\ped{gc} = -v\ped{ce}$: $C\ped{ies} = c\ped{ge} + c\ped{gc}$, $C\ped{oes} = c\ped{ce} + c\ped{gc}$ and $C\ped{res} = c\ped{gc}$. Figure~\ref{fig:caps} compares them with the default set. For the block $v\ped{GE} = 0$ is the corner of \eqref{eq:qge}, where $c\ped{ge}$ passes from $C\ped{gen}$ to $C\ped{ge}$ within a few $\delta$ and is their mean at exactly \SI{0}{\volt}; the comparison takes the side above the corner, $c\ped{ge} = C\ped{ge}$, which is where the small-signal value of the datasheet lies. $C\ped{ies}$ agrees, and so does the output capacitance $c\ped{ce}$, which is fitted on $C\ped{oes} - C\ped{res}$ (at \SI{10}{\volt}: \SI{\igv{cce10}}{\nano\farad} against \SI{5.4}{\nano\farad}). The Miller capacitance does not: at \SI{10}{\volt} the model has \SI{\igv{cgc10}}{\nano\farad} where the datasheet has \SI{0.8}{\nano\farad}, and $C\ped{oes}$ of the model is larger by the same amount. This is a choice, and the most important one of the parameter set. The Miller law of the block is an \emph{effective} law, fitted on the turn-off of the datasheet and not on $C\ped{res}$: Section~\ref{sec:miller} gives the reason and Section~\ref{sec:trends} what it costs.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{loglogaxis}[igaxis, width=0.72\linewidth, height=7.0cm, xlabel={$v\ped{ce}$ [\si{\volt}]}, ylabel={capacitance at $v\ped{GE} = 0$ [\si{\nano\farad}]},
+			xmin=0.1, xmax=4000, ymin=0.08, ymax=600, legend style={at={(0.5,-0.24)}, anchor=north}, legend columns=4]
+			\addplot[ln1] table[x=vce, y=cies] {figures/caps.dat};
+			\addlegendentry{model $C\ped{ies}$}
+			\addplot[mk1] table[x=vce, y=cies] {figures/caps_ds.dat};
+			\addlegendentry{datasheet $C\ped{ies}$}
+			\addplot[ln2] table[x=vce, y=coes] {figures/caps.dat};
+			\addlegendentry{model $C\ped{oes}$}
+			\addplot[mk2] table[x=vce, y=coes] {figures/caps_ds.dat};
+			\addlegendentry{datasheet $C\ped{oes}$}
+			\addplot[ln3] table[x=vce, y=cres] {figures/caps.dat};
+			\addlegendentry{model $C\ped{res} = c\ped{gc}$}
+			\addplot[mk3] table[x=vce, y=cres] {figures/caps_ds.dat};
+			\addlegendentry{datasheet $C\ped{res}$}
+			\addplot[ln4] table[x=vce, y=cce] {figures/caps.dat};
+			\addlegendentry{model $c\ped{ce}$}
+			\addplot[mk4] table[x=vce, y=cce] {figures/caps_ds.dat};
+			\addlegendentry{datasheet $C\ped{oes} - C\ped{res}$}
+		\end{loglogaxis}
+	\end{tikzpicture}
+	\captionsetup{width=0.88\textwidth, font=small}
+	\caption[Capacitances of the default set against the datasheet.]{Incremental capacitances of the default set against $v\ped{ce}$ at $v\ped{GE} = 0$ (for the block just above it, with $c\ped{ge} = C\ped{ge}$), and the points read from the capacitance graph of the datasheet (\SI{25}{\celsius}, \SI{100}{\kilo\hertz}). $C\ped{ies}$ and $c\ped{ce}$ follow the datasheet; the Miller capacitance of the model is an effective law, more than ten times the small-signal $C\ped{res}$.}
+	\label{fig:caps}
+\end{figure}
+
+\subsection{States and equations}
+\label{sec:states}
+
+The three capacitances of Figure~\ref{fig:structure} form a loop: the three charges depend on two voltages. The block takes as states the charge of the gate node and the charge of the collector node,
+\begin{equation}
+	q\ped{g} = q\ped{ge} + q\ped{gc},
+	\qquad
+	q\ped{c} = q\ped{ce} - q\ped{gc},
+	\label{eq:states}
+\end{equation}
+and its equations are
+\begin{align}
+	v\ped{GE} &= v\ped{ge} + R\ped{g}\,i\ped{g} + \epsilon\,v\ped{ge}^3, \label{eq:gate}\\
+	i\ped{g} &= \frac{\mathrm{d}q\ped{g}}{\mathrm{d}t}, \label{eq:ig}\\
+	i\ped{c} &= \frac{\mathrm{d}q\ped{c}}{\mathrm{d}t} + i\ped{cnd} + i\ped{lk}, \label{eq:ic}
+\end{align}
+with the tail equation \eqref{eq:tail}. The emitter carries $i\ped{g} + i\ped{c}$. There are three states in all: $q\ped{g}$, $q\ped{c}$ and $i\ped{tl}$.
+
+\paragraph{No constraint between the states.} The states \eqref{eq:states} are functions of the two voltages, with the capacitance matrix
+\begin{equation}
+	\frac{\partial(q\ped{g}, q\ped{c})}{\partial(v\ped{ge}, v\ped{ce})} =
+	\begin{pmatrix} c\ped{ge} + c\ped{gc} & -c\ped{gc}\\ -c\ped{gc} & c\ped{ce} + c\ped{gc} \end{pmatrix},
+	\qquad
+	\det = c\ped{ge}\,c\ped{ce} + c\ped{gc}\left(c\ped{ge} + c\ped{ce}\right) > 0 .
+	\label{eq:capmatrix}
+\end{equation}
+The matrix is symmetric and positive definite at every voltage, so the two voltages are functions of the two charges and nothing has to be differentiated: the model is a system of index 1 by itself. This holds whatever is connected outside, provided it is not a capacitor or a voltage source straight across two terminals (Section~\ref{sec:use}). In particular the emitter can float between two inductances, which is the case of modules in parallel. With one charge for each capacitance, as in \code{igbt\_dyn}, there are three differential variables for two degrees of freedom and Simscape has to reduce the system; Section~\ref{sec:first} shows what happens then.
+
+\paragraph{The charge is conserved.} Equation \eqref{eq:ig} gives the gate current as the derivative of a function of the voltages. Any implicit method applied to it, at any step, satisfies
+\begin{equation}
+	\sum_n h_n\,i\ped{g}(t_n) = q\ped{g}(t\ped{end}) - q\ped{g}(t_0)
+	\label{eq:conservation}
+\end{equation}
+to the tolerance of the nonlinear iteration; with backward Euler this is the method itself, $(q\ped{g}(t_n) - q\ped{g}(t_{n-1}))/h = i\ped{g}(t_n)$. The charge that the driver has to deliver through $R\ped{G}$ to complete a commutation is therefore the right one whatever the step, and the delay times, which are that charge divided by the gate current, degrade slowly when the step grows. The same holds for the collector. A model that writes the capacitances as $C(v)\,\mathrm{d}v/\mathrm{d}t$, with the voltages as states, has no such property: with a fixed step the capacitance is taken at one end of the step, and the Miller capacitance changes by more than two orders of magnitude during the rise of the voltage. Section~\ref{sec:fixed} measures the difference: at \SI{100}{\nano\second} the error of $t\ped{d(off)}$ is \igv{bev100.off.td_ratio} times larger.
+
+% Table 1 is declared here, a page before the subsection that presents it, so that it goes to the top of the page of that subsection
+\begin{table}[tbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Parameters of the block.]{Parameters of \code{igbt\_dyn\_2}. Defaults: Mitsubishi CM1000HG-130XA at \SI{25}{\celsius}. Source: D read from the datasheet, F fitted on the turn-off of the datasheet, A assumed.}
+	\label{tab:parameters}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l l X l @{}}
+		\toprule
+		\textbf{Parameter} & \textbf{Default} & \textbf{Meaning} & \textbf{Source} \\
+		\midrule
+		\code{Vth} & \SI{7.49}{\volt} & threshold of the square law, $V\ped{th}$ & D, transfer characteristic \\
+		\code{Kp} & \SI{159}{\ampere\per\volt\squared} & transconductance parameter, $K\ped{p}$ & D, transfer characteristic \\
+		\code{lam} & \SI{0}{\per\volt} & output conductance in saturation, $\lambda$ & A \\
+		\code{Vk} & \SI{1.7}{\volt} & knee voltage of the on state, $V\ped{k}$ & D, saturation voltage \\
+		\code{Cge} & \SI{140}{\nano\farad} & gate-emitter capacitance for $v\ped{ge} > 0$ & D, gate charge curve \\
+		\code{Cgen} & \SI{313}{\nano\farad} & gate-emitter capacitance for $v\ped{ge} < 0$ & D, gate charge curve \\
+		\code{Cgc0} & \SI{160}{\nano\farad} & Miller capacitance for $v\ped{gc} > 0$ & D, gate charge curve \\
+		\code{Vjc} & \SI{0.111}{\volt} & Miller junction potential, $V\ped{jc}$ & F \\
+		\code{mc} & 0.610 & Miller grading coefficient, $m\ped{c}$ & F \\
+		\code{Cce0} & \SI{59}{\nano\farad} & output capacitance at $v\ped{ce} = 0$ & D, $C\ped{oes} - C\ped{res}$ \\
+		\code{Vjo} & \SI{0.1}{\volt} & output junction potential, $V\ped{jo}$ & D, $C\ped{oes} - C\ped{res}$ \\
+		\code{mo} & 0.52 & output grading coefficient, $m\ped{o}$ & D, $C\ped{oes} - C\ped{res}$ \\
+		\code{Rg} & \SI{1}{\ohm} & internal gate resistance, $R\ped{g} > 0$ & D when given; A here \\
+		\code{ftail} & 0.073 & tail fraction of the on-state current & F \\
+		\code{tauT} & \SI{3.32}{\micro\second} & tail time constant, $\tau\ped{T}$ & F \\
+		\code{Goff} & \SI{1}{\micro\siemens} & off-state conductance & D, cut-off current \\
+		\code{Vbr} & \SI{7000}{\volt} & avalanche voltage & A, above the rating \\
+		\code{Rbr} & \SI{0.5}{\ohm} & slope resistance of the avalanche & A \\
+		\code{dsm} & \SI{0.1}{\volt} & smoothing width $\delta$ & A \\
+		\code{dav} & \SI{1}{\volt} & smoothing width of the avalanche knee & A \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\paragraph{Energy.} The energy stored in the capacitances is a function of the voltages,
+\begin{equation}
+	W = \sum_{k \in \{\mathrm{ge},\,\mathrm{gc},\,\mathrm{ce}\}} \left( v_k\,q_k(v_k) - \int_0^{v_k} q_k(u)\,\mathrm{d}u \right),
+	\label{eq:energy}
+\end{equation}
+and the energy that enters the terminals in an interval is the heat plus the change of $W$. The heat is the integral of the dissipated power
+\begin{equation}
+	p = v\ped{ce}\left(i\ped{cnd} + i\ped{lk}\right) + R\ped{g}\,i\ped{g}^2 \;\ge\; 0,
+	\label{eq:power}
+\end{equation}
+which is the seventh element of the output \code{M}. Its integral over a commutation is the switching energy without any choice of integration limits. The script checks the balance on the two commutations of Section~\ref{sec:dpt}: it closes to better than a microjoule on \SI{\igv{off.heat}}{\joule}.
+
+\paragraph{The gate loop.} The last term of \eqref{eq:gate}, with $\epsilon = \SI{e-12}{\per\volt\squared}$, is \SI{3}{\nano\volt} at \SI{15}{\volt} and is there for the solver only. It makes the equation nonlinear in $v\ped{ge}$, so that $v\ped{ge}$ stays among the unknowns of the iteration and each step starts from its last value. Without it Simscape can solve the gate loop for $v\ped{ge} = v\ped{GE} - R\ped{g}\,\mathrm{d}q\ped{g}/\mathrm{d}t$; at a step of the gate command the iteration then starts from $v\ped{ge}$ equal to the command, far from the solution, and with a fixed number of iterations (local solver, fixed cost) it does not converge.
+
+\subsection{Ports, parameters and outputs}
+\label{sec:ports}
+
+The block has the electrical ports \code{G} (left), \code{C} (top) and \code{E} (bottom) and the physical-signal output \code{M} (right). Table~\ref{tab:parameters} lists the parameters with the defaults and with the place each one comes from; Table~\ref{tab:outputs} the output. The dialog also has the initial targets of the variables $v\ped{ge}$, $v\ped{ce}$ and $i\ped{tl}$; the charges $q\ped{g}$ and $q\ped{c}$ are in the Simscape log but not among the targets, because a target on a charge is hard to guess and one on its voltage is not.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Measurement output of the block.]{The output \code{M}: seven values without unit (SI numbers), to be read through a PS-Simulink Converter.}
+	\label{tab:outputs}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l X @{}}
+		\toprule
+		\textbf{Element} & \textbf{Content} \\
+		\midrule
+		$M_1$ & collector current into the terminal \code{C}, all branches [A] \\
+		$M_2$ & $v\ped{ce}$ [V] \\
+		$M_3$ & $v\ped{ge}$ at the chip, after $R\ped{g}$ [V] \\
+		$M_4$ & gate current into \code{G} [A] \\
+		$M_5$ & conduction current $i\ped{cnd}$: channel and tail [A] \\
+		$M_6$ & avalanche current $i\ped{av}$ [A] \\
+		$M_7$ & dissipated power \eqref{eq:power}: conduction, off state, avalanche and $R\ped{g}$ [W] \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{What is not modelled}
+\label{sec:notmodelled}
+
+The block is a behavioural model, and it leaves out on purpose:
+\begin{itemize}[nosep]
+	\item the temperature: one set of parameters holds at one junction temperature and there is no thermal port;
+	\item the conductivity modulation of the drift region. The on-state voltage is reached as soon as the capacitances allow, without the slow last part of the fall of the voltage at turn-on, and the turn-on energy comes out low (Section~\ref{sec:datasheetpoint});
+	\item the dependence of the tail on the voltage and on the current, and the dynamic avalanche;
+	\item the short circuit: the saturation current is that of the square law, with $\lambda$ as the only adjustment;
+	\item the stray inductances of the module and the antiparallel diode, which are separate elements.
+\end{itemize}
+
+% =============================================================
+\section{Parameters from a datasheet}
+\label{sec:parameters}
+
+The example is the Mitsubishi CM1000HG-130XA \cite{cm1000}, a single-switch module of \SI{6.5}{\kilo\volt} and \SI{1000}{\ampere}, at $T\ped{j} = \SI{25}{\celsius}$. Its datasheet gives what most datasheets of high-voltage modules give: the output and the transfer characteristic, the three small-signal capacitances against the voltage, the gate charge curve, and the switching times and energies at one test point with their curves against the current and the gate resistance. The curves were read from the graphs on an image of the page at 220 dots per inch; the reading is good to about \SI{1}{\percent} of the full scale of each graph.
+
+\subsection{Definitions of the switching times and energies}
+\label{sec:definitions}
+
+The numbers of a datasheet mean something only with their definitions. Table~\ref{tab:definitions} lists those of IEC~60747-9 \cite{iec60747_9} as the manufacturer applies them \cite{hvigbt_manual}; the check script and the MATLAB test of the block use exactly these. The energies are the integrals of voltage times current between the two instants. The values marked ``(10~\%)'' in the datasheet stop the integral earlier and leave most of the tail out.
+
+\begin{table}[H]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Definitions of the switching times and energies.]{Definitions of the switching times and energies (IEC~60747-9, as applied in \cite{cm1000,hvigbt_manual}). $V\ped{GE}$ is the positive gate voltage of the test, \SI{15}{\volt}; $I\ped{C}$ and $V\ped{CC}$ the current and the voltage of the test; $I\ped{E}$ the forward current of the diode.}
+	\label{tab:definitions}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l X X @{}}
+		\toprule
+		\textbf{Quantity} & \textbf{From} & \textbf{To} \\
+		\midrule
+		$t\ped{d(off)}$ & $v\ped{GE}$ falls through \SI{90}{\percent} of $V\ped{GE}$ (\SI{13.5}{\volt}) & $i\ped{c}$ falls through \SI{90}{\percent} of $I\ped{C}$ \\
+		$t\ped{f}$ & $i\ped{c}$ at \SI{90}{\percent} of $I\ped{C}$ & $i\ped{c}$ at \SI{10}{\percent} of $I\ped{C}$ \\
+		$E\ped{off}$ & $v\ped{ce}$ rises through \SI{10}{\percent} of $V\ped{CC}$ & $i\ped{c}$ falls through \SI{2}{\percent} of $I\ped{C}$; $E\ped{off}$(10~\%): through \SI{10}{\percent} \\
+		$t\ped{d(on)}$ & $v\ped{GE}$ rises through \SI{10}{\percent} of $V\ped{GE}$ (\SI{1.5}{\volt}) & $i\ped{c}$ rises through \SI{10}{\percent} of $I\ped{C}$ \\
+		$t\ped{r}$ & $i\ped{c}$ at \SI{10}{\percent} of $I\ped{C}$ & $i\ped{c}$ at \SI{90}{\percent} of $I\ped{C}$ \\
+		$E\ped{on}$ & $i\ped{c}$ rises through \SI{10}{\percent} of $I\ped{C}$ & $v\ped{ce}$ falls through \SI{2}{\percent} of $V\ped{CC}$; $E\ped{on}$(10~\%): through \SI{10}{\percent} \\
+		$t\ped{rr}$ & zero of the diode current & zero of the straight line through the points at \SI{90}{\percent} and \SI{50}{\percent} of $I\ped{rr}$ on the falling side of the reverse current \\
+		$Q\ped{rr}$ & zero of the diode current & reverse current back to \SI{2}{\percent} of $I\ped{E}$; $Q\ped{rr}$(10~\%): to \SI{10}{\percent} \\
+		$E\ped{rec}$ & reverse voltage of the diode at \SI{10}{\percent} of $V\ped{CC}$ & reverse current back to \SI{2}{\percent} of $I\ped{E}$; $E\ped{rec}$(10~\%): to \SI{10}{\percent} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Two points deserve attention, because a mistake on either moves the fitted parameters without any visible sign.
+\begin{itemize}[nosep]
+	\item \emph{The levels of the gate voltage are counted from \SI{0}{\volt}.} They are \SI{90}{\percent} and \SI{10}{\percent} of the positive gate voltage, \SI{13.5}{\volt} and \SI{1.5}{\volt}, not of the swing between $-15$ and \SI{+15}{\volt}, which would be \SI{12}{\volt} and \SI{-12}{\volt}. With the levels on the swing the same run of the block gives $t\ped{d(off)} = \SI{\igv{swing.td_off}}{\micro\second}$ instead of \SI{\igv{off.td_off}}{\micro\second} and $t\ped{d(on)} = \SI{\igv{swing.td_on}}{\micro\second}$ instead of \SI{\igv{on.td_on}}{\micro\second}. A Miller law fitted on a delay read in the wrong way is wrong by the same \SI{\igv{swing.td_off.dev}}{\percent}.
+	\item \emph{The gate voltage is the one at the terminals}, $v\ped{GE}$ of \eqref{eq:gate}, which differs from the voltage of the chip by the drop on $R\ped{g}$. At the step of the command this drop is some volts with the small gate resistor of the turn-on.
+\end{itemize}
+
+\subsection{The parameters read from the datasheet}
+\label{sec:extraction}
+
+Table~\ref{tab:extraction} summarises the steps; the notes that follow have the detail.
+
+\begin{table}[tbp]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[From the datasheet to the parameters.]{From the datasheet to the parameters, with the readings of the CM1000HG-130XA at \SI{25}{\celsius}.}
+	\label{tab:extraction}
+	\rowcolors{2}{tableShade}{white}
+	\footnotesize
+	\begin{tabularx}{0.99\textwidth}{@{} l X X l @{}}
+		\toprule
+		\textbf{Step} & \textbf{Data of the datasheet} & \textbf{Relation} & \textbf{Result} \\
+		\midrule
+		1 & transfer characteristic at $v\ped{ce} = v\ped{ge}$: (\SI{10}{\volt}, \SI{476}{\ampere}) \dots (\SI{12.45}{\volt}, \SI{1983}{\ampere}) & $\sqrt{i\ped{c}} = \sqrt{K\ped{p}/2}\,(v\ped{ge} - V\ped{th})$ & $V\ped{th}$, $K\ped{p}$ \\
+		2 & $V\ped{CEsat} = \SI{2.60}{\volt}$ at \SI{1000}{\ampere}, \SI{15}{\volt} & $V\ped{k} = V\ped{CEsat} - v\ped{d}$, with $v\ped{d} = v\ped{ov} - \sqrt{v\ped{ov}^2 - 2 I\ped{C}/K\ped{p}}$ & $V\ped{k} = \SI{1.7}{\volt}$ \\
+		3 & gate charge curve: \SI{4.7}{\micro\coulomb} from $-15$ to \SI{0}{\volt} & $C\ped{gen} = Q/\Delta v$ & \SI{313}{\nano\farad} \\
+		4 & gate charge curve: \SI{1.3}{\micro\coulomb} from \SI{0}{\volt} to \SI{9.3}{\volt} & $C\ped{ge} = Q/\Delta v$ & \SI{140}{\nano\farad} \\
+		5 & gate charge curve above the plateau: \SI{1.5}{\micro\coulomb} in \SI{5}{\volt} & $C\ped{gc0} = Q/\Delta v - C\ped{ge}$ & \SI{160}{\nano\farad} \\
+		6 & $C\ped{oes} - C\ped{res}$: \SI{5.4}{\nano\farad} at \SI{10}{\volt}, \SI{2.35}{\nano\farad} at \SI{50}{\volt} & power law of \eqref{eq:caps} with $V\ped{jo} = \SI{0.1}{\volt}$ & $m\ped{o} = 0.52$, $C\ped{ce0} = \SI{59}{\nano\farad}$ \\
+		7 & internal gate resistance: not given & assumed & $R\ped{g} = \SI{1}{\ohm}$ \\
+		8 & $I\ped{CES} \le \SI{5}{\milli\ampere}$ at $V\ped{CES} = \SI{6300}{\volt}$ & $G\ped{off} \approx I\ped{CES}/V\ped{CES}$ & \SI{1}{\micro\siemens} \\
+		9 & $t\ped{d(off)}$, $E\ped{off}$(10~\%), $E\ped{off}$ at the test point & double pulse test, Section~\ref{sec:miller} & $V\ped{jc}$, $m\ped{c}$, $f\ped{tail}$, $\tau\ped{T}$ \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\paragraph{Step 1: $V\ped{th}$ and $K\ped{p}$.} The transfer characteristic is drawn at $v\ped{ce} = v\ped{ge}$, where the channel is saturated, so \eqref{eq:ich0} is $i\ped{c} = \tfrac12 K\ped{p}(v\ped{ge} - V\ped{th})^2$ and $\sqrt{i\ped{c}}$ is a straight line of $v\ped{ge}$. Read some points between half and twice the rated current and draw the line: its slope is $\sqrt{K\ped{p}/2}$ and it crosses zero at $V\ped{th}$. The points near the threshold are left out, because the real device conducts below the $V\ped{th}$ of the square law; for the same reason the threshold voltage of the datasheet table (\SI{7.0}{\volt} at \SI{100}{\milli\ampere}) is not the $V\ped{th}$ of the model. The five points of Figure~\ref{fig:static} give $K\ped{p} = \SI{\igv{fit.Kp}}{\ampere\per\volt\squared}$ and $V\ped{th} = \SI{\igv{fit.Vth}}{\volt}$. The default set has \SI{159}{\ampere\per\volt\squared} and \SI{7.49}{\volt}, from a first and coarser reading; it stays within \SI{\igv{transfer.dev}}{\percent} of the points, and the gate voltage that carries the rated current, which is what the commutation sees, is the same: \SI{\igv{vpl0}}{\volt} against \SI{\igv{fit.vpl}}{\volt}. The defaults were therefore not changed. $\lambda$ is left at zero: the datasheet has no curve in saturation at high voltage.
+
+\paragraph{Step 2: $V\ped{k}$.} At \SI{15}{\volt} and at the rated current the channel is in its linear region, where $i\ped{c} = K\ped{p}\,v\ped{d}\,(v\ped{ov} - v\ped{d}/2)$. With $v\ped{ov} = \SI{7.51}{\volt}$ the channel alone drops $v\ped{d} = \SI{\igv{old_vcesat}}{\volt}$ at \SI{1000}{\ampere}; the rest of the saturation voltage is the knee, $V\ped{k} = 2.60 - \igv{old_vcesat} = \SI{1.7}{\volt}$. The model then has \SI{\igv{vcesat}}{\volt} at \SI{1000}{\ampere} and follows the datasheet curve within \SI{\igv{out.dev}}{\volt} from 500 to \SI{2000}{\ampere} (Figure~\ref{fig:static}). Below that the knee of the model is sharper than the real one: at \SI{215}{\ampere} it has \SI{\igv{out.low}}{\volt} against \SI{1.50}{\volt}.
+
+\paragraph{Steps 3 to 5: the gate charge curve.} The curve of the datasheet is measured at \SI{3600}{\volt} and \SI{1000}{\ampere} from \SI{-15}{\volt}. It has three straight parts, and each one is a capacitance (Figure~\ref{fig:gatecharge}). Below \SI{0}{\volt} the device is off with the collector at high voltage, where the Miller capacitance is negligible: the slope is $C\ped{gen}$. Between \SI{0}{\volt} and the plateau the slope is $C\ped{ge}$. Above the plateau the device is on, the gate is above the collector and the Miller capacitance is the oxide capacitance: the slope is $C\ped{ge} + C\ped{gc0}$. As a cross-check, $C\ped{ge}$ plus the Miller capacitance at \SI{10}{\volt} is \SI{\igv{cies10}}{\nano\farad}, and the datasheet has $C\ped{ies} = \SI{152}{\nano\farad}$ there.
+
+\paragraph{Step 6: the output capacitance.} $c\ped{ce}$ is the difference $C\ped{oes} - C\ped{res}$ of the datasheet curves. Two points fix the law \eqref{eq:caps}. With a junction potential $V\ped{jo}$ much smaller than the voltages of the readings the law is a power law, and $m\ped{o} = \ln(5.4/2.35)/\ln(50/10) = 0.52$; then $C\ped{ce0} = \SI{5.4}{\nano\farad}\cdot(1 + 10/0.1)^{0.52} = \SI{59}{\nano\farad}$. At \SI{3600}{\volt} the law gives \SI{\igv{cce3600}}{\nano\farad}. The output capacitance has little effect on the commutation of a module of this size, where a kiloampere charges it in nanoseconds.
+
+\paragraph{Step 7: $R\ped{g}$.} When the datasheet gives the internal gate resistance, that is the value. This one does not, and \SI{1}{\ohm} is an assumption. It is \SI{2.5}{\percent} of the gate circuit at turn-off, with $R\ped{G(off)} = \SI{39}{\ohm}$, and it matters little there; at turn-on, with $R\ped{G(on)} = \SI{4.3}{\ohm}$, it is a fifth of the gate circuit and it changes the delay and the current edge by about as much. A measured value or one from the manufacturer should replace it when the turn-on matters.
+
+\paragraph{Step 8: off state.} $G\ped{off}$ is the cut-off current over the rated voltage. $V\ped{br}$ is set above the rated voltage of the module and $R\ped{br}$ is a small resistance; neither comes from the datasheet.
+
+\subsection{The Miller law and the tail}
+\label{sec:miller}
+
+Four parameters have no reading on the datasheet: $V\ped{jc}$ and $m\ped{c}$ of the Miller law below zero, and the two of the tail. They are found on the turn-off of the datasheet point, with the double pulse test of Section~\ref{sec:dpt}. The gate loop gives closed forms that say what each datum fixes; the numbers are those of the default set, with $R = R\ped{G(off)} + R\ped{g} = \SI{40}{\ohm}$ and a driver from \SI{+15}{\volt} to \SI{-15}{\volt}.
+
+\paragraph{The delay is a charge.} After the command the gate discharges from \SI{15}{\volt} with the time constant $R\,(C\ped{ge} + C\ped{gc0}) = \SI{\igv{est.tau1}}{\micro\second}$ until it reaches the plateau
+\begin{equation}
+	V\ped{pl} = V\ped{th} + \sqrt{2 I\ped{C}/K\ped{p}} = \SI{\igv{est.vpl}}{\volt},
+	\label{eq:vpl}
+\end{equation}
+the gate voltage at which the channel in saturation carries the load current; this takes \SI{\igv{est.t_pl}}{\micro\second}. Then the gate voltage stays there, the gate current is constant, $(V\ped{pl} + \SI{15}{\volt})/R = \SI{\igv{est.ipl}}{\ampere}$, and all of it discharges the Miller capacitance while $v\ped{ce}$ rises:
+\begin{equation}
+	\frac{\mathrm{d}v\ped{ce}}{\mathrm{d}t} = \frac{i\ped{g}}{c\ped{gc}(v\ped{ce})},
+	\qquad
+	Q\ped{M} = q\ped{gc}\big|_{v\ped{ce} = V\ped{CEsat}} - q\ped{gc}\big|_{v\ped{ce} = V\ped{CC}} = \SI{\igv{est.qm}}{\micro\coulomb},
+	\label{eq:qm}
+\end{equation}
+which lasts $Q\ped{M}/i\ped{g} = \SI{\igv{est.tm}}{\micro\second}$. Only when the voltage has reached $V\ped{CC}$ and the diode can take over does the current fall. Counted from the instant at which $v\ped{GE}$ passes \SI{13.5}{\volt}, which the same exponential puts \SI{\igv{est.t_g90}}{\micro\second} after the command, the three terms give $t\ped{d(off)} \approx \SI{\igv{est.td_off}}{\micro\second}$; the run has \SI{\igv{off.td_off}}{\micro\second}. At half of $V\ped{CC}$ the first of \eqref{eq:qm} gives \SI{\igv{est.dvdt}}{\kilo\volt\per\micro\second}, and the run has \SI{\igv{off.dvdt_half}}{\kilo\volt\per\micro\second}.
+
+The delay time of the datasheet is therefore a measure of the Miller charge: $t\ped{d(off)} = \SI{7.40}{\micro\second}$ asks for $Q\ped{M} = \SI{\igv{est.qm_ds}}{\micro\coulomb}$. With $C\ped{gc0}$ known from step 5, the part of $Q\ped{M}$ above $v\ped{gc} = 0$ is known as well, and the rest is one relation between $V\ped{jc}$ and $m\ped{c}$:
+\begin{equation}
+	Q\ped{M} = C\ped{gc0}\left(V\ped{pl} - V\ped{CEsat}\right) + \frac{C\ped{gc0}\,V\ped{jc}}{1-m\ped{c}}\left[\left(1 + \frac{V\ped{CC} - V\ped{pl}}{V\ped{jc}}\right)^{1-m\ped{c}} - 1\right].
+	\label{eq:qmlaw}
+\end{equation}
+The second relation is the energy. For a given $Q\ped{M}$, $m\ped{c}$ decides where along the voltage the charge sits: a large $m\ped{c}$ keeps the voltage low for most of the plateau and makes it rise fast at the end, with little energy; a small one makes the rise more uniform, with more energy. $E\ped{off}$(10~\%), which is the energy of the voltage rise and of the current fall without the tail, fixes it. The default set has $V\ped{jc} = \SI{0.111}{\volt}$ and $m\ped{c} = 0.610$.
+
+\paragraph{Why not $C\ped{res}$.} The Miller charge that the delay asks for is not the one of the small-signal curves. The plateau of the gate charge curve of the same datasheet is about \SI{2.4}{\micro\coulomb} long, and the curve of $C\ped{res}$ would give less still. With \SI{2.4}{\micro\coulomb} the closed form above gives a delay of \SI{\igv{est.td_qg24}}{\micro\second} where the datasheet has \SI{7.40}{\micro\second}, and a voltage that rises faster in the same proportion. In a high-voltage IGBT that turns off under current, the voltage can rise only as fast as the charge stored in the drift region is removed \cite{lutz2018}; during that time the gate stays on its plateau and the driver keeps taking charge from it. A model made of a channel and a Miller capacitance has one way to hold the gate on the plateau for that long, which is a Miller charge as large as the charge that the driver removes. The fitted law lumps the capacitance and the stored charge. The price is listed in Section~\ref{sec:trends}: the plateau of the gate charge test is too long, and the turn-off slows down with the gate resistance more than the real one.
+
+\paragraph{The fall time is not fitted.} When the voltage is at $V\ped{CC}$ the Miller capacitance is small, and the gate goes on discharging with $R\,C\ped{ge} = \SI{\igv{est.tau2}}{\micro\second}$. The current follows the transfer characteristic down: from the gate voltage that carries \SI{90}{\percent} of $I\ped{C}$ to the one that carries \SI{10}{\percent} it takes \SI{\igv{est.tf}}{\micro\second}. The run has $t\ped{f} = \SI{\igv{off.tf}}{\micro\second}$, a little more because of the tail; the datasheet has \SI{0.50}{\micro\second}. The fall time is fixed by $C\ped{ge}$, $K\ped{p}$, $V\ped{th}$ and the gate resistance, all known before the fit.
+
+\paragraph{The tail.} $f\ped{tail}\,I\ped{C}$ is the current that is left when the channel has closed, and $\tau\ped{T}$ its decay. With $f\ped{tail}$ below \SI{10}{\percent} the tail does not enter $t\ped{f}$; it is the energy between \SI{10}{\percent} and \SI{2}{\percent} of $I\ped{C}$, that is $E\ped{off}$ less $E\ped{off}$(10~\%), roughly $V\ped{CC}\,\tau\ped{T}$ times the fall of the tail current in that interval. The default set has $f\ped{tail} = 0.073$ and $\tau\ped{T} = \SI{3.32}{\micro\second}$: the tail energy is \SI{\igv{off.Etail}}{\joule} against \SI{0.40}{\joule} of the datasheet, a little long, and the total $E\ped{off}$ is right (Table~\ref{tab:datasheet}).
+
+\subsection{The diode}
+\label{sec:diode}
+
+The antiparallel diode of the module is a \code{diode\_rr} block \cite{igbt_dyn_note}, the charge-controlled model of Lauritzen and Ma \cite{lauritzen1991}. Its two time constants come from $I\ped{rr}$ and $Q\ped{rr}$ of the datasheet at the current slope of the test, with the formulas of its note: $\tau = \SI{4.25}{\micro\second}$ and $T\ped{M} = \SI{3.198}{\micro\second}$. The static part ($N = 2$, $R\ped{s} = \SI{0.79}{\milli\ohm}$, $I\ped{s}$ scaled with $(\tau + T\ped{M})/\tau$) gives the forward voltage of the datasheet, \SI{2.40}{\volt} at \SI{1000}{\ampere}; the junction capacitance is \SI{40}{\nano\farad} at zero voltage. The diode is not the subject of this note: Table~\ref{tab:datasheet} reports what it gives in the same test.
+
+\subsection{Other temperatures}
+\label{sec:temperature}
+
+A set holds at one temperature. The datasheet of the example has the table values at 25, 125 and \SI{150}{\celsius} and most of the curves at 125 or \SI{150}{\celsius} only. A hot set is made in the same way from the hot curves: the transfer characteristic and the saturation voltage change $V\ped{th}$, $K\ped{p}$ and $V\ped{k}$, the turn-off values change the Miller law and the tail. The default set is the cold one. In the datasheet the cold device is the fast one ($t\ped{f}$ is \SI{0.50}{\micro\second} at \SI{25}{\celsius} and \SI{0.65}{\micro\second} at \SI{150}{\celsius}), which is the worse case for the overvoltage at turn-off; the hot device has the higher losses ($E\ped{off}$ is \SI{8.0}{\joule} at \SI{150}{\celsius} against \SI{5.9}{\joule}).
+
+% =============================================================
+\section{The block in the double pulse test}
+\label{sec:dpt}
+
+\subsection{The circuit}
+\label{sec:dptcircuit}
+
+The switching times and energies of a datasheet are measured in the double pulse test: a DC link at $V\ped{CC}$ with a stray inductance $L\ped{s}$, an inductive load with a free-wheeling diode, and the device that takes the load current $I\ped{C}$ from the diode and gives it back. During one commutation the current of the load does not change, so the load is an ideal current source here. The point of the datasheet of the example is $V\ped{CC} = \SI{3600}{\volt}$, $I\ped{C} = \SI{1000}{\ampere}$, $L\ped{s} = \SI{150}{\nano\henry}$, a driver between \SI{-15}{\volt} and \SI{+15}{\volt} with $R\ped{G(on)} = \SI{4.3}{\ohm}$ and $R\ped{G(off)} = \SI{39}{\ohm}$, and the diode of the same module as the free-wheeling diode.
+
+Figure~\ref{fig:dpt} shows the two circuits of this note. In the first one the emitter is on the reference. In the second one the device is on the high side and its emitter floats between two inductances, $L\ped{c} = \tfrac23 L\ped{s}$ and $L\ped{e} = \tfrac13 L\ped{s}$, with the driver referred to the emitter. The device sees the same voltages and currents in the two circuits. The second one is there because an emitter that floats on an inductance is the case of a module among others in parallel and of the upper switch of a leg, and because it is a different problem for the solver (Section~\ref{sec:first}).
+
+\begin{figure}[H]
+	\centering
+	\begin{circuitikz}[scale=0.88, transform shape, font=\small]
+		\ctikzset{bipoles/length=1.0cm}
+		% (a) emitter on the reference
+		\draw (0,0) to[V] (0,4.6) to[cute inductor, l=$L\ped{s}$] (3.2,4.6) coordinate (P);
+		\node[left] at (-0.35,2.3) {$V\ped{CC}$};
+		\node[left, font=\footnotesize] at (0,3.3) {$+$};
+		\draw (P) to[american current source, l_=$I\ped{C}$, *-*] (3.2,2.6);
+		\draw (P) -- (4.9,4.6);
+		\draw (4.9,2.6) to[D] (4.9,4.6);
+		\node[right, font=\footnotesize] at (5.15,3.6) {D};
+		\draw (3.2,2.6) -- (4.9,2.6);
+		\node[nigbt, anchor=C] (qa) at (4.05,2.2) {};
+		\draw (4.05,2.6) node[circ] {} -- (qa.C);
+		\draw (qa.E) -- (4.05,0) -- (0,0);
+		\draw (qa.B) to[R, l_=$R\ped{G}$] ++(-2.0,0) coordinate (ga);
+		\draw (ga) to[sqV] (ga |- 0,0) node[circ] {};
+		\node[above, font=\footnotesize] at (3.2,4.65) {P};
+		\node[right, font=\footnotesize] at (4.1,2.4) {C};
+		\node[right, font=\footnotesize] at (4.1,0.45) {E};
+		\node[above, font=\footnotesize] at ($(qa.B)+(-0.05,0.05)$) {G};
+		\node[ground] at (0,0) {};
+		\node[font=\footnotesize] at (2.4,-1.25) {(a) emitter on the reference};
+		% (b) emitter floating between two inductances
+		\begin{scope}[xshift=9.0cm]
+			\draw (0,0) to[V] (0,5.4) to[cute inductor, l=$L\ped{c}$] (3.4,5.4) -- (3.4,5.2);
+			\node[left] at (-0.35,2.7) {$V\ped{CC}$};
+			\node[left, font=\footnotesize] at (0,3.7) {$+$};
+			\node[nigbt, anchor=C] (qb) at (3.4,5.2) {};
+			\draw (qb.E) -- ++(0,-0.55) coordinate (eb) to[cute inductor, l=$L\ped{e}$] (3.4,1.9) coordinate (X);
+			\draw (X) to[american current source, l_=$I\ped{C}$, *-*] (3.4,0);
+			\draw (X) -- (5.1,1.9);
+			\draw (5.1,0) to[D] (5.1,1.9);
+			\node[right, font=\footnotesize] at (5.35,0.95) {D};
+			\draw (0,0) -- (5.1,0);
+			\draw (qb.B) to[R, l_=$R\ped{G}$] ++(-2.0,0) coordinate (gb);
+			\draw (gb) to[sqV] (gb |- eb) -- (eb) node[circ] {};
+			\node[right, font=\footnotesize] at (3.45,5.0) {C};
+			\node[right, font=\footnotesize] at (3.45,3.35) {E};
+			\node[above, font=\footnotesize] at ($(qb.B)+(-0.05,0.05)$) {G};
+			\node[left, font=\footnotesize] at (3.35,1.9) {X};
+			\node[ground] at (0,0) {};
+			\node[font=\footnotesize] at (2.5,-1.25) {(b) emitter floating between $L\ped{c}$ and $L\ped{e}$};
+		\end{scope}
+	\end{circuitikz}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The two circuits of the double pulse test.]{The double pulse test with the load as an ideal current source. (a) Emitter on the reference, the circuit of the datasheet. (b) The device on the high side: the same commutation with the emitter floating between $L\ped{c} = \tfrac23 L\ped{s}$ and $L\ped{e} = \tfrac13 L\ped{s}$ and the driver referred to the emitter. The source of the driver steps between \SI{+15}{\volt} and \SI{-15}{\volt}.}
+	\label{fig:dpt}
+\end{figure}
+
+\paragraph{The Simulink model.} The MATLAB test of the block builds these circuits in memory and does not save them. Figure~\ref{fig:wiring} is the wiring of circuit (a), block by block, and Table~\ref{tab:dptblocks} lists the blocks with their parameters: the two together are what is needed to draw the model by hand. Three points need care.
+\begin{itemize}[nosep]
+	\item The arrow of the DC Current Source is the direction of the current: it points to \code{C}.
+	\item The negative terminal of the driver source goes to \code{E}, not to the reference. In circuit (a) the two are the same node, in circuit (b) they are not.
+	\item The run starts from the steady state (\emph{Start simulation from steady state} in the Solver Configuration), and the initial targets of Table~\ref{tab:targets}, with low priority, tell the solver which steady state: without them the search may start from a device that is neither on nor off.
+\end{itemize}
+For circuit (b): \code{Ls} becomes \code{Lc}, between the positive terminal of \code{VCC} and \code{C}, and \code{Le}, between \code{E} and a node \code{X}; \code{Iload} goes from \code{X} to the reference, with its arrow towards the reference; \code{D} has \code{A} on the reference and \code{K} on \code{X}.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[scale=0.92, transform shape, font=\footnotesize,
+		blk/.style={draw, thick, fill=white, align=center, inner sep=2pt, minimum width=1.5cm, minimum height=0.9cm},
+		pw/.style={thick},
+		sg/.style={thin, -{Latex[length=2mm]}},
+		ps/.style={thin, densely dashed, -{Latex[length=2mm]}},
+		pt/.style={font=\scriptsize, inner sep=2pt},
+		dot/.style={circle, fill, inner sep=1.1pt}]
+		% driver chain
+		\node[blk] (cmd) at (2.5,3.3) {\code{cmd}\\\scriptsize Step};
+		\node[blk, minimum width=1.9cm, minimum height=1.3cm] (cps) at (2.5,1.05) {\code{cmd\_ps}\\\scriptsize Simulink-PS\\\scriptsize Converter};
+		\node[blk, minimum width=1.9cm, minimum height=1.9cm] (drv) at (5.2,1.05) {\code{Vdrv}\\\scriptsize Controlled\\\scriptsize Voltage\\\scriptsize Source};
+		\node[blk, minimum width=1.1cm, minimum height=0.6cm] (rg) at (7.5,1.6) {\code{RG}};
+		% device
+		\node[blk, minimum width=2.4cm, minimum height=1.9cm] (q) at (10.0,1.6) {\code{Q}\\\scriptsize\code{igbt\_dyn\_2}};
+		% load and diode
+		\node[blk, minimum height=1.5cm] (il) at (8.9,4.8) {\code{Iload}\\\scriptsize DC Current\\\scriptsize Source};
+		\node[blk, minimum height=1.5cm] (d) at (11.1,4.8) {\code{D}\\\scriptsize\code{diode\_rr}};
+		\node[blk, minimum width=1.2cm, minimum height=0.6cm] (ls) at (13.4,6.3) {\code{Ls}};
+		\node[blk, minimum height=1.5cm] (vcc) at (15.8,3.9) {\code{VCC}\\\scriptsize DC Voltage\\\scriptsize Source};
+		% output
+		\node[blk, minimum width=1.9cm, minimum height=1.3cm] (mps) at (12.7,1.6) {\code{M\_ps}\\\scriptsize PS-Simulink\\\scriptsize Converter};
+		\node[blk, minimum width=1.3cm, minimum height=1.3cm] (m) at (14.6,1.6) {\code{M}\\\scriptsize To\\\scriptsize Workspace};
+		% reference rail
+		\draw[pw] (6.7,-0.6) -- (15.8,-0.6);
+		\draw[pw] (7.5,-0.6) -- (7.5,-0.9);
+		\draw[pw] (7.22,-0.9) -- (7.78,-0.9);
+		\draw[thick] (7.34,-1.02) -- (7.66,-1.02);
+		\draw[thick] (7.43,-1.14) -- (7.57,-1.14);
+		\node[pt, anchor=east] at (7.15,-1.05) {\code{ground}: Electrical Reference};
+		\node[blk, minimum width=3.6cm, minimum height=0.6cm] (sol) at (12.7,-1.5) {\code{solver}: Solver Configuration};
+		\draw[pw] (sol.north) -- (12.7,-0.6) node[dot] {};
+		% electrical connections
+		\coordinate (dp) at ($(drv.east)+(0,0.55)$);
+		\coordinate (dn) at ($(drv.east)+(0,-0.8)$);
+		\draw[pw] (dp) -- (rg.west);
+		\node[pt, anchor=south west] at (dp) {$+$};
+		\draw[pw] (rg.east) -- (q.west);
+		\node[pt, anchor=south east] at (q.west) {\code{G}};
+		\draw[pw] (dn) -- (10.0,0.25) node[dot] {};
+		\node[pt, anchor=south west] at (dn) {$-$};
+		\draw[pw] (q.south) -- (10.0,-0.6) node[dot] {};
+		\node[pt, anchor=north west] at (q.south) {\code{E}};
+		\draw[pw] (q.north) -- (10.0,3.4) node[dot] {};
+		\node[pt, anchor=south west] at (q.north) {\code{C}};
+		\draw[pw] (il.south) |- (10.0,3.4) -| (d.south);
+		\node[pt, anchor=north west] at (d.south) {A};
+		\draw[pw] (il.north) |- (ls.west);
+		\draw[pw] (d.north) -- (11.1,6.3) node[dot] {};
+		\node[pt, anchor=south west] at (d.north) {K};
+		\draw[pw] (ls.east) -| (vcc.north);
+		\node[pt, anchor=south west] at (vcc.north) {$+$};
+		\draw[pw] (vcc.south) -- (15.8,-0.6);
+		\node[pt, anchor=north west] at (vcc.south) {$-$};
+		\node[pt, above] at (10.0,6.3) {node \code{P}};
+		\node[pt, anchor=north] at (10.0,3.35) {};
+		\node[pt, anchor=south east] at (9.95,3.4) {node \code{C}};
+		\draw[thin, -{Latex[length=2mm]}] (7.8,5.4) -- (7.8,4.2) node[pt, midway, left] {$I\ped{C}$};
+		% signals
+		\draw[sg] (cmd) -- (cps);
+		\draw[ps] (cps) -- (drv);
+		\draw[ps] (q.east) -- (mps.west);
+		\node[pt, anchor=south west] at (q.east) {\code{M}};
+		\draw[sg] (mps) -- (m);
+		% key
+		\draw[pw] (1.5,6.3) -- (2.4,6.3) node[pt, anchor=west] {electrical connection};
+		\draw[ps] (1.5,5.85) -- (2.4,5.85) node[pt, anchor=west] {physical signal};
+		\draw[sg] (1.5,5.4) -- (2.4,5.4) node[pt, anchor=west] {Simulink signal};
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Wiring of the Simulink model of the double pulse test.]{Wiring of the Simulink model of circuit (a) of Figure~\ref{fig:dpt}, with the names of the blocks of Table~\ref{tab:dptblocks}. The arrow beside \code{Iload} is the arrow of its block.}
+	\label{fig:wiring}
+\end{figure}
+
+\begin{table}[htbp]
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Blocks of the Simulink model of the double pulse test.]{Blocks of the model of Figure~\ref{fig:wiring}. Foundation is the library Simscape\,/\,Foundation Library\,/\,Electrical, Utilities is Simscape\,/\,Utilities. Parameters that are not listed stay at their defaults.}
+	\label{tab:dptblocks}
+	\rowcolors{2}{tableShade}{white}
+	\footnotesize
+	\begin{tabularx}{0.99\textwidth}{@{} l l X @{}}
+		\toprule
+		\textbf{Block} & \textbf{Library block} & \textbf{Parameters} \\
+		\midrule
+		\code{solver} & Utilities\,/\,Solver Configuration & Start simulation from steady state: on. With a fixed step also the settings of Section~\ref{sec:fixed} \\
+		\code{ground} & Foundation\,/\,Electrical Elements\,/\,Electrical Reference & \\
+		\code{VCC} & Foundation\,/\,Electrical Sources\,/\,DC Voltage Source & \SI{3600}{\volt} \\
+		\code{Ls} & Foundation\,/\,Electrical Elements\,/\,Inductor & \SI{150}{\nano\henry}; circuit (b): \code{Lc} \SI{100}{\nano\henry} and \code{Le} \SI{50}{\nano\henry} \\
+		\code{Iload} & Foundation\,/\,Electrical Sources\,/\,DC Current Source & \SI{1000}{\ampere}, arrow towards \code{C} \\
+		\code{D} & \code{diode\_rr\_lib}\,/\,RR Diode (Lauritzen-Ma) & \code{Is} \SI{4.907e-11}{\ampere}, \code{N} 2, \code{Vt} \SI{25.7}{\milli\volt}, \code{tau} \SI{4.25}{\micro\second}, \code{TM} \SI{3.198}{\micro\second}, \code{Rs} \SI{0.79}{\milli\ohm}, \code{Rr} \SI{e12}{\ohm}, \code{Cj0} \SI{40}{\nano\farad}, \code{Vjp} \SI{0.7}{\volt}, \code{mg} 0.5 \\
+		\code{Q} & \code{igbt\_dyn\_2\_lib}\,/\,IGBT (switching dynamics) 2 & defaults \\
+		\code{cmd} & Simulink\,/\,Sources\,/\,Step & step time \SI{1}{\micro\second}, sample time 0; turn-off: from 15 to $-15$; turn-on: from $-15$ to 15 \\
+		\code{cmd\_ps} & Utilities\,/\,Simulink-PS Converter & input signal unit \si{\volt} \\
+		\code{Vdrv} & Foundation\,/\,Electrical Sources\,/\,Controlled Voltage Source & \\
+		\code{RG} & Foundation\,/\,Electrical Elements\,/\,Resistor & turn-off: \SI{39}{\ohm}; turn-on: \SI{4.3}{\ohm} \\
+		\code{M\_ps} & Utilities\,/\,PS-Simulink Converter & \\
+		\code{M} & Simulink\,/\,Sinks\,/\,To Workspace & save format: array \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Initial targets of the double pulse test.]{Initial targets, all with low priority: a first guess of the steady state before the command. $\tau$ and $T\ped{M}$ are the time constants of the diode.}
+	\label{tab:targets}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.8\textwidth}{@{} l l X X @{}}
+		\toprule
+		\textbf{Block} & \textbf{Variable} & \textbf{Turn-off (device on)} & \textbf{Turn-on (device off)} \\
+		\midrule
+		\code{Q} & \code{vge} & \SI{15}{\volt} & \SI{-15}{\volt} \\
+		\code{Q} & \code{vce} & \SI{3}{\volt} & \SI{3600}{\volt} \\
+		\code{Q} & \code{itl} & \SI{73}{\ampere} ($f\ped{tail} I\ped{C}$) & \SI{0}{\ampere} \\
+		\code{D} & \code{vj} & \SI{-3600}{\volt} & \SI{0.9}{\volt} \\
+		\code{D} & \code{qE} & \SI{0}{\coulomb} & \SI{7.448}{\milli\coulomb} ($(\tau + T\ped{M})\,I\ped{C}$) \\
+		\code{D} & \code{qM} & \SI{0}{\coulomb} & \SI{4.25}{\milli\coulomb} ($\tau\,I\ped{C}$) \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The command steps \SI{1}{\micro\second} after the start and the run lasts \SI{22}{\micro\second}. The waveforms of this section are those of the check script (Section~\ref{sec:checks}), which integrates the same circuit with a fourth-order method and a step of \SI{2}{\nano\second}; the marks on them are samples of the Simscape run with the variable-step solver of Section~\ref{sec:variable}. Times are counted from the command.
+
+\subsection{Turn-off}
+\label{sec:turnoff}
+
+\edef\tga{\igv{off.t_g90}}
+\edef\tva{\igv{off.t_v10}}
+\edef\tia{\igv{off.t_i90}}
+\edef\tib{\igv{off.t_i10}}
+\edef\tic{\igv{off.t_i02}}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.5cm, x descriptions at=edge bottom}, igaxis, width=0.92\linewidth, xmin=-0.5, xmax=14]
+			\nextgroupplot[height=5.4cm, ylabel={gate voltage [\si{\volt}]}, ymin=-17, ymax=19, legend pos=north east]
+			\addplot[ln1] table[x=t, y=vge] {figures/off_whole.dat};
+			\addlegendentry{$v\ped{GE}$, terminals}
+			\addplot[mk1, forget plot] table[x=t, y=vge] {figures/off_whole_marks.dat};
+			\addplot[ln2] table[x=t, y=vgi] {figures/off_whole.dat};
+			\addlegendentry{$v\ped{ge}$, chip}
+			\draw[thin, densely dotted] (axis cs:-0.5,13.5) -- (axis cs:\tga,13.5) -- (axis cs:\tga,-17);
+			\draw[thin, densely dotted] (axis cs:\tia,19) -- (axis cs:\tia,-17);
+			\draw[thin, densely dotted] (axis cs:\tib,19) -- (axis cs:\tib,-17);
+			\node[font=\scriptsize, anchor=south west] at (axis cs:\tga,13.6) {\SI{13.5}{\volt}};
+			\node[font=\scriptsize, anchor=south] at (axis cs:4.2,11.3) {plateau, $V\ped{pl}$};
+			\draw[thin, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (axis cs:\tga,-13) -- (axis cs:\tia,-13) node[midway, fill=white, inner sep=1.5pt, font=\scriptsize] {$t\ped{d(off)}$};
+			\draw[thin, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (axis cs:\tia,-13) -- (axis cs:\tib,-13);
+			\node[font=\scriptsize, anchor=west] at (axis cs:\tib,-13) {\,$t\ped{f}$};
+			\nextgroupplot[height=6.4cm, xlabel={time from the command [\si{\micro\second}]}, ylabel={$v\ped{ce}$ [\si{\kilo\volt}], $i\ped{c}$ [\si{\kilo\ampere}]}, ymin=-1.15, ymax=4.3, legend pos=north west]
+			\addplot[ln1] table[x=t, y expr=\thisrow{vce}/1000] {figures/off_whole.dat};
+			\addlegendentry{$v\ped{ce}$}
+			\addplot[mk1, forget plot] table[x=t, y expr=\thisrow{vce}/1000] {figures/off_whole_marks.dat};
+			\addplot[ln3] table[x=t, y expr=\thisrow{ic}/1000] {figures/off_whole.dat};
+			\addlegendentry{$i\ped{c}$}
+			\addplot[mk2, forget plot] table[x=t, y expr=\thisrow{ic}/1000] {figures/off_whole_marks.dat};
+			\draw[thin, densely dotted] (axis cs:\tva,4.3) -- (axis cs:\tva,-1.15);
+			\draw[thin, densely dotted] (axis cs:\tia,4.3) -- (axis cs:\tia,-1.15);
+			\draw[thin, densely dotted] (axis cs:\tib,4.3) -- (axis cs:\tib,-1.15);
+			\draw[thin, densely dotted] (axis cs:\tic,4.3) -- (axis cs:\tic,-1.15);
+			\draw[thin, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (axis cs:\tva,-0.4) -- (axis cs:\tib,-0.4) node[midway, fill=white, inner sep=1.5pt, font=\scriptsize] {$E\ped{off}$(10~\%)};
+			\draw[thin, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (axis cs:\tva,-0.85) -- (axis cs:\tic,-0.85) node[midway, fill=white, inner sep=1.5pt, font=\scriptsize] {$E\ped{off}$};
+			\node[font=\scriptsize, anchor=south east] at (axis cs:\tva,0.4) {\SI{10}{\percent} $V\ped{CC}$\,};
+			\node[font=\scriptsize, anchor=south west] at (axis cs:\tic,0.1) {\SI{2}{\percent} $I\ped{C}$};
+		\end{groupplot}
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Turn-off at the datasheet point: the whole commutation.]{Turn-off at the datasheet point (\SI{3600}{\volt}, \SI{1000}{\ampere}, $R\ped{G(off)} = \SI{39}{\ohm}$), from the command. Top: gate voltage at the terminals and at the chip; the two differ by the drop on $R\ped{g}$. Bottom: collector-emitter voltage and collector current. The dotted lines are the instants of the definitions of Table~\ref{tab:definitions}.}
+	\label{fig:offwhole}
+\end{figure}
+
+Figure~\ref{fig:offwhole} is the whole turn-off with the instants of the definitions of Table~\ref{tab:definitions}. Before the command the device carries \SI{\igv{off.ic0}}{\ampere} with \SI{\igv{off.vce0}}{\volt}, and the tail state is at $f\ped{tail}\,s\ped{d}\,I\ped{C} = \SI{\igv{off.itl0}}{\ampere}$. Four phases follow, which are those of Section~\ref{sec:miller}.
+\begin{enumerate}[nosep]
+	\item \emph{Delay.} The gate discharges towards the plateau. The voltage at the terminals passes \SI{13.5}{\volt} \SI{\igv{off.t_g90}}{\micro\second} after the command, and the delay time is counted from there.
+	\item \emph{Plateau.} The gate stays at about \SI{\igv{est.vpl}}{\volt} and its current discharges the Miller capacitance while $v\ped{ce}$ rises, slowly at first, where the Miller capacitance is large, then faster. The voltage passes \SI{10}{\percent} of $V\ped{CC}$ at \SI{\igv{off.t_v10}}{\micro\second}, where the energy integral starts, and reaches $V\ped{CC}$ at \SI{\igv{off.t_vcc}}{\micro\second}. Between \SI{10}{\percent} and \SI{90}{\percent} its slope is \SI{\igv{off.dvdt}}{\kilo\volt\per\micro\second}.
+	\item \emph{Fall of the current.} Once the diode can conduct, the gate leaves the plateau and the current follows the transfer characteristic down: it passes \SI{90}{\percent} of $I\ped{C}$ at \SI{\igv{off.t_i90}}{\micro\second} and \SI{10}{\percent} at \SI{\igv{off.t_i10}}{\micro\second}. Its largest slope is \SI{\igv{off.didt_max}}{\kilo\ampere\per\micro\second}, which on $L\ped{s}$ is \SI{\igv{off.LsdI_pk}}{\volt}: the peak of the voltage is \SI{\igv{off.Vpk}}{\volt}, \SI{\igv{off.dV}}{\volt} above $V\ped{CC}$, at \SI{\igv{off.t_pk}}{\micro\second}.
+	\item \emph{Tail.} The channel is closed and the current is that of the tail state, which decays with $\tau\ped{T}$ at the full voltage. It passes \SI{2}{\percent} of $I\ped{C}$ at \SI{\igv{off.t_i02}}{\micro\second}, where the energy integral ends.
+\end{enumerate}
+Figure~\ref{fig:off} shows the two edges on a finer time scale, with the dissipated power.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.45cm, x descriptions at=edge bottom}, igaxis, width=0.92\linewidth, xmin=5.5, xmax=11.5]
+			\nextgroupplot[height=5.6cm, ylabel={$v\ped{ce}$ [\si{\kilo\volt}], $i\ped{c}$ [\si{\kilo\ampere}]}, ymin=-0.2, ymax=4.3, legend style={at={(0.98,0.5)}, anchor=east}, legend columns=2]
+			\addplot[ln1] table[x=t, y expr=\thisrow{vce}/1000] {figures/off.dat};
+			\addlegendentry{$v\ped{ce}$, script}
+			\addplot[mk1, mark repeat=2] table[x=t, y expr=\thisrow{vce}/1000] {figures/simscape_off.dat};
+			\addlegendentry{Simscape}
+			\addplot[ln3] table[x=t, y expr=\thisrow{ic}/1000] {figures/off.dat};
+			\addlegendentry{$i\ped{c}$, script}
+			\addplot[mk2, mark repeat=2] table[x=t, y expr=\thisrow{ic}/1000] {figures/simscape_off.dat};
+			\addlegendentry{Simscape}
+			\nextgroupplot[height=4.3cm, ylabel={power [\si{\mega\watt}]}, ymin=-0.2, ymax=4.2, legend pos=north east]
+			\addplot[ln1] table[x=t, y expr=\thisrow{p}/1e6] {figures/off.dat};
+			\addlegendentry{$p$, script}
+			\addplot[mk4, mark repeat=2] table[x=t, y expr=\thisrow{p}/1e6] {figures/simscape_off.dat};
+			\addlegendentry{output $M_7$, Simscape}
+			\nextgroupplot[height=4.3cm, xlabel={time from the command [\si{\micro\second}]}, ylabel={$v\ped{ge}$ [\si{\volt}]}, ymin=-8, ymax=13, legend pos=north east]
+			\addplot[ln1] table[x=t, y=vgi] {figures/off.dat};
+			\addlegendentry{$v\ped{ge}$ at the chip, script}
+			\addplot[mk3, mark repeat=2] table[x=t, y=vgi] {figures/simscape_off.dat};
+			\addlegendentry{Simscape}
+		\end{groupplot}
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Turn-off: the edges, script and Simscape.]{Turn-off: the rise of the voltage, the fall of the current and the tail. Lines: check script. Marks: samples of the Simscape run (variable step). The power is the dissipated power \eqref{eq:power}, the seventh element of the output \code{M}.}
+	\label{fig:off}
+\end{figure}
+
+\subsection{Turn-on}
+\label{sec:turnon}
+
+Before the command the diode carries the load current with \SI{\igv{on.vD0}}{\volt} and the device blocks \SI{\igv{on.vce0}}{\volt} with a leakage of \SI{\igv{on.ic0}}{\milli\ampere}. The gate charges through $R\ped{G(on)} + R\ped{g}$, below \SI{0}{\volt} with the time constant \SI{\igv{est.tau_n}}{\micro\second} of the large $C\ped{gen}$ and above it with \SI{\igv{est.tau_p}}{\micro\second}. The voltage at the terminals passes \SI{1.5}{\volt} at \SI{\igv{on.t_g10}}{\micro\second} and the current passes \SI{10}{\percent} of $I\ped{C}$ at \SI{\igv{on.t_i10}}{\micro\second} (Figure~\ref{fig:on}). The current then rises as fast as the gate voltage lets it, through the transfer characteristic, and reaches \SI{90}{\percent} at \SI{\igv{on.t_i90}}{\micro\second}. While it rises, and during the recovery of the diode, the voltage stays high, because the diode still conducts: $v\ped{ce}$ is \SI{\igv{on.v_i90}}{\volt} when the current passes \SI{90}{\percent}. The current goes beyond $I\ped{C}$ by the reverse current of the diode, up to \SI{\igv{on.Ipk}}{\ampere} at \SI{\igv{on.t_pk}}{\micro\second}. There the diode snaps off and leaves $L\ped{s}$ ringing with its junction capacitance: this is the ripple on the current and on the power after the peak, with a period of about \SI{0.08}{\micro\second}. It belongs to the circuit and to the diode model, and the marks of the Simscape run are too far apart to show it. Only then does the voltage fall, with the gate on its plateau and the gate current in the Miller capacitance: it passes \SI{10}{\percent} of $V\ped{CC}$ at \SI{\igv{on.t_v10}}{\micro\second} and \SI{2}{\percent} at \SI{\igv{on.t_v02}}{\micro\second}, where the energy integral ends.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.45cm, x descriptions at=edge bottom}, igaxis, width=0.92\linewidth, xmin=0.5, xmax=5.5]
+			\nextgroupplot[height=5.8cm, ylabel={$v\ped{ce}$ [\si{\kilo\volt}], currents [\si{\kilo\ampere}]}, ymin=-1.5, ymax=5.4, legend pos=north east, legend columns=3]
+			\addplot[ln1] table[x=t, y expr=\thisrow{vce}/1000] {figures/on.dat};
+			\addlegendentry{$v\ped{ce}$}
+			\addplot[ln3] table[x=t, y expr=\thisrow{ic}/1000] {figures/on.dat};
+			\addlegendentry{$i\ped{c}$}
+			\addplot[ln2] table[x=t, y expr=\thisrow{iD}/1000] {figures/on.dat};
+			\addlegendentry{diode current}
+			\addplot[mk1, mark repeat=2] table[x=t, y expr=\thisrow{vce}/1000] {figures/simscape_on.dat};
+			\addlegendentry{Simscape}
+			\addplot[mk2, mark repeat=2] table[x=t, y expr=\thisrow{ic}/1000] {figures/simscape_on.dat};
+			\addlegendentry{Simscape}
+			\addplot[mk3, mark repeat=2] table[x=t, y expr=\thisrow{iD}/1000] {figures/simscape_on.dat};
+			\addlegendentry{Simscape}
+			\nextgroupplot[height=4.3cm, ylabel={power [\si{\mega\watt}]}, ymin=-0.4, ymax=7.5, legend pos=north east]
+			\addplot[ln1] table[x=t, y expr=\thisrow{p}/1e6] {figures/on.dat};
+			\addlegendentry{$p$, script}
+			\addplot[mk4, mark repeat=2] table[x=t, y expr=\thisrow{p}/1e6] {figures/simscape_on.dat};
+			\addlegendentry{output $M_7$, Simscape}
+			\nextgroupplot[height=4.3cm, xlabel={time from the command [\si{\micro\second}]}, ylabel={gate voltage [\si{\volt}]}, ymin=-17, ymax=17, legend pos=south east]
+			\addplot[ln1] table[x=t, y=vge] {figures/on.dat};
+			\addlegendentry{$v\ped{GE}$, terminals}
+			\addplot[ln2] table[x=t, y=vgi] {figures/on.dat};
+			\addlegendentry{$v\ped{ge}$, chip}
+			\addplot[mk1, mark repeat=2] table[x=t, y=vge] {figures/simscape_on.dat};
+			\addlegendentry{Simscape}
+			\addplot[mk3, mark repeat=2] table[x=t, y=vgi] {figures/simscape_on.dat};
+			\addlegendentry{Simscape}
+		\end{groupplot}
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Turn-on at the datasheet point, script and Simscape.]{Turn-on at the datasheet point ($R\ped{G(on)} = \SI{4.3}{\ohm}$). Lines: check script. Marks: samples of the Simscape run (variable step). Top: voltage, collector current and current of the diode, which reverses and snaps off. Middle: dissipated power. Bottom: gate voltage at the terminals and at the chip; their difference is the drop on $R\ped{g}$.}
+	\label{fig:on}
+\end{figure}
+
+\subsection{The block against the datasheet}
+\label{sec:datasheetpoint}
+
+Table~\ref{tab:datasheet} compares the block with the values of the datasheet at the test point.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The block against the datasheet at the test point.]{The default set against the datasheet of the CM1000HG-130XA at \SI{25}{\celsius}, at \SI{3600}{\volt}, \SI{1000}{\ampere}, \SI{150}{\nano\henry}, with the definitions of Table~\ref{tab:definitions}. F: quantity used in the fit of Section~\ref{sec:miller}. The diode rows are those of \code{diode\_rr} in the same run.}
+	\label{tab:datasheet}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.92\textwidth}{@{} X l r r r @{}}
+		\toprule
+		\textbf{Quantity} & & \textbf{Model} & \textbf{Datasheet} & \textbf{Difference} \\
+		\midrule
+		$V\ped{CEsat}$ at \SI{15}{\volt} [\si{\volt}] & F & \igv{vcesat} & 2.60 & \igd{dev.vcesat} \\
+		$t\ped{d(off)}$ [\si{\micro\second}] & F & \igr{2}{off.td_off} & 7.40 & \igd{dev.td_off} \\
+		$t\ped{f}$ [\si{\micro\second}] & & \igr{2}{off.tf} & 0.50 & \igd{dev.tf} \\
+		$E\ped{off}$(10~\%) [\si{\joule}] & F & \igr{2}{off.Eoff10} & 5.50 & \igd{dev.Eoff10} \\
+		$E\ped{off}$ [\si{\joule}] & F & \igr{2}{off.Eoff} & 5.90 & \igd{dev.Eoff} \\
+		$t\ped{d(on)}$ [\si{\micro\second}] & & \igr{2}{on.td_on} & $\le 1.20$ at \SI{150}{\celsius} & \\
+		$t\ped{r}$ [\si{\micro\second}] & & \igr{2}{on.tr} & $\le 0.70$ at \SI{150}{\celsius} & \\
+		$E\ped{on}$(10~\%) [\si{\joule}] & & \igr{2}{on.Eon10} & 10.5 & \igd{dev.Eon10} \\
+		$E\ped{on}$ [\si{\joule}] & & \igr{2}{on.Eon} & 11.0 & \igd{dev.Eon} \\
+		$Q\ped{G}$, from $-15$ to \SI{15}{\volt} [\si{\micro\coulomb}] & & \igr{1}{qg15} & 9.9 & \igd{qg.dev} \\
+		Diode: $I\ped{rr}$ [\si{\ampere}] & & \igv{on.Irr} & 1130 & \igd{dev.Irr} \\
+		Diode: $Q\ped{rr}$(10~\%) [\si{\micro\coulomb}] & & \igv{on.Qrr10} & 2200 & \igd{dev.Qrr10} \\
+		Diode: $Q\ped{rr}$ [\si{\micro\coulomb}] & & \igv{on.Qrr} & 2250 & \igd{dev.Qrr} \\
+		Diode: $t\ped{rr}$ [\si{\micro\second}] & & \igr{2}{on.trr} & 2.70 & \igd{dev.trr} \\
+		Diode: $E\ped{rec}$(10~\%) [\si{\joule}] & & \igr{2}{on.Erec10} & 3.40 & \igd{dev.Erec10} \\
+		Diode: $E\ped{rec}$ [\si{\joule}] & & \igr{2}{on.Erec} & 3.60 & \igd{dev.Erec} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\paragraph{Turn-off.} The delay and the two energies are the quantities of the fit and agree within \SI{3.5}{\percent}. The fall time is not fitted (Section~\ref{sec:miller}) and is \SI{12}{\percent} long. This is the side of the commutation for which the block was made: the rate of rise of the voltage, the fall of the current and the overvoltage on the stray inductance.
+
+\paragraph{Turn-on.} No parameter was fitted on the turn-on. The datasheet gives $t\ped{d(on)}$ and $t\ped{r}$ only as maxima at \SI{150}{\celsius}, and the block is below both. The turn-on energy is \SI{15}{\percent} to \SI{17}{\percent} low. The block has no conductivity modulation, which in the real device keeps the voltage above its final value for some microseconds while the current is already high; that is the likely reason, but the assumed $R\ped{g}$ and the diode enter as well, and the datasheet does not give what would be needed to tell them apart. When the turn-on energy matters, $R\ped{g}$ is the parameter to adjust on it.
+
+\paragraph{Diode.} The two time constants of \code{diode\_rr} come from $I\ped{rr}$ and $Q\ped{rr}$, which agree within \SI{5}{\percent}. The recovery energy is \SI{13}{\percent} to \SI{21}{\percent} high. How the energy of this phase divides between the diode and the IGBT depends on how the voltage passes from one to the other, and the two errors have opposite signs: the sum $E\ped{on} + E\ped{rec}$ is \SI{\igv{on.Esum}}{\joule} against \SI{\igv{ds.Esum}}{\joule} of the datasheet (\igd{dev.Esum}).
+
+\paragraph{Gate charge.} Figure~\ref{fig:gatecharge} is the gate charge test: a constant current into the gate from \SI{-15}{\volt}, with \SI{3600}{\volt} and \SI{1000}{\ampere}. The three slopes are those of steps 3 to 5 of Table~\ref{tab:extraction}: the model reaches \SI{0}{\volt} with \SI{\igv{qg0}}{\micro\coulomb} (datasheet \SI{4.7}{\micro\coulomb}) and has the plateau at \SI{\igv{vpl}}{\volt}. The plateau is \SI{\igv{qpl}}{\micro\coulomb} long where that of the datasheet is about \SI{2.4}{\micro\coulomb}: this is the effective Miller law of Section~\ref{sec:miller}, which holds the Miller charge that the delay time asks for. The total charge is \SI[round-mode=places, round-precision=1]{\igv{qg15}}{\micro\coulomb} against \SI{9.9}{\micro\coulomb}. A driver sized on the gate charge of the model is therefore sized with a margin of \SI{15}{\percent}.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[igaxis, width=0.72\linewidth, height=6.8cm, xlabel={gate charge [\si{\micro\coulomb}]}, ylabel={$v\ped{ge}$ [\si{\volt}]},
+			xmin=0, xmax=13.5, ymin=-16, ymax=21, legend pos=south east]
+			\addplot[ln1, mark=square, mark repeat=3, mark size=1.7pt, mark options={solid, thin}] table[x=qg, y=vge] {figures/gate_charge.dat};
+			\addlegendentry{model}
+			\addplot[ds] table[x=qg, y=vge] {figures/gate_charge_ds.dat};
+			\addlegendentry{datasheet}
+		\end{axis}
+	\end{tikzpicture}
+	\captionsetup{width=0.85\textwidth, font=small}
+	\caption[Gate charge curve of the default set against the datasheet.]{Gate charge test at \SI{3600}{\volt} and \SI{1000}{\ampere}, from \SI{-15}{\volt}: the default set and the points read from the gate charge curve of the datasheet.}
+	\label{fig:gatecharge}
+\end{figure}
+
+\subsection{Charge and energy of a commutation}
+\label{sec:balance}
+
+\paragraph{Charge.} Over the \SI{22}{\micro\second} of the run the gate charge changes by \SI{\igv{off.dqg}}{\micro\coulomb} at turn-off and by \SI{\igv{on.dqg}}{\micro\coulomb} at turn-on. The second number is the whole gate charge between \SI{-15}{\volt} and \SI{15}{\volt}; the first one is smaller because with \SI{39}{\ohm} the gate is not yet at \SI{-15}{\volt} when the run ends. In both runs the integral of the gate current is the change of $q\ped{g}$ to better than \SI{e-6}{\micro\coulomb}.
+
+\paragraph{Energy.} At turn-off \SI{\igv{off.Et}}{\joule} enter the terminals: \SI{\igv{off.heat}}{\joule} are heat and \SI{\igv{off.dW}}{\milli\joule} are stored in the capacitances, which are now charged at $V\ped{CC}$. At turn-on \SI{\igv{on.Et}}{\joule} enter the terminals and the heat is \SI{\igv{on.heat}}{\joule}: the difference is the same energy, given back.
+
+\paragraph{The heat and the datasheet energy.} The heat is more than $E\ped{off}$, because the definition has limits and the heat has none. Of the \SI{\igv{off.heat}}{\joule} of the turn-off, \SI{\igv{off.heat_pre}}{\joule} are dissipated before $v\ped{ce}$ reaches \SI{10}{\percent} of $V\ped{CC}$, during the slow first part of the rise of the voltage with the full current, and \SI{\igv{off.heat_post}}{\joule} after the current has passed \SI{2}{\percent}, in the end of the tail; \SI{\igv{off.heat_win}}{\joule} fall between the two instants. In all, the heat is \SI{\igv{off.heat_more.pc}}{\percent} more than $E\ped{off}$. At turn-on the difference is \SI{\igv{on.heat_more.pc}}{\percent}. For a thermal budget the number is the integral of $M_7$, which needs no limits.
+
+\subsection{Away from the datasheet point}
+\label{sec:trends}
+
+The set is fixed on one point. The datasheet also has the curves of the switching energies against the current and against the gate resistances, and of the switching times against the current, at 125 and \SI{150}{\celsius}. The block is at \SI{25}{\celsius}, so Figure~\ref{fig:trends} compares ratios to the value at the test point: what is checked is the shape of each curve.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=2 by 2, horizontal sep=1.9cm, vertical sep=1.9cm}, igaxis, width=0.47\linewidth, height=5.9cm]
+			\nextgroupplot[xlabel={$I\ped{C}$ [\si{\ampere}]}, ylabel={energy over its value at \SI{1000}{\ampere}}, xmin=300, xmax=2200, ymin=0, ymax=3.8,
+				legend pos=north west]
+			\addplot[ln1, mark=o, mark size=1.9pt, mark options={solid, thin}] table[x=ic, y=eoff] {figures/trend_ic.dat};
+			\addlegendentry{$E\ped{off}$, model}
+			\addplot[ds] table[x=ic, y=eoff_ds] {figures/trend_ic.dat};
+			\addlegendentry{$E\ped{off}$, datasheet}
+			\addplot[ln2, mark=square, mark size=1.7pt, mark options={solid, thin}] table[x=ic, y=eon] {figures/trend_ic.dat};
+			\addlegendentry{$E\ped{on}$, model}
+			\addplot[only marks, mark=square*, mark size=1.7pt, black, mark options={solid, fill=gray!45}] table[x=ic, y=eon_ds] {figures/trend_ic.dat};
+			\addlegendentry{$E\ped{on}$, datasheet}
+			\nextgroupplot[xlabel={$I\ped{C}$ [\si{\ampere}]}, ylabel={time over its value at \SI{1000}{\ampere}}, xmin=0, xmax=2200, ymin=0, ymax=2.3,
+				legend pos=south east, legend columns=2]
+			\addplot[ln1, mark=o, mark size=1.9pt, mark options={solid, thin}] table[x=ic, y=td] {figures/trend_td.dat};
+			\addlegendentry{$t\ped{d(off)}$, model}
+			\addplot[ds] table[x=ic, y=td_ds] {figures/trend_td.dat};
+			\addlegendentry{datasheet}
+			\addplot[ln2, mark=triangle, mark size=2.2pt, mark options={solid, thin}] table[x=ic, y=tf] {figures/trend_td.dat};
+			\addlegendentry{$t\ped{f}$, model}
+			\addplot[only marks, mark=triangle*, mark size=2.2pt, black, mark options={solid, fill=gray!45}] table[x=ic, y=tf_ds] {figures/trend_td.dat};
+			\addlegendentry{datasheet}
+			\nextgroupplot[xlabel={$R\ped{G(off)}$ [\si{\ohm}]}, ylabel={$E\ped{off}$ over its value at \SI{39}{\ohm}}, xmin=35, xmax=82, ymin=0.8, ymax=2.0,
+				legend pos=north west]
+			\addplot[ln1, mark=o, mark size=1.9pt, mark options={solid, thin}] table[x=rg, y=eoff] {figures/trend_rgoff.dat};
+			\addlegendentry{model}
+			\addplot[ds] table[x=rg, y=eoff_ds] {figures/trend_rgoff.dat};
+			\addlegendentry{datasheet}
+			\nextgroupplot[xlabel={$R\ped{G(on)}$ [\si{\ohm}]}, ylabel={$E\ped{on}$ over its value at \SI{4.3}{\ohm}}, xmin=4, xmax=9, ymin=0.8, ymax=2.0,
+				legend pos=north west]
+			\addplot[ln2, mark=square, mark size=1.7pt, mark options={solid, thin}] table[x=rg, y=eon] {figures/trend_rgon.dat};
+			\addlegendentry{model}
+			\addplot[only marks, mark=square*, mark size=1.7pt, black, mark options={solid, fill=gray!45}] table[x=rg, y=eon_ds] {figures/trend_rgon.dat};
+			\addlegendentry{datasheet}
+		\end{groupplot}
+	\end{tikzpicture}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Trends away from the datasheet point.]{Trends away from the datasheet point, as ratios to the value at the point. Model: default set, \SI{25}{\celsius}. Datasheet: curves at \SI{125}{\celsius} (energies against the current) and \SI{150}{\celsius} (the others). Top: against the collector current. Bottom: against the gate resistances.}
+	\label{fig:trends}
+\end{figure}
+
+\begin{itemize}[nosep]
+	\item \emph{$E\ped{off}$ against the current} follows the datasheet within \SI{15}{\percent} from 500 to \SI{2000}{\ampere}: at \SI{2000}{\ampere} the ratio is \igv{trend.eoff2000} against \igv{trend.ds.eoff2000}.
+	\item \emph{$t\ped{d(off)}$ against the current} has the right direction: the delay gets shorter as the current grows, because the plateau is higher and the gate current larger. At \SI{2000}{\ampere} the ratio is \igv{trend.td2000r} against \igv{trend.ds.td2000r}; at \SI{100}{\ampere} it is \igv{trend.td100r} against \igv{trend.ds.td100r}.
+	\item \emph{$E\ped{on}$ against the gate resistance} follows the datasheet: \igv{trend.eon86} against \igv{trend.ds.eon86} at \SI{8.6}{\ohm}.
+	\item \emph{$E\ped{on}$ against the current} is too steep: \igv{trend.eon2000} against \igv{trend.ds.eon2000} at \SI{2000}{\ampere}, \igv{trend.eon500} against \igv{trend.ds.eon500} at \SI{500}{\ampere}.
+	\item \emph{$E\ped{off}$ against the gate resistance} is too steep: \igv{trend.eoff78} against \igv{trend.ds.eoff78} at \SI{78}{\ohm}, where the block has a delay of \SI{\igv{trend.td78}}{\micro\second}. This is the price of the effective Miller law. In the block the rise of the voltage is as slow as the gate current makes it, in proportion to the gate resistance; in the real device it is limited by the removal of the stored charge as well, which the gate resistance does not change.
+	\item \emph{$t\ped{f}$ against the current} has the wrong direction. In the block the fall time follows the transfer characteristic and grows with the current (\igv{trend.tf100r} of the value at \SI{1000}{\ampere} at \SI{100}{\ampere}); in the datasheet it is longer at low current (\igv{trend.ds.tf100r}), where the tail is a larger part of the current.
+\end{itemize}
+The set can be used at the gate resistance of its fit over the range of the current, for the turn-off. With another gate resistance at turn-off the Miller law has to be fitted again for that resistance, and the datasheet helps only in part: against the gate resistance it has the curve of the energy, not that of the delay time.
+
+% =============================================================
+\section{Solver settings}
+\label{sec:solver}
+
+The block has no events and its laws are smooth: there is nothing in it that a solver has to locate. What it asks of the solver is to follow two edges of about half a microsecond inside a commutation of ten. This section reports what was run in Simscape (MATLAB R2026b) and with which result, as a starting point for a model that uses the block.
+
+\subsection{Variable step}
+\label{sec:variable}
+
+The test of the block uses \code{daessc} with a relative tolerance of $10^{-6}$ and a maximum step of \SI{2}{\nano\second}. These are the settings of a reference, chosen so that Simscape and the script can be compared to five digits (Table~\ref{tab:simscape}), and they cost \igs{var.off_low.npts} steps for the turn-off. Table~\ref{tab:variable} has the same runs with looser settings and the step left to the solver. With a relative tolerance of $10^{-4}$ the turn-off takes \igs{vartol4.off_low.npts} steps, about a fifth, and the test of the block still passes with its tolerance of \SI{0.2}{\percent}. With $10^{-3}$, the default of Simulink, the steps are \igs{vartol3.off_low.npts} and the values of the table are still within \SI{0.3}{\percent} of the reference, but \igs{vartol3.nfail} of the 64 checks of the test fail, each by a small margin: $t\ped{rr}$ in the two turn-on cases (\SI{0.29}{\percent} from the reference, against the \SI{0.2}{\percent} of the test), the gate current summed over the logged samples against the change of the gate charge in the two turn-off cases (\SI{4.7}{\nano\coulomb} against a limit of \SI{1}{\nano\coulomb}, on \SI{9.3}{\micro\coulomb}) and the output \code{M} against the log in one case. A relative tolerance of $10^{-4}$ with the step left to the solver is a good setting for a model that uses the block.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Variable step: the settings of the reference and looser ones.]{Variable step (\code{daessc}): the settings of the test and two looser ones, circuit (a). The number of steps is that of the whole run of \SI{22}{\micro\second}.}
+	\label{tab:variable}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} X r r r @{}}
+		\toprule
+		& {\boldmath\bfseries $10^{-6}$, \SI{2}{\nano\second}} & {\boldmath\bfseries $10^{-4}$, automatic} & {\boldmath\bfseries $10^{-3}$, automatic} \\
+		\midrule
+		Turn-off: steps & \igs{var.off_low.npts} & \igs{vartol4.off_low.npts} & \igs{vartol3.off_low.npts} \\
+		$t\ped{d(off)}$ [\si{\micro\second}] & \igsr{4}{var.off_low.td_off} & \igsr{4}{vartol4.off_low.td_off} & \igsr{4}{vartol3.off_low.td_off} \\
+		$t\ped{f}$ [\si{\micro\second}] & \igsr{4}{var.off_low.tf} & \igsr{4}{vartol4.off_low.tf} & \igsr{4}{vartol3.off_low.tf} \\
+		$E\ped{off}$ [\si{\joule}] & \igsr{4}{var.off_low.Eoff} & \igsr{4}{vartol4.off_low.Eoff} & \igsr{4}{vartol3.off_low.Eoff} \\
+		Peak of $v\ped{ce}$ [\si{\volt}] & \igsr{1}{var.off_low.Vpk} & \igsr{1}{vartol4.off_low.Vpk} & \igsr{1}{vartol3.off_low.Vpk} \\
+		Turn-on: steps & \igs{var.on_low.npts} & \igs{vartol4.on_low.npts} & \igs{vartol3.on_low.npts} \\
+		$t\ped{d(on)}$ [\si{\micro\second}] & \igsr{4}{var.on_low.td_on} & \igsr{4}{vartol4.on_low.td_on} & \igsr{4}{vartol3.on_low.td_on} \\
+		$E\ped{on}$ [\si{\joule}] & \igsr{4}{var.on_low.Eon} & \igsr{4}{vartol4.on_low.Eon} & \igsr{4}{vartol3.on_low.Eon} \\
+		$I\ped{rr}$ [\si{\ampere}] & \igsr{1}{var.on_low.Irr} & \igsr{1}{vartol4.on_low.Irr} & \igsr{1}{vartol3.on_low.Irr} \\
+		$t\ped{rr}$ [\si{\micro\second}] & \igsr{4}{var.on_low.trr} & \igsr{4}{vartol4.on_low.trr} & \igsr{4}{vartol3.on_low.trr} \\
+		Failed checks of the test & \igs{var.nfail} & \igs{vartol4.nfail} & \igs{vartol3.nfail} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Fixed step}
+\label{sec:fixed}
+
+A model that runs with a controller in discrete time, or on a real-time target, uses the local solver of Simscape with a fixed step, usually backward Euler. Backward Euler is a first-order method and damps what is faster than a few steps: an edge that lasts five steps comes out slower and lower. What the charge states add is that the charge is exact at any step (Section~\ref{sec:states}): the error stays on the edges, and the delay, which is a charge over a current, keeps its length.
+
+Table~\ref{tab:fixedoff} is the turn-off of Section~\ref{sec:turnoff} with backward Euler at five steps, as differences from the reference, for the block and for the same laws written as $C(v)\,\mathrm{d}v/\mathrm{d}t$ with the voltages as states. Both are runs of the check script with the iterations taken to convergence; the local solver of Simscape gives the same values for the block (Table~\ref{tab:simscape}).
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Fixed step, turn-off: the charges as states and the capacitances times the derivative of the voltage.]{Turn-off with backward Euler at a fixed step $h$: differences from the reference in per cent. Left: the block, with the charges as states. Right: the same laws as $C(v)\,\mathrm{d}v/\mathrm{d}t$; the last column is the charge that the gate current does not account for. This form was not run at \SI{1}{\micro\second}.}
+	\label{tab:fixedoff}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} X r r r r @{\hspace{2em}} r r r @{}}
+		\toprule
+		& \multicolumn{4}{c}{\textbf{charges as states}} & \multicolumn{3}{c}{\textbf{$C(v)\,\mathrm{d}v/\mathrm{d}t$}} \\
+		\textbf{$h$} & $t\ped{d(off)}$ & $t\ped{f}$ & $E\ped{off}$ & peak & $t\ped{d(off)}$ & $E\ped{off}$ & charge [\si{\micro\coulomb}] \\
+		\midrule
+		\SI{10}{\nano\second} & $\igv{be10.off.td_off.dev}$ & $\igv{be10.off.tf.dev}$ & $\igv{be10.off.Eoff.dev}$ & $\igv{be10.off.Vpk.dev}$ & $\igv{bev10.off.td_off.dev}$ & $\igv{bev10.off.Eoff.dev}$ & \igv{bev10.off.qerr} \\
+		\SI{100}{\nano\second} & $\igv{be100.off.td_off.dev}$ & $\igv{be100.off.tf.dev}$ & $\igv{be100.off.Eoff.dev}$ & $\igv{be100.off.Vpk.dev}$ & $\igv{bev100.off.td_off.dev}$ & $\igv{bev100.off.Eoff.dev}$ & \igv{bev100.off.qerr} \\
+		\SI{250}{\nano\second} & $\igv{be250.off.td_off.dev}$ & $\igv{be250.off.tf.dev}$ & $\igv{be250.off.Eoff.dev}$ & $\igv{be250.off.Vpk.dev}$ & $\igv{bev250.off.td_off.dev}$ & $\igv{bev250.off.Eoff.dev}$ & \igv{bev250.off.qerr} \\
+		\SI{500}{\nano\second} & $\igv{be500.off.td_off.dev}$ & $\igv{be500.off.tf.dev}$ & $\igv{be500.off.Eoff.dev}$ & $\igv{be500.off.Vpk.dev}$ & $\igv{bev500.off.td_off.dev}$ & $\igv{bev500.off.Eoff.dev}$ & \igv{bev500.off.qerr} \\
+		\SI{1}{\micro\second} & $\igv{be1000.off.td_off.dev}$ & $\igv{be1000.off.tf.dev}$ & $\igv{be1000.off.Eoff.dev}$ & $\igv{be1000.off.Vpk.dev}$ & & & \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Up to \SI{250}{\nano\second}, which is half of the fall time, the delay and the energy of the block stay within \SI{1}{\percent} and the peak of the voltage within \SI{2}{\percent}. The fall time, an edge of \SI[round-mode=places, round-precision=2]{\igv{off.tf}}{\micro\second}, is $\igv{be100.off.tf.dev}$\,\% at \SI{100}{\nano\second} and $\igv{be250.off.tf.dev}$\,\% at \SI{250}{\nano\second}: this is backward Euler on a fast edge and no choice of states changes it. With $C(v)\,\mathrm{d}v/\mathrm{d}t$ the delay is $\igv{bev100.off.td_off.dev}$\,\% at \SI{100}{\nano\second} and $\igv{bev250.off.td_off.dev}$\,\% at \SI{250}{\nano\second}, \igv{bev100.off.td_ratio} times the error of the block. The gate current, summed over the steps, is short of the charge of the capacitances by \SI{\igv{bev100.off.qerr}}{\micro\coulomb} and \SI{\igv{bev250.off.qerr}}{\micro\coulomb}, and the commutation comes early by that charge over the gate current. From \SI{500}{\nano\second} the step is as long as the edge and the block degrades as well. Figure~\ref{fig:fixed} shows the edges.
+
+In the figure the samples of the block are not on the reference: they are ahead of it by a little less than one step, \SI{\igv{be100.off.adv}}{\micro\second} at \SI{100}{\nano\second} and \SI{\igv{be250.off.adv}}{\micro\second} at \SI{250}{\nano\second} when $v\ped{ce}$ passes half of $V\ped{CC}$. This is not a loss of charge. Backward Euler solves a step with the inputs of its end, so the step that ends at the instant of the command already has the new command, and the gate starts to move one step early. The script takes the command in the same way and has the samples of Simscape to the last digit. The delay time of the datasheet is counted from the gate voltage, which moves with the rest, and is not affected. A model that needs the instant of the commutation with respect to its own command, for a dead time or for the timing of a protection, has to count that with a fixed step it comes up to one step early. With $C(v)\,\mathrm{d}v/\mathrm{d}t$ the advance is \SI{\igv{bev100.off.adv}}{\micro\second} and \SI{\igv{bev250.off.adv}}{\micro\second}: the same step, plus the charge that is missing.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.5cm}, igaxis, width=0.5\linewidth, height=7.2cm, xmin=5.5, xmax=9.5, ymin=-0.2, ymax=4.3,
+			xlabel={time from the command [\si{\micro\second}]}]
+			\nextgroupplot[title={\footnotesize $h = \SI{100}{\nano\second}$}, ylabel={$v\ped{ce}$ [\si{\kilo\volt}], $i\ped{c}$ [\si{\kilo\ampere}]},
+				legend to name=fixedlegend, legend columns=3, legend style={font=\footnotesize, draw=gray!60}]
+			\addplot[ln1] table[x=t, y expr=\thisrow{vce}/1000] {figures/off.dat};
+			\addlegendentry{$v\ped{ce}$, reference}
+			\addplot[mk1] table[x=t, y expr=\thisrow{vce}/1000] {figures/simscape_off_be100.dat};
+			\addlegendentry{block, Simscape local solver}
+			\addplot[ln2, thin, mark=triangle, mark size=2.0pt, mark options={solid, thin}] table[x=t, y expr=\thisrow{vce}/1000] {figures/off_be100_v.dat};
+			\addlegendentry{$C(v)\,\mathrm{d}v/\mathrm{d}t$}
+			\addplot[ln3] table[x=t, y expr=\thisrow{ic}/1000] {figures/off.dat};
+			\addlegendentry{$i\ped{c}$, reference}
+			\addplot[mk2] table[x=t, y expr=\thisrow{ic}/1000] {figures/simscape_off_be100.dat};
+			\addlegendentry{block, Simscape local solver}
+			\addplot[ln4, thin, mark=star, mark size=2.2pt, mark options={solid, thin}] table[x=t, y expr=\thisrow{ic}/1000] {figures/off_be100_v.dat};
+			\addlegendentry{$C(v)\,\mathrm{d}v/\mathrm{d}t$}
+			\nextgroupplot[title={\footnotesize $h = \SI{250}{\nano\second}$}]
+			\addplot[ln1] table[x=t, y expr=\thisrow{vce}/1000] {figures/off.dat};
+			\addplot[mk1] table[x=t, y expr=\thisrow{vce}/1000] {figures/simscape_off_be250.dat};
+			\addplot[ln2, thin, mark=triangle, mark size=2.0pt, mark options={solid, thin}] table[x=t, y expr=\thisrow{vce}/1000] {figures/off_be250_v.dat};
+			\addplot[ln3] table[x=t, y expr=\thisrow{ic}/1000] {figures/off.dat};
+			\addplot[mk2] table[x=t, y expr=\thisrow{ic}/1000] {figures/simscape_off_be250.dat};
+			\addplot[ln4, thin, mark=star, mark size=2.2pt, mark options={solid, thin}] table[x=t, y expr=\thisrow{ic}/1000] {figures/off_be250_v.dat};
+		\end{groupplot}
+	\end{tikzpicture}
+
+	\smallskip
+	\pgfplotslegendfromname{fixedlegend}
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Turn-off with a fixed step of 100 ns and 250 ns.]{Turn-off with backward Euler at \SI{100}{\nano\second} and \SI{250}{\nano\second}. Lines: reference. Circles and squares: every sample of the block in Simscape with the local solver. Triangles and stars: the same laws as $C(v)\,\mathrm{d}v/\mathrm{d}t$ (check script), which commutate early. The samples of the block are one step ahead of the reference because backward Euler takes the command at the end of the step.}
+	\label{fig:fixed}
+\end{figure}
+
+Table~\ref{tab:fixedon} is the turn-on, which is faster: the rise time is \SI[round-mode=places, round-precision=2]{\igv{on.tr}}{\micro\second} and the snap-off of the diode is faster still. The energies and the recovered charge are integrals and hold within about \SI{2}{\percent} up to \SI{500}{\nano\second}. The peak of the reverse current is the tip of the snap-off: it is $\igv{be100.on.Irr.dev}$\,\% at \SI{100}{\nano\second} and $\igv{be250.on.Irr.dev}$\,\% at \SI{250}{\nano\second}. When the peak current of the turn-on is what the study is about, the step has to be some tens of nanoseconds, or the solver a variable-step one.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Fixed step, turn-on.]{Turn-on with backward Euler at a fixed step $h$: differences from the reference in per cent (check script, iterations to convergence).}
+	\label{tab:fixedon}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.8\textwidth}{@{} X r r r r r r @{}}
+		\toprule
+		\textbf{$h$} & $t\ped{d(on)}$ & $t\ped{r}$ & $E\ped{on}$ & $I\ped{rr}$ & $Q\ped{rr}$ & $E\ped{rec}$ \\
+		\midrule
+		\SI{10}{\nano\second} & $\igv{be10.on.td_on.dev}$ & $\igv{be10.on.tr.dev}$ & $\igv{be10.on.Eon.dev}$ & $\igv{be10.on.Irr.dev}$ & $\igv{be10.on.Qrr.dev}$ & $\igv{be10.on.Erec.dev}$ \\
+		\SI{100}{\nano\second} & $\igv{be100.on.td_on.dev}$ & $\igv{be100.on.tr.dev}$ & $\igv{be100.on.Eon.dev}$ & $\igv{be100.on.Irr.dev}$ & $\igv{be100.on.Qrr.dev}$ & $\igv{be100.on.Erec.dev}$ \\
+		\SI{250}{\nano\second} & $\igv{be250.on.td_on.dev}$ & $\igv{be250.on.tr.dev}$ & $\igv{be250.on.Eon.dev}$ & $\igv{be250.on.Irr.dev}$ & $\igv{be250.on.Qrr.dev}$ & $\igv{be250.on.Erec.dev}$ \\
+		\SI{500}{\nano\second} & $\igv{be500.on.td_on.dev}$ & $\igv{be500.on.tr.dev}$ & $\igv{be500.on.Eon.dev}$ & $\igv{be500.on.Irr.dev}$ & $\igv{be500.on.Qrr.dev}$ & $\igv{be500.on.Erec.dev}$ \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{The iterations of the fixed cost}
+\label{sec:fixedcost}
+
+With a fixed step the local solver can also be given a fixed number of nonlinear iterations per step (\emph{Use fixed-cost runtime consistency iterations}), which is what a real-time target needs. A step is then not solved to convergence, and what is left shows at the fastest instant of the run, which is the step at which the diode snaps off. Table~\ref{tab:fixedcost} has the Simscape runs at \SI{100}{\nano\second} with 3, 5 and 10 iterations and with iterations to convergence.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[Fixed cost: the number of nonlinear iterations at 100 ns.]{Local solver of Simscape, backward Euler at \SI{100}{\nano\second}, circuit (a): the number of nonlinear iterations per step. The values are those of circuit (a); the last row is the number of failed checks of the test, out of 64 on the two circuits, with its tolerance of \SI{1}{\percent}.}
+	\label{tab:fixedcost}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.9\textwidth}{@{} X r r r r @{}}
+		\toprule
+		\textbf{Iterations} & \textbf{3} & \textbf{5} & \textbf{10} & \textbf{to convergence} \\
+		\midrule
+		$t\ped{d(off)}$ [\si{\micro\second}] & \igsr{4}{be100nl3.off_low.td_off} & \igsr{4}{be100.off_low.td_off} & \igsr{4}{be100nl10.off_low.td_off} & \igsr{4}{be100nl0.off_low.td_off} \\
+		Peak of $v\ped{ce}$ [\si{\volt}] & \igsr{1}{be100nl3.off_low.Vpk} & \igsr{1}{be100.off_low.Vpk} & \igsr{1}{be100nl10.off_low.Vpk} & \igsr{1}{be100nl0.off_low.Vpk} \\
+		$t\ped{d(on)}$ [\si{\micro\second}] & \igsr{4}{be100nl3.on_low.td_on} & \igsr{4}{be100.on_low.td_on} & \igsr{4}{be100nl10.on_low.td_on} & \igsr{4}{be100nl0.on_low.td_on} \\
+		$E\ped{on}$ [\si{\joule}] & \igsr{4}{be100nl3.on_low.Eon} & \igsr{4}{be100.on_low.Eon} & \igsr{4}{be100nl10.on_low.Eon} & \igsr{4}{be100nl0.on_low.Eon} \\
+		$I\ped{rr}$ [\si{\ampere}] & \igsr{1}{be100nl3.on_low.Irr} & \igsr{1}{be100.on_low.Irr} & \igsr{1}{be100nl10.on_low.Irr} & \igsr{1}{be100nl0.on_low.Irr} \\
+		$t\ped{rr}$ [\si{\micro\second}] & \igsr{4}{be100nl3.on_low.trr} & \igsr{4}{be100.on_low.trr} & \igsr{4}{be100nl10.on_low.trr} & \igsr{4}{be100nl0.on_low.trr} \\
+		Failed checks & \igs{be100nl3.nfail} & \igs{be100.nfail} & \igs{be100nl10.nfail} & \igs{be100nl0.nfail} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Two rules follow.
+\begin{itemize}[nosep]
+	\item \emph{Five iterations are enough up to \SI{250}{\nano\second}.} The turn-off does not depend on the number of iterations: with 3 it has the values of the converged step to five digits. At turn-on the recovery of the diode moves: with 5 iterations $I\ped{rr}$ is half a per cent high and $t\ped{rr}$ \SI{0.3}{\percent} short, and with 10 the values are those of the converged step. With 3 iterations $I\ped{rr}$ is \SI{4}{\percent} high and $t\ped{rr}$ \SI{3}{\percent} short, and the test fails on these two and on the peak of $i\ped{c}$, in both circuits.
+	\item \emph{Not beyond \SI{250}{\nano\second} with a fixed cost.} In a run at \SI{500}{\nano\second} with 5 iterations the turn-on did not converge at the snap-off of the diode and the run diverged; with iterations to convergence the same step runs, with the errors of Table~\ref{tab:fixedon}. This run is not among those of the test.
+\end{itemize}
+The fixed cost is also the reason for the small cubic term of the gate loop \eqref{eq:gate}: it keeps $v\ped{ge}$ among the unknowns of the iteration, which then starts each step from the last value of $v\ped{ge}$ and not from the gate command.
+
+\subsection{Use in a model}
+\label{sec:use}
+
+\begin{itemize}[nosep]
+	\item \emph{The emitter can float.} Any impedance can be on \code{E}: circuit (b) passes the same test as circuit (a), with the variable step and with the fixed one.
+	\item \emph{The start.} Give the block the targets of $v\ped{ge}$, $v\ped{ce}$ and $i\ped{tl}$ of the state it starts from (Table~\ref{tab:targets}), with low priority, and start from the steady state.
+	\item \emph{The gate.} $R\ped{g}$ must be positive (the block checks it) and the gate is driven through it: the source of the driver and its resistor are outside.
+	\item \emph{Nothing straight across two terminals.} A capacitor or an ideal voltage source connected directly between \code{C} and \code{E}, or between \code{G} and \code{E}, ties a state of the block to something outside, and Simscape then has to differentiate a charge law, as it must for the first version (Section~\ref{sec:first}). A snubber has its resistor and a bus bar its inductance: with those in the model the question does not arise. The same holds for two blocks in parallel, which should have between them the stray inductance of their connection. These cases were not run for this note.
+	\item \emph{The output.} \code{M} is a physical signal without unit: read it through a PS-Simulink Converter. The integral of $M_7$ is the heat of the block, and $M_6$ says whether the avalanche knee was reached.
+	\item \emph{Another device.} Follow Section~\ref{sec:parameters}, then run the double pulse test at the point of the new datasheet with the definitions of Table~\ref{tab:definitions}; the test of the block is a model to copy for this.
+\end{itemize}
+
+% =============================================================
+\section{Checks}
+\label{sec:checks}
+
+The block has two checks, kept in the folder of its package next to the component file. A Python script, which needs neither MATLAB nor Simscape, reads the laws from the component file, integrates the double pulse test and compares the result with the datasheet. A MATLAB function runs the same test in Simscape and compares the result with the script. Every number of this note is written by one of the two to the files of the folder \code{figures}, and the text and the figures read it from there.
+
+\subsection{The check script}
+\label{sec:script}
+
+\code{check\_igbt\_dyn\_2.py} (Python~3 with numpy) does not retype the laws of the block. It reads \code{igbt\_dyn\_2.ssc}, translates its parameters and its intermediates (the conduction law, the off state and the avalanche, the charge laws) to expressions that it evaluates as they are written, and compares the equations of the file with the ones it integrates. A change of a law or of a default value in the file is then a change in what the script computes. The diode of the test circuit, \code{diode\_rr}, is read from its file in the same way, and so is the first version \code{igbt\_dyn} for the comparisons of Sections~\ref{sec:conduction}, \ref{sec:tail} and~\ref{sec:first}.
+
+The script integrates circuit (a) of Figure~\ref{fig:dpt}. A step has six unknowns: the current of $L\ped{s}$, $v\ped{ce}$, $v\ped{ge}$, the junction voltage and the stored charge of the diode, and the tail state; the differential quantities are the charges, as in the block. The reference runs use an L-stable diagonally implicit Runge-Kutta method of order four with a step of \SI{2}{\nano\second}. The same runs with \SI{4}{\nano\second} differ by less than $3\cdot10^{-5}$, which is taken as the error of the reference. The fixed-step runs use backward Euler and take the command at the end of the step, as the local solver of Simscape does. Table~\ref{tab:parts} lists the parts of the script.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The parts of the check script.]{The parts of the check script and the number of checks of each.}
+	\label{tab:parts}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} l X r @{}}
+		\toprule
+		\textbf{Part} & \textbf{What is checked} & \textbf{Checks} \\
+		\midrule
+		A & The file: name of the block, ports, 20 parameters each with its unit, variables, continuous laws only (no \code{if}, no events, no \code{max}, \code{min}, \code{abs} or \code{sign}), one equation with a derivative for each state; the equations of the file are the ones that the script integrates & \igv{nchk.A} \\
+		B & Conduction: the current is exactly zero at $v\ped{ce} = 0$ and has the sign of $v\ped{ce}$, also with a tail current left; the static curve is monotonic; saturation and linear region against the square law; output and transfer characteristics against the datasheet; what the first version gives at $v\ped{ce} = 0$ & \igv{nchk.B} \\
+		C & Charges: their derivatives are the incremental capacitances, the capacitance matrix is positive definite, the small-signal capacitances against the datasheet & \igv{nchk.C} \\
+		D & Double pulse test at the point of the datasheet with its definitions: the model against the datasheet, the charge of the gate, the energy balance, no negative dissipation at any instant; the first version in the same test & \igv{nchk.D} \\
+		E & Gate charge test against the curve of the datasheet & \igv{nchk.E} \\
+		F & Fixed step: backward Euler from \SI{10}{\nano\second} to \SI{1}{\micro\second} against the reference, the same runs with the capacitances as $C(v)\,\mathrm{d}v/\mathrm{d}t$, and the advance of one step that comes from the command & \igv{nchk.F} \\
+		G & Trends with the collector current and with the gate resistances against the curves of the datasheet & \igv{nchk.G} \\
+		H & The reference values written in the MATLAB test are the ones that the script computes & \igv{nchk.H} \\
+		I & The built library \code{igbt\_dyn\_2\_lib.slx} against the file: name of the block, ports, description, parameters with defaults and units, variables & \igv{nchk.I} \\
+		\midrule
+		& Total & \igv{nchk} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The \igv{nchk} checks pass (\igv{nfail} failed), and the output of the run is kept next to the script as \code{check\_igbt\_dyn\_2\_output.txt}. Where the model does not follow the datasheet, as for some of the trends of Section~\ref{sec:trends}, the script prints the two values on a line marked as a limit of the model and counts no check. Part I is there because the description of the block in the library is the header comment of the file: after a change to the component, also to its header only, part I fails until the library is built again.
+
+\subsection{The test in Simscape}
+\label{sec:test}
+
+\code{igbt\_dyn\_2.test\_igbt\_dyn\_2} builds in memory the two circuits of Figure~\ref{fig:dpt}, as described in Section~\ref{sec:dptcircuit}, runs the turn-off and the turn-on in each and compares with the reference values of the script. A turn-off has 13 checks and a turn-on 19, which makes 64 for a run of the four cases: the steady state at the start; the times, the energies and the peaks with the definitions of the datasheet; the heat of the run, integral of $M_7$, and that $M_7$ is never negative; the change of the gate charge, and the gate current summed over the run against it; the output \code{M} against the logged variables. Nothing is saved. By default the blocks are Simscape Component blocks on the source files, so that no build is needed; with an option they are copied from the built libraries, as in a model that uses them. Other arguments choose a fixed step, the number of iterations of the fixed cost and the settings of the variable step.
+
+Table~\ref{tab:runs} lists the runs made for this note with MATLAB R2026b. The first nine are the test in its documented forms and pass. The last three are the runs of Section~\ref{sec:solver} with settings that are looser than those of the reference values: they are in the table with what they cost.
+
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The runs of the test in Simscape.]{The runs of the test in Simscape (MATLAB R2026b): failed checks out of 64. The tolerance is that of the comparison with the reference values of the script.}
+	\label{tab:runs}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} X l r r @{}}
+		\toprule
+		\textbf{Solver} & \textbf{Blocks} & \textbf{Tolerance} & \textbf{Failed} \\
+		\midrule
+		\code{daessc}, relative tolerance $10^{-6}$, maximum step \SI{2}{\nano\second} & source files & \SI{0.2}{\percent} & \igs{var.nfail} \\
+		the same & built libraries & \SI{0.2}{\percent} & \igs{varlib.nfail} \\
+		local solver, \SI{10}{\nano\second}, 5 iterations & source files & \SI{1}{\percent} & \igs{be10.nfail} \\
+		local solver, \SI{100}{\nano\second}, 5 iterations & source files & \SI{1}{\percent} & \igs{be100.nfail} \\
+		the same & built libraries & \SI{1}{\percent} & \igs{be100lib.nfail} \\
+		local solver, \SI{100}{\nano\second}, 10 iterations & source files & \SI{1}{\percent} & \igs{be100nl10.nfail} \\
+		local solver, \SI{100}{\nano\second}, iterations to convergence & source files & \SI{1}{\percent} & \igs{be100nl0.nfail} \\
+		local solver, \SI{250}{\nano\second}, 5 iterations & source files & \SI{1}{\percent} & \igs{be250.nfail} \\
+		local solver, \SI{250}{\nano\second}, iterations to convergence & source files & \SI{1}{\percent} & \igs{be250nl0.nfail} \\
+		\midrule
+		local solver, \SI{100}{\nano\second}, 3 iterations (Section~\ref{sec:fixedcost}) & source files & \SI{1}{\percent} & \igs{be100nl3.nfail} \\
+		\code{daessc}, relative tolerance $10^{-4}$, automatic step (Section~\ref{sec:variable}) & source files & \SI{0.2}{\percent} & \igs{vartol4.nfail} \\
+		\code{daessc}, relative tolerance $10^{-3}$, automatic step (Section~\ref{sec:variable}) & source files & \SI{0.2}{\percent} & \igs{vartol3.nfail} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Table~\ref{tab:simscape} has the numbers of circuit (a) for the script and for Simscape. The two are different codes with different methods on the same equations. With the variable step they agree within $10^{-4}$; the largest difference is on the peak of the reverse current, which is read at one sample. With the fixed step and iterations to convergence the local solver of Simscape gives the six digits of the backward Euler of the script, at \SI{100}{\nano\second} and at \SI{250}{\nano\second}. With the fixed cost of 5 iterations, which is what the table has, the difference is within $2\cdot10^{-4}$, but for the recovery of the diode at \SI{100}{\nano\second} (Section~\ref{sec:fixedcost}). Circuit (b) is compared with the same reference values, because the voltages and the currents of the device are the same on the two sides, and it agrees in the same way: its turn-off with the variable step has $t\ped{d(off)} = \SI[round-mode=places, round-precision=4]{\igs{var.off_high.td_off}}{\micro\second}$, $E\ped{off} = \SI[round-mode=places, round-precision=4]{\igs{var.off_high.Eoff}}{\joule}$ and a peak of \SI[round-mode=places, round-precision=1]{\igs{var.off_high.Vpk}}{\volt}, the values of the first column of the table.
+
+\newcommand{\simrow}[4]{#1 & \igr{#4}{tab.var.#2.#3} & \igsr{#4}{var.#2_low.#3} & \igr{#4}{tab.be100.#2.#3} & \igsr{#4}{be100.#2_low.#3} & \igr{#4}{tab.be250.#2.#3} & \igsr{#4}{be250.#2_low.#3} \\}
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The check script and Simscape: times, energies and charges.]{The check script and Simscape on circuit (a). Variable step: the reference of the script (order four, \SI{2}{\nano\second}) and \code{daessc}. Fixed step: backward Euler in the script, with iterations to convergence, and the local solver of Simscape with the fixed cost of 5 iterations.}
+	\label{tab:simscape}
+	\small
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\textwidth}{@{} X r r r r r r @{}}
+		\toprule
+		& \multicolumn{2}{c}{\textbf{variable step}} & \multicolumn{2}{c}{\textbf{\SI{100}{\nano\second}}} & \multicolumn{2}{c}{\textbf{\SI{250}{\nano\second}}} \\
+		& script & Simscape & script & Simscape & script & Simscape \\
+		\midrule
+		\simrow{$t\ped{d(off)}$ [\si{\micro\second}]}{off}{td_off}{4}
+		\simrow{$t\ped{f}$ [\si{\micro\second}]}{off}{tf}{4}
+		\simrow{$E\ped{off}$(10\,\%) [\si{\joule}]}{off}{Eoff10}{4}
+		\simrow{$E\ped{off}$ [\si{\joule}]}{off}{Eoff}{4}
+		\simrow{Peak of $v\ped{ce}$ [\si{\volt}]}{off}{Vpk}{1}
+		\simrow{Heat of the run [\si{\joule}]}{off}{Eheat}{4}
+		\simrow{Change of $q\ped{g}$ [\si{\micro\coulomb}]}{off}{dqg}{4}
+		\midrule
+		\simrow{$t\ped{d(on)}$ [\si{\micro\second}]}{on}{td_on}{4}
+		\simrow{$t\ped{r}$ [\si{\micro\second}]}{on}{tr}{4}
+		\simrow{$E\ped{on}$(10\,\%) [\si{\joule}]}{on}{Eon10}{4}
+		\simrow{$E\ped{on}$ [\si{\joule}]}{on}{Eon}{4}
+		\simrow{$I\ped{rr}$ [\si{\ampere}]}{on}{Irr}{1}
+		\simrow{$Q\ped{rr}$ [\si{\micro\coulomb}]}{on}{Qrr}{1}
+		\simrow{$t\ped{rr}$ [\si{\micro\second}]}{on}{trr}{4}
+		\simrow{$E\ped{rec}$ [\si{\joule}]}{on}{Erec}{4}
+		\simrow{Heat of the run [\si{\joule}]}{on}{Eheat}{4}
+		\simrow{Change of $q\ped{g}$ [\si{\micro\coulomb}]}{on}{dqg}{4}
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{The first version in the same test}
+\label{sec:first}
+
+The file \code{matlab\cslash first\_version\_dpt.m} of this note puts two blocks, in turn, in the circuits of the test: \code{igbt\_dyn}, with the values of the default set for the parameters that the two versions share, and \code{igbt\_dyn\_2} with the same values and $V\ped{k} = 0$, $C\ped{gen} = C\ped{ge}$. The two are then the same device, written with three charges and with two, but for the conduction law near zero voltage. The check script, whose integrator has the two voltages as unknowns for both versions and so has no constraint to reduce, finds them within \SI{\igv{old.off.dev}}{\percent} at turn-off and \SI{\igv{old.on.dev}}{\percent} at turn-on; the difference at turn-off is on the delay time, \SI{\igv{old.off.td_off}}{\micro\second} against \SI{\igv{new0.off.td_off}}{\micro\second}, because the two have a different on-state voltage and so a slightly different Miller charge. In Simscape each one is run with the variable step of the test and with the local solver at \SI{100}{\nano\second}.
+
+\paragraph{Variable step.} The gate command is a Step that reaches the circuit through a Simulink-PS Converter, and the runs were made with the three ways in which the converter can handle its input: the signal as it is, zero derivatives, and a first-order filter of \SI{10}{\nano\second}. Table~\ref{tab:firstvar} has the outcome for \code{igbt\_dyn}.
+
+% outcome of a variable-step run of the first version: runs, stops at an instant, or does not compile
+\newcommand{\fvcell}[1]{\ifnum\igs{fv.#1.v1.ok}=1 runs\else\ifcsname igs@fv.#1.v1.tstop\endcsname stops at \SI[round-mode=places, round-precision=3]{\igs{fv.#1.v1.tstop}}{\micro\second}\else does not compile\fi\fi}
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The first version with the variable step.]{\code{igbt\_dyn} in the double pulse test with the variable step (\code{daessc}, relative tolerance $10^{-6}$, maximum step \SI{2}{\nano\second}), for the three ways of handling the gate command in the Simulink-PS Converter. The instants are counted from the start of the run; the command is at \SI{1}{\micro\second}. \code{igbt\_dyn\_2} runs in the twelve cases.}
+	\label{tab:firstvar}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} X l l l @{}}
+		\toprule
+		\textbf{Case} & \textbf{Signal as it is} & \textbf{Zero derivatives} & \textbf{Filter, \SI{10}{\nano\second}} \\
+		\midrule
+		Turn-off, circuit (a) & \fvcell{step.low.off} & \fvcell{zero.low.off} & \fvcell{filter.low.off} \\
+		Turn-on, circuit (a) & \fvcell{step.low.on} & \fvcell{zero.low.on} & \fvcell{filter.low.on} \\
+		Turn-off, circuit (b) & \fvcell{step.high.off} & \fvcell{zero.high.off} & \fvcell{filter.high.off} \\
+		Turn-on, circuit (b) & \fvcell{step.high.on} & \fvcell{zero.high.on} & \fvcell{filter.high.on} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+With the emitter on the reference and the signal as it is, the model does not compile: Simscape asks for the derivative of the command, which means that the reduction of the constraint between the three charges has brought the derivative of an input into the equations. With the other two settings the model compiles, and the turn-off stops on the minimum step size three nanoseconds after the start of the run, before the command. With the emitter floating the turn-off stops, again on the minimum step size, about \SI{2.5}{\micro\second} after the command and well before the voltage edge. The turn-on runs wherever the model compiles, and there the two versions give the same values: in circuit (b) $t\ped{d(on)}$ is \SI{\igs{fv.step.high.on.v1.td_on}}{\micro\second} and \SI{\igs{fv.step.high.on.v2.td_on}}{\micro\second}, $E\ped{on}$ is \SI{\igs{fv.step.high.on.v1.Eon}}{\joule} and \SI{\igs{fv.step.high.on.v2.Eon}}{\joule}, $I\ped{rr}$ is \SI{\igs{fv.step.high.on.v1.Irr}}{\ampere} and \SI{\igs{fv.step.high.on.v2.Irr}}{\ampere}. The device is the same; what differs is the set of states. With three charges for two voltages Simscape has to differentiate one of the charge laws before it can integrate, and the system it obtains depends on what is connected to the block, as the two circuits show. With two charges there is nothing to reduce.
+
+\paragraph{Fixed step.} Table~\ref{tab:firstfixed} has the runs with the local solver at \SI{100}{\nano\second}. The last column is the integral of the gate current less the change of the gate charge over the run, which is zero when the charge is conserved.
+
+% a value of the first-version runs, or n.a. when the definition levels were not found
+\newcommand{\fvnum}[2]{\begingroup\edef\fvtmp{\igs{fv.#2}}\def\fvnan{NaN}\ifx\fvtmp\fvnan n.a.\else\num[round-mode=places, round-precision=#1]{\fvtmp}\fi\endgroup}
+\begin{table}[htbp]
+	\onehalfspacing
+	\centering
+	\captionsetup{width=0.9\textwidth, font=small}
+	\caption[The first version and the second with a fixed step of 100 ns.]{The two versions with the local solver of Simscape (backward Euler, \SI{100}{\nano\second}, fixed cost, 5 iterations). Delay: $t\ped{d(off)}$ or $t\ped{d(on)}$. Energy: $E\ped{off}$ or $E\ped{on}$. Peak: of $v\ped{ce}$ at turn-off, $I\ped{rr}$ at turn-on. \code{igbt\_dyn\_2} has $V\ped{k} = 0$ and $C\ped{gen} = C\ped{ge}$ here, so its values are not those of the default set.}
+	\label{tab:firstfixed}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{0.97\textwidth}{@{} X l r r r r @{}}
+		\toprule
+		\textbf{Case} & \textbf{Block} & \textbf{Delay [\si{\micro\second}]} & \textbf{Energy [\si{\joule}]} & \textbf{Peak} & \textbf{Charge [\si{\micro\coulomb}]} \\
+		\midrule
+		Turn-off, circuit (a) & \code{igbt\_dyn} & \fvnum{3}{be100.low.off.v1.td_off} & \fvnum{3}{be100.low.off.v1.Eoff} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.low.off.v1.Vpk}}{\volt} & \num{\igs{fv.be100.low.off.v1.qerr}} \\
+		& \code{igbt\_dyn\_2} & \fvnum{3}{be100.low.off.v2.td_off} & \fvnum{3}{be100.low.off.v2.Eoff} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.low.off.v2.Vpk}}{\volt} & \num{\igs{fv.be100.low.off.v2.qerr}} \\
+		Turn-on, circuit (a) & \code{igbt\_dyn} & \fvnum{3}{be100.low.on.v1.td_on} & \fvnum{3}{be100.low.on.v1.Eon} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.low.on.v1.Irr}}{\ampere} & \num{\igs{fv.be100.low.on.v1.qerr}} \\
+		& \code{igbt\_dyn\_2} & \fvnum{3}{be100.low.on.v2.td_on} & \fvnum{3}{be100.low.on.v2.Eon} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.low.on.v2.Irr}}{\ampere} & \num{\igs{fv.be100.low.on.v2.qerr}} \\
+		Turn-off, circuit (b) & \code{igbt\_dyn} & \fvnum{3}{be100.high.off.v1.td_off} & \fvnum{3}{be100.high.off.v1.Eoff} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.high.off.v1.Vpk}}{\volt} & \num{\igs{fv.be100.high.off.v1.qerr}} \\
+		& \code{igbt\_dyn\_2} & \fvnum{3}{be100.high.off.v2.td_off} & \fvnum{3}{be100.high.off.v2.Eoff} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.high.off.v2.Vpk}}{\volt} & \num{\igs{fv.be100.high.off.v2.qerr}} \\
+		Turn-on, circuit (b) & \code{igbt\_dyn} & \fvnum{3}{be100.high.on.v1.td_on} & \fvnum{3}{be100.high.on.v1.Eon} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.high.on.v1.Irr}}{\ampere} & \num{\igs{fv.be100.high.on.v1.qerr}} \\
+		& \code{igbt\_dyn\_2} & \fvnum{3}{be100.high.on.v2.td_on} & \fvnum{3}{be100.high.on.v2.Eon} & \SI[round-mode=places, round-precision=0]{\igs{fv.be100.high.on.v2.Irr}}{\ampere} & \num{\igs{fv.be100.high.on.v2.qerr}} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+In circuit (a) the first version loses \SI{\igs{fv.be100.low.off.v1.qerr}}{\micro\coulomb} at turn-off, more than half of the charge that the gate has to give back: the gate is discharged without the current that should do it, the delay time is \SI[round-mode=places, round-precision=2]{\igs{fv.be100.low.off.v1.td_off}}{\micro\second} where the second version has \SI[round-mode=places, round-precision=2]{\igs{fv.be100.low.off.v2.td_off}}{\micro\second}, and the peak of the voltage is about \SI{1}{\kilo\volt} higher. The energy has no value because the instants of its definition are not found on such a waveform. This agrees with the message of the variable-step run: the reduced system has the derivative of the command in it, and a step has none to give. In circuit (b) the error is \SI{\igs{fv.be100.high.off.v1.qerr}}{\micro\coulomb} and the delay is \SI{3.6}{\percent} short; at turn-on the charge is off by up to \SI{\igs{fv.be100.high.on.v1.qerr}}{\micro\coulomb} and $E\ped{on}$ is \SI{1.4}{\percent} high. The second version keeps the charge to rounding in the four cases.
+
+These runs say what \code{igbt\_dyn} does in this circuit with these solvers. A model that uses it with a variable-step solver and runs to the end is not put in doubt by them: where the first version runs, its waveforms are those of the second. With a fixed step it is worth comparing the integral of the gate current with the change of the logged charges, which takes one line.
+
+\subsection{Running the checks}
+\label{sec:run}
+
+The script runs in the folder of the package, \code{library\cslash foundation\cslash semiconductors\cslash +igbt\_dyn\_2}, and takes about two minutes; with \code{-{}-quick} it leaves out the long runs (the first version in the test, parts E and G, and in part F all but the steps of the MATLAB test with the charges as states) and takes half a minute. The test needs \code{library\cslash foundation\cslash semiconductors} on the MATLAB path and takes some tens of seconds.
+
+\begin{singlespace}
+\small
+\begin{verbatim}
+  python3 check_igbt_dyn_2.py
+  python3 check_igbt_dyn_2.py --quick
+
+  nfail = igbt_dyn_2.test_igbt_dyn_2;                 % variable step
+  nfail = igbt_dyn_2.test_igbt_dyn_2([], 100e-9);     % local solver, 100 ns
+  nfail = igbt_dyn_2.test_igbt_dyn_2([], [], true);   % blocks of the built libraries
+\end{verbatim}
+\end{singlespace}
+
+After a change to the component the library is built again with \code{ssc\_build igbt\_dyn\_2} in \code{library\cslash foundation\cslash semiconductors}, and the script is run again. The files of this note are then written again from the folder of the note: \code{python3 ..\cslash ..\cslash foundation\cslash semiconductors\cslash +igbt\_dyn\_2\cslash check\_igbt\_dyn\_2.py -{}-figures figures}, and in MATLAB \code{simscape\_tables} and \code{first\_version\_dpt} of the folder \code{matlab}, whose printed outputs are kept there as well.
+
+% =============================================================
+\section{Limits and open points}
+\label{sec:open}
+
+The block is a behavioural model fitted at one point of one datasheet. This section collects what it does not do and what was not verified.
+\begin{itemize}[nosep]
+	\item \emph{No measured waveform.} The block is compared with the datasheet of one module at its test point and at \SI{25}{\celsius}: static curves, capacitances, gate charge, switching times and energies. Between the instants that the datasheet defines, the shape of the edges is the shape of the model. A comparison with a measured double pulse test is the next step for anyone who has one.
+	\item \emph{The Miller law is an effective one.} The delay time of the datasheet asks for a Miller charge of \SI{\igv{est.qm_ds}}{\micro\coulomb}, and the gate charge curve of the same datasheet shows a plateau of about \SI{2.4}{\micro\coulomb} (Section~\ref{sec:miller}). The default set follows the delay time, which is what a commutation study needs, and the total gate charge of the model is then \igd{qg.dev} from the datasheet: the power of a gate driver computed with the block is high by the same amount.
+	\item \emph{The turn-on is less accurate than the turn-off.} $E\ped{on}$ is \igd{dev.Eon} from the datasheet and the sum $E\ped{on} + E\ped{rec}$ is \igd{dev.Esum}. The internal gate resistance is not in the datasheet and \SI{1}{\ohm} is assumed, the conductivity modulation of the device is not modelled, and the datasheet gives only maxima at \SI{150}{\celsius} for $t\ped{d(on)}$ and $t\ped{r}$. A study in which the turn-on losses matter needs a set fitted on the turn-on.
+	\item \emph{Away from the fitted point.} The model has the right trend of $E\ped{off}$ with the current and of $E\ped{on}$ with the gate resistance, within about \SI{15}{\percent}. It is too steep for $E\ped{on}$ with the current (\igv{trend.eon2000} times at twice the current, where the datasheet has \igv{trend.ds.eon2000}) and for $E\ped{off}$ with the gate resistance (\igv{trend.eoff78} times at twice the resistance, against \igv{trend.ds.eoff78}), and the fall time has the opposite trend with the current (Section~\ref{sec:trends}).
+	\item \emph{One temperature.} One set of parameters is one junction temperature. The default set is at \SI{25}{\celsius}, which is the worst case for the voltage; the hot device has a longer tail and higher energies and needs its own set (Section~\ref{sec:temperature}).
+	\item \emph{Curves read from graphs.} The points of the datasheet curves were read from its graphs, to about \SI{1}{\percent} of the full scale. $K\ped{p}$ and $V\ped{th}$ of the default set come from a first reading; a least-squares fit on the points used by the check script gives \SI{\igv{fit.Kp}}{\ampere\per\volt\squared} and \SI{\igv{fit.Vth}}{\volt}, with the same plateau voltage (\SI{\igv{fit.vpl}}{\volt} against \SI{\igv{vpl0}}{\volt}), and the defaults were left as they are.
+	\item \emph{Not modelled.} Short circuit and desaturation at high current, dynamic avalanche, latch-up, the temperature and the antiparallel diode (Section~\ref{sec:notmodelled}). The avalanche knee is a static law that keeps the voltage bounded and tells through $M_6$ that the limit was reached: it does not describe the device there.
+	\item \emph{Not run.} Two blocks in parallel, and a capacitor or a clamp straight across the terminals (Section~\ref{sec:use}); solvers other than \code{daessc} and the local solver with backward Euler; MATLAB releases other than R2026b; a real-time target.
+	\item \emph{The first version.} \code{igbt\_dyn} stays in the library as it is, with its note \cite{igbt_dyn_note}, and the models that use it are not touched. Section~\ref{sec:first} says what was found in the test of this note.
+\end{itemize}
+
+\end{onehalfspace}
+
+% =============================================================
+\KOMAoptions{bibliography=totoc}
+\begin{thebibliography}{9}
+	\setlength{\itemsep}{2pt}
+	\bibitem{igbt_dyn_note} pwr-control, \emph{Modelli Simscape per la dinamica di commutazione: \code{diode\_rr} e \code{igbt\_dyn}}, rev.~1.1, July 2026 (in Italian), \code{library\cslash documentation\cslash igbt\_dyn}, \url{https://github.com/pwr-control/library}.
+	\bibitem{cm1000} Mitsubishi Electric, \emph{CM1000HG-130XA, HVIGBT module, X-Series}, datasheet HVM-1097-E, October 2023.
+	\bibitem{hvigbt_manual} Mitsubishi Electric, \emph{HVIGBT Module Application Manual}, HVM-0021, December 2022.
+	\bibitem{iec60747_9} IEC 60747-9:2019, \emph{Semiconductor devices -- Part 9: Discrete devices -- Insulated-gate bipolar transistors (IGBTs)}, Ed.~3.0, International Electrotechnical Commission, 2019.
+	\bibitem{lauritzen1991} P.~O. Lauritzen and C.~L. Ma, ``A simple diode model with reverse recovery,'' \emph{IEEE Trans. Power Electron.}, vol.~6, no.~2, pp.~188--191, Apr. 1991.
+	\bibitem{lutz2018} J.~Lutz, H.~Schlangenotto, U.~Scheuermann, and R.~De~Doncker, \emph{Semiconductor Power Devices: Physics, Characteristics, Reliability}, 2nd~ed. Springer, 2018.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,857 @@
+
+test_igbt_dyn_2: daessc, RelTol 1e-6, maximum step 2e-9 s (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got      7.4918, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.559837, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32384, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87856, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got      3873.4, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29402, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27662, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -2.54045e-08, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 7.51378e-15, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.850266, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401269, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95343, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13484, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.74, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.74, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.16, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got      2153.2, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94191, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83803, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36375, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23221, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -1.28935e-07, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 1.96921e-14, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got      7.4918, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.559834, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32384, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87856, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got      3873.4, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29402, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27662, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -2.31659e-08, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.64893e-13, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.850265, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got     0.40127, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95343, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13484, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.74, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.74, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.16, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got      2153.2, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94191, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83803, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36375, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23221, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -1.41257e-07, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.86736e-12, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 100 ns, fixed cost, 5 iterations (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47062, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609121, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30352, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85277, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.01, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got      6.2698, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.54716e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03181, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21392, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2049.23, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1049.23, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.09244, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81397, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35382, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31561, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 1.15394e-14, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47062, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609121, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30352, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85277, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.01, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got      6.2698, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.24345e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got  3.9234e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03181, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21392, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2049.23, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1049.23, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.09244, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81397, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35382, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31561, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.33227e-13, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.06418e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 250 ns, fixed cost, 5 iterations (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.44957, expected     7.44949 (+- 0.0745)  OK
+  tf [us]                                                    got    0.675967, expected    0.676047 (+- 0.00676)  OK
+  Eoff(10 %) [J]                                             got     5.28923, expected     5.28903 (+- 0.0529)  OK
+  Eoff [J]                                                   got     5.82921, expected     5.82901 (+- 0.0583)  OK
+  peak of vce [V]                                            got     3810.47, expected     3810.45 (+- 38.1)  OK
+  heat of the run, integral of M(7) [J]                      got     6.25044, expected     6.25023 (+- 0.0625)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28695, expected    -9.28695 (+- 0.0929)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.80522e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.925944, expected    0.925944 (+- 0.00926)  OK
+  tr [us]                                                    got     0.47496, expected     0.47496 (+- 0.00475)  OK
+  Eon(10 %) [J]                                              got     9.09432, expected      9.0942 (+- 0.0909)  OK
+  Eon [J]                                                    got     9.27889, expected     9.27876 (+- 0.0928)  OK
+  peak of ic [A]                                             got     1975.71, expected     1975.67 (+- 19.8)  OK
+  diode: Irr [A]                                             got     975.711, expected     975.668 (+- 9.76)  OK
+  diode: Qrr(10 %) [uC]                                      got     1967.05, expected     1967.05 (+- 19.7)  OK
+  diode: Qrr [uC]                                            got     2122.76, expected     2122.76 (+- 21.2)  OK
+  diode: trr [us]                                            got     3.27321, expected     3.27322 (+- 0.0327)  OK
+  diode: Erec(10 %) [J]                                      got      3.7746, expected     3.77465 (+- 0.0377)  OK
+  diode: Erec [J]                                            got     4.33524, expected     4.33529 (+- 0.0434)  OK
+  heat of the run, integral of M(7) [J]                      got     9.39798, expected     9.39816 (+- 0.094)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3551, expected     11.3551 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.25813e-15, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.44957, expected     7.44949 (+- 0.0745)  OK
+  tf [us]                                                    got    0.675967, expected    0.676047 (+- 0.00676)  OK
+  Eoff(10 %) [J]                                             got     5.28923, expected     5.28903 (+- 0.0529)  OK
+  Eoff [J]                                                   got     5.82921, expected     5.82901 (+- 0.0583)  OK
+  peak of vce [V]                                            got     3810.47, expected     3810.45 (+- 38.1)  OK
+  heat of the run, integral of M(7) [J]                      got     6.25044, expected     6.25023 (+- 0.0625)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28695, expected    -9.28695 (+- 0.0929)  OK
+  sum of ig*h less the change of qg [uC]                     got -3.55271e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.24824e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.925944, expected    0.925944 (+- 0.00926)  OK
+  tr [us]                                                    got     0.47496, expected     0.47496 (+- 0.00475)  OK
+  Eon(10 %) [J]                                              got     9.09432, expected      9.0942 (+- 0.0909)  OK
+  Eon [J]                                                    got     9.27889, expected     9.27876 (+- 0.0928)  OK
+  peak of ic [A]                                             got     1975.71, expected     1975.67 (+- 19.8)  OK
+  diode: Irr [A]                                             got     975.711, expected     975.668 (+- 9.76)  OK
+  diode: Qrr(10 %) [uC]                                      got     1967.05, expected     1967.05 (+- 19.7)  OK
+  diode: Qrr [uC]                                            got     2122.76, expected     2122.76 (+- 21.2)  OK
+  diode: trr [us]                                            got     3.27321, expected     3.27322 (+- 0.0327)  OK
+  diode: Erec(10 %) [J]                                      got      3.7746, expected     3.77465 (+- 0.0377)  OK
+  diode: Erec [J]                                            got     4.33524, expected     4.33529 (+- 0.0434)  OK
+  heat of the run, integral of M(7) [J]                      got     9.39798, expected     9.39816 (+- 0.094)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3551, expected     11.3551 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.1191e-13, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.69001e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 100 ns, fixed cost, 3 iterations (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47065, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609091, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30358, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85284, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.03, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26987, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 3.55271e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.54714e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.05362, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.23563, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2081.49, expected     2043.76 (+- 20.4)  FAIL
+  diode: Irr [A]                                             got     1081.49, expected     1043.76 (+- 10.4)  FAIL
+  diode: Qrr(10 %) [uC]                                      got     1998.97, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2148.92, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.01249, expected     3.10119 (+- 0.031)  FAIL
+  diode: Erec(10 %) [J]                                      got     3.80854, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.34837, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.33733, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -5.32907e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 6.77264e-15, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47065, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609091, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30358, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85284, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.03, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26987, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.59872e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.05816e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.05362, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.23563, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2081.49, expected     2043.76 (+- 20.4)  FAIL
+  diode: Irr [A]                                             got     1081.49, expected     1043.76 (+- 10.4)  FAIL
+  diode: Qrr(10 %) [uC]                                      got     1998.97, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2148.92, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.01249, expected     3.10119 (+- 0.031)  FAIL
+  diode: Erec(10 %) [J]                                      got     3.80854, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.34837, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.33733, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.74083e-13, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.60173e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: 6 checks FAILED
+
+test_igbt_dyn_2: local solver, backward Euler, step 100 ns, fixed cost, 10 iterations (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47058, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609167, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30345, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85271, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3845.99, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26974, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.54718e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03157, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21368, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2043.76, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1043.76, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.10119, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81328, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35313, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31544, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got           0, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.78704e-16, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47058, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609167, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30345, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85271, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3845.99, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26974, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.71505e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03157, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21368, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2043.76, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1043.76, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.10119, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81328, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35313, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31544, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -5.15143e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.02596e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 100 ns, iterations to convergence (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47058, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609167, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30345, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85271, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3845.99, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26974, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.54718e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03157, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21368, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2043.76, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1043.76, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.10119, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81328, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35313, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31544, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got           0, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.85854e-16, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47058, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609167, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30345, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85271, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3845.99, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got     6.26974, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got -3.55271e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.02833e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03157, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21368, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2043.76, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1043.76, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.10119, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81328, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35313, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31544, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.52767e-13, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.51231e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: daessc, RelTol 1e-4, step left to the solver (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got     7.49177, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.560057, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32421, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87913, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got     3873.49, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29435, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27662, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got 6.78322e-06, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.92821e-13, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got     0.85027, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401281, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got      8.9528, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13408, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.76, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.76, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.67, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got     2153.56, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94385, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83934, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got      4.3645, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23145, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -3.40179e-05, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.27306e-12, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got     7.49174, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.559994, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32417, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87911, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got     3873.51, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29435, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27663, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got 1.64222e-05, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.10039e-11, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.850207, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401292, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95281, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13409, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.77, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.77, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.45, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got     2153.34, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94386, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83934, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36451, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23144, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -3.39605e-05, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got  2.5741e-10, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: daessc, RelTol 1e-3, step left to the solver (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got     7.49374, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.560626, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32693, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got      5.8826, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got     3873.61, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29754, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27559, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -0.00474993, expected           0 (+- 0.001)  FAIL
+  M(1:4) against the log: ic, vce, vge, ig                   got 5.72823e-12, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.849974, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401447, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95049, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13135, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.86, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.86, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2009.27, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got     2154.54, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.95027, expected     2.94186 (+- 0.00588)  FAIL
+  diode: Erec(10 %) [J]                                      got     3.84413, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36706, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.22869, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -0.000149453, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.46572e-11, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got     7.49361, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.560183, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got      5.3272, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.88311, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got     3873.56, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29747, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27559, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -0.00474967, expected           0 (+- 0.001)  FAIL
+  M(1:4) against the log: ic, vce, vge, ig                   got 7.77018e-11, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got        0.85, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401416, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95032, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13119, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.87, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.87, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2009.61, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got     2154.91, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got        2.95, expected     2.94186 (+- 0.00588)  FAIL
+  diode: Erec(10 %) [J]                                      got      3.8441, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36716, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.22853, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -0.000153751, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.53735e-09, expected           0 (+- 1e-09)  FAIL
+test_igbt_dyn_2: 5 checks FAILED
+
+test_igbt_dyn_2: local solver, backward Euler, step 10 ns, fixed cost, 5 iterations (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.48957, expected     7.48955 (+- 0.0749)  OK
+  tf [us]                                                    got    0.564566, expected     0.56458 (+- 0.00565)  OK
+  Eoff(10 %) [J]                                             got     5.32186, expected     5.32184 (+- 0.0532)  OK
+  Eoff [J]                                                   got     5.87716, expected     5.87714 (+- 0.0588)  OK
+  peak of vce [V]                                            got     3870.58, expected     3870.57 (+- 38.7)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29159, expected     6.29157 (+- 0.0629)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27703, expected    -9.27703 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got -5.32907e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.69953e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.853899, expected    0.853899 (+- 0.00854)  OK
+  tr [us]                                                    got    0.403992, expected    0.403992 (+- 0.00404)  OK
+  Eon(10 %) [J]                                              got     8.96207, expected     8.96207 (+- 0.0896)  OK
+  Eon [J]                                                    got     9.14339, expected     9.14339 (+- 0.0914)  OK
+  peak of ic [A]                                             got     2118.31, expected     2118.31 (+- 21.2)  OK
+  diode: Irr [A]                                             got     1118.31, expected     1118.31 (+- 11.2)  OK
+  diode: Qrr(10 %) [uC]                                      got      2010.5, expected      2010.5 (+- 20.1)  OK
+  diode: Qrr [uC]                                            got     2156.89, expected     2156.89 (+- 21.6)  OK
+  diode: trr [us]                                            got     2.93983, expected     2.93983 (+- 0.0294)  OK
+  diode: Erec(10 %) [J]                                      got     3.85127, expected     3.85127 (+- 0.0385)  OK
+  diode: Erec [J]                                            got     4.37825, expected     4.37825 (+- 0.0438)  OK
+  heat of the run, integral of M(7) [J]                      got     9.24103, expected     9.24103 (+- 0.0924)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.03971e-16, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.48957, expected     7.48955 (+- 0.0749)  OK
+  tf [us]                                                    got    0.564566, expected     0.56458 (+- 0.00565)  OK
+  Eoff(10 %) [J]                                             got     5.32186, expected     5.32184 (+- 0.0532)  OK
+  Eoff [J]                                                   got     5.87716, expected     5.87714 (+- 0.0588)  OK
+  peak of vce [V]                                            got     3870.58, expected     3870.57 (+- 38.7)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29159, expected     6.29157 (+- 0.0629)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27703, expected    -9.27703 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got -3.01981e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.08883e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.853899, expected    0.853899 (+- 0.00854)  OK
+  tr [us]                                                    got    0.403992, expected    0.403992 (+- 0.00404)  OK
+  Eon(10 %) [J]                                              got     8.96207, expected     8.96207 (+- 0.0896)  OK
+  Eon [J]                                                    got     9.14339, expected     9.14339 (+- 0.0914)  OK
+  peak of ic [A]                                             got     2118.31, expected     2118.31 (+- 21.2)  OK
+  diode: Irr [A]                                             got     1118.31, expected     1118.31 (+- 11.2)  OK
+  diode: Qrr(10 %) [uC]                                      got      2010.5, expected      2010.5 (+- 20.1)  OK
+  diode: Qrr [uC]                                            got     2156.89, expected     2156.89 (+- 21.6)  OK
+  diode: trr [us]                                            got     2.93983, expected     2.93983 (+- 0.0294)  OK
+  diode: Erec(10 %) [J]                                      got     3.85127, expected     3.85127 (+- 0.0385)  OK
+  diode: Erec [J]                                            got     4.37825, expected     4.37825 (+- 0.0438)  OK
+  heat of the run, integral of M(7) [J]                      got     9.24103, expected     9.24103 (+- 0.0924)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got  9.9476e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 4.89401e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 250 ns, iterations to convergence (MATLAB 26.2.0.3386108 (R2026b))
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.44949, expected     7.44949 (+- 0.0745)  OK
+  tf [us]                                                    got    0.676047, expected    0.676047 (+- 0.00676)  OK
+  Eoff(10 %) [J]                                             got     5.28903, expected     5.28903 (+- 0.0529)  OK
+  Eoff [J]                                                   got     5.82901, expected     5.82901 (+- 0.0583)  OK
+  peak of vce [V]                                            got     3810.45, expected     3810.45 (+- 38.1)  OK
+  heat of the run, integral of M(7) [J]                      got     6.25023, expected     6.25023 (+- 0.0625)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28695, expected    -9.28695 (+- 0.0929)  OK
+  sum of ig*h less the change of qg [uC]                     got           0, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.38684e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.925944, expected    0.925944 (+- 0.00926)  OK
+  tr [us]                                                    got     0.47496, expected     0.47496 (+- 0.00475)  OK
+  Eon(10 %) [J]                                              got      9.0942, expected      9.0942 (+- 0.0909)  OK
+  Eon [J]                                                    got     9.27876, expected     9.27876 (+- 0.0928)  OK
+  peak of ic [A]                                             got     1975.67, expected     1975.67 (+- 19.8)  OK
+  diode: Irr [A]                                             got     975.668, expected     975.668 (+- 9.76)  OK
+  diode: Qrr(10 %) [uC]                                      got     1967.05, expected     1967.05 (+- 19.7)  OK
+  diode: Qrr [uC]                                            got     2122.76, expected     2122.76 (+- 21.2)  OK
+  diode: trr [us]                                            got     3.27322, expected     3.27322 (+- 0.0327)  OK
+  diode: Erec(10 %) [J]                                      got     3.77465, expected     3.77465 (+- 0.0377)  OK
+  diode: Erec [J]                                            got     4.33529, expected     4.33529 (+- 0.0434)  OK
+  heat of the run, integral of M(7) [J]                      got     9.39816, expected     9.39816 (+- 0.094)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3551, expected     11.3551 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 3.55271e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.52469e-16, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.44949, expected     7.44949 (+- 0.0745)  OK
+  tf [us]                                                    got    0.676047, expected    0.676047 (+- 0.00676)  OK
+  Eoff(10 %) [J]                                             got     5.28903, expected     5.28903 (+- 0.0529)  OK
+  Eoff [J]                                                   got     5.82901, expected     5.82901 (+- 0.0583)  OK
+  peak of vce [V]                                            got     3810.45, expected     3810.45 (+- 38.1)  OK
+  heat of the run, integral of M(7) [J]                      got     6.25023, expected     6.25023 (+- 0.0625)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28695, expected    -9.28695 (+- 0.0929)  OK
+  sum of ig*h less the change of qg [uC]                     got -3.55271e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got  2.2935e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.925944, expected    0.925944 (+- 0.00926)  OK
+  tr [us]                                                    got     0.47496, expected     0.47496 (+- 0.00475)  OK
+  Eon(10 %) [J]                                              got      9.0942, expected      9.0942 (+- 0.0909)  OK
+  Eon [J]                                                    got     9.27876, expected     9.27876 (+- 0.0928)  OK
+  peak of ic [A]                                             got     1975.67, expected     1975.67 (+- 19.8)  OK
+  diode: Irr [A]                                             got     975.668, expected     975.668 (+- 9.76)  OK
+  diode: Qrr(10 %) [uC]                                      got     1967.05, expected     1967.05 (+- 19.7)  OK
+  diode: Qrr [uC]                                            got     2122.76, expected     2122.76 (+- 21.2)  OK
+  diode: trr [us]                                            got     3.27322, expected     3.27322 (+- 0.0327)  OK
+  diode: Erec(10 %) [J]                                      got     3.77465, expected     3.77465 (+- 0.0377)  OK
+  diode: Erec [J]                                            got     4.33529, expected     4.33529 (+- 0.0434)  OK
+  heat of the run, integral of M(7) [J]                      got     9.39816, expected     9.39816 (+- 0.094)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3551, expected     11.3551 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 3.55271e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.89396e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: daessc, RelTol 1e-6, maximum step 2e-9 s (MATLAB 26.2.0.3386108 (R2026b))
+blocks copied from the library C:\github\pwr-control\claude_scratch\igbt_dyn_2\library\library\foundation\semiconductors\igbt_dyn_2_lib.slx
+blocks copied from the library C:\github\pwr-control\claude_scratch\igbt_dyn_2\library\library\foundation\semiconductors\diode_rr_lib.slx
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got      7.4918, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.559837, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32384, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87856, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got      3873.4, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29402, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27662, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -2.54045e-08, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 7.51378e-15, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.850266, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got    0.401269, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95343, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13484, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.74, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.74, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.16, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got      2153.2, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94191, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83803, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36375, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23221, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -1.28935e-07, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 1.96921e-14, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 2)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.00518)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.145)  OK
+  td(off) [us]                                               got      7.4918, expected      7.4918 (+- 0.015)  OK
+  tf [us]                                                    got    0.559834, expected    0.559839 (+- 0.00112)  OK
+  Eoff(10 %) [J]                                             got     5.32384, expected     5.32383 (+- 0.0106)  OK
+  Eoff [J]                                                   got     5.87856, expected     5.87854 (+- 0.0118)  OK
+  peak of vce [V]                                            got      3873.4, expected     3873.39 (+- 7.75)  OK
+  heat of the run, integral of M(7) [J]                      got     6.29402, expected     6.29401 (+- 0.0126)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.27662, expected    -9.27662 (+- 0.0186)  OK
+  integral of ig less the change of qg [uC]                  got -2.31659e-08, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.64893e-13, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.00736)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 7.2)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.00479)  OK
+  td(on) [us]                                                got    0.850265, expected    0.850264 (+- 0.0017)  OK
+  tr [us]                                                    got     0.40127, expected    0.401271 (+- 0.000803)  OK
+  Eon(10 %) [J]                                              got     8.95343, expected     8.95343 (+- 0.0179)  OK
+  Eon [J]                                                    got     9.13484, expected     9.13484 (+- 0.0183)  OK
+  peak of ic [A]                                             got     2141.74, expected     2141.63 (+- 4.28)  OK
+  diode: Irr [A]                                             got     1141.74, expected     1141.63 (+- 2.28)  OK
+  diode: Qrr(10 %) [uC]                                      got     2007.16, expected     2007.15 (+- 4.01)  OK
+  diode: Qrr [uC]                                            got      2153.2, expected      2153.2 (+- 4.31)  OK
+  diode: trr [us]                                            got     2.94191, expected     2.94186 (+- 0.00588)  OK
+  diode: Erec(10 %) [J]                                      got     3.83803, expected       3.838 (+- 0.00768)  OK
+  diode: Erec [J]                                            got     4.36375, expected     4.36372 (+- 0.00873)  OK
+  heat of the run, integral of M(7) [J]                      got     9.23221, expected     9.23221 (+- 0.0185)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3556, expected     11.3556 (+- 0.0227)  OK
+  integral of ig less the change of qg [uC]                  got -1.41257e-07, expected           0 (+- 0.001)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 2.86736e-12, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+
+test_igbt_dyn_2: local solver, backward Euler, step 100 ns, fixed cost, 5 iterations (MATLAB 26.2.0.3386108 (R2026b))
+blocks copied from the library C:\github\pwr-control\claude_scratch\igbt_dyn_2\library\library\foundation\semiconductors\igbt_dyn_2_lib.slx
+blocks copied from the library C:\github\pwr-control\claude_scratch\igbt_dyn_2\library\library\foundation\semiconductors\diode_rr_lib.slx
+off_low: turn-off, emitter on the reference
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47062, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609121, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30352, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85277, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.01, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got      6.2698, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.54716e-16, expected           0 (+- 1e-09)  OK
+on_low: turn-on, emitter on the reference
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03181, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21392, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2049.23, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1049.23, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.09244, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81397, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35382, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31561, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got -1.77636e-15, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 1.15394e-14, expected           0 (+- 1e-09)  OK
+off_high: turn-off, emitter floating between Lc and Le
+  collector current at the start [A]                         got        1000, expected        1000 (+- 10)  OK
+  vce at the start: VCEsat at I0 [V]                         got     2.58884, expected     2.58884 (+- 0.0259)  OK
+  tail state at the start [A]                                got     72.5437, expected     72.5437 (+- 0.725)  OK
+  td(off) [us]                                               got     7.47062, expected     7.47058 (+- 0.0747)  OK
+  tf [us]                                                    got    0.609121, expected    0.609167 (+- 0.00609)  OK
+  Eoff(10 %) [J]                                             got     5.30352, expected     5.30345 (+- 0.053)  OK
+  Eoff [J]                                                   got     5.85277, expected     5.85271 (+- 0.0585)  OK
+  peak of vce [V]                                            got     3846.01, expected     3845.99 (+- 38.5)  OK
+  heat of the run, integral of M(7) [J]                      got      6.2698, expected     6.26974 (+- 0.0627)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got    -9.28072, expected    -9.28072 (+- 0.0928)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.24345e-14, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got  3.9234e-14, expected           0 (+- 1e-09)  OK
+on_high: turn-on, emitter floating between Lc and Le
+  collector current at the start: leakage [mA]               got     3.67911, expected     3.67911 (+- 0.0368)  OK
+  vce at the start [V]                                       got     3602.39, expected     3602.39 (+- 36)  OK
+  diode voltage at the start, I0 [V]                         got     2.39401, expected     2.39401 (+- 0.0239)  OK
+  td(on) [us]                                                got    0.884802, expected    0.884802 (+- 0.00885)  OK
+  tr [us]                                                    got    0.428892, expected    0.428892 (+- 0.00429)  OK
+  Eon(10 %) [J]                                              got     9.03181, expected     9.03157 (+- 0.0903)  OK
+  Eon [J]                                                    got     9.21392, expected     9.21368 (+- 0.0921)  OK
+  peak of ic [A]                                             got     2049.23, expected     2043.76 (+- 20.4)  OK
+  diode: Irr [A]                                             got     1049.23, expected     1043.76 (+- 10.4)  OK
+  diode: Qrr(10 %) [uC]                                      got     1997.03, expected     1997.03 (+- 20)  OK
+  diode: Qrr [uC]                                            got     2146.98, expected     2146.98 (+- 21.5)  OK
+  diode: trr [us]                                            got     3.09244, expected     3.10119 (+- 0.031)  OK
+  diode: Erec(10 %) [J]                                      got     3.81397, expected     3.81328 (+- 0.0381)  OK
+  diode: Erec [J]                                            got     4.35382, expected     4.35313 (+- 0.0435)  OK
+  heat of the run, integral of M(7) [J]                      got     9.31561, expected     9.31544 (+- 0.0932)  OK
+  smallest dissipated power M(7) [W]: not negative           got           0, expected           0 (+- 1e-06)  OK
+  change of the gate charge qg [uC]                          got     11.3554, expected     11.3554 (+- 0.114)  OK
+  sum of ig*h less the change of qg [uC]                     got 1.33227e-13, expected           0 (+- 1e-06)  OK
+  M(1:4) against the log: ic, vce, vge, ig                   got 3.06418e-14, expected           0 (+- 1e-09)  OK
+test_igbt_dyn_2: all checks passed
+simscape_tables: files written

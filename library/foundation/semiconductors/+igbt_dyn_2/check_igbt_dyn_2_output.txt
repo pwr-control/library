@@ -193,6 +193,14 @@ F. fixed step, backward Euler (the Simscape local solver): charges as states, an
   100 ns: C(v)*dv/dt loses 0.22 uC of the 9.28 uC of the gate    OK
   250 ns: error of td(off) 0.042 us with the charges, 0.760 us with C(v)*dv/dt OK
   250 ns: C(v)*dv/dt loses 0.43 uC of the 9.28 uC of the gate    OK
+   turn-off, advance on the reference when vce passes VCC/2 [us]: charges as states, C(v)*dv/dt
+        10 ns     0.009     0.039
+       100 ns     0.094     0.430
+       250 ns     0.234     0.892
+       500 ns     0.482     1.818
+      1000 ns     0.980       nan
+  100 ns: advance of the block, in steps (the command acts one step early) got    0.9363854, expected            1 (+- 0.2)  OK
+  250 ns: advance of the block, in steps (the command acts one step early) got     0.934765, expected            1 (+- 0.2)  OK
 G. trends away from the datasheet point (model at 25 degC, curves of the datasheet at 125 and 150 degC:
    ratios to the value at the datasheet point)
      IC [A]     Eoff J  ratio  datasheet     Eon J  ratio  datasheet
@@ -254,5 +262,5 @@ I. the library igbt_dyn_2_lib.slx (written by ssc_build) against igbt_dyn_2.ssc
   name of the block; ports: 2 left or top, 2 right or bottom     OK
   20 parameters with defaults and units, 5 variables with a target, 2 observed OK
   description of the block: the header of the file (5621 characters) OK
-126 checks, 0 failed
+128 checks, 0 failed
 ALL CHECKS PASSED
