@@ -173,8 +173,8 @@ function r = run_dpt(c)
         set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'daessc', 'RelTol', '1e-6', 'MaxStep', '2e-9');
     end
     set_param(mdl, 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off');
-    set_param(mdl, 'MinStepSizeMsg', 'error', 'MaxConsecutiveMinStep', '20', 'TimeOut', '600');
-    out = sim(mdl, 'ReturnWorkspaceOutputs', 'on');
+    set_param(mdl, 'MinStepSizeMsg', 'error', 'MaxConsecutiveMinStep', '20');
+    out = sim(mdl, 'ReturnWorkspaceOutputs', 'on', 'TimeOut', 600);
     q = out.simlog.Q;
     d = out.simlog.D;
     r.t   = q.vce.series.time;
