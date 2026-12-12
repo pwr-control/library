@@ -1,0 +1,262 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component igbt_dyn_2
+% IGBT (switching dynamics) 2 : 1.5
+% Behavioural IGBT for the study of the turn-on and turn-off transients:
+% dv/dt, di/dt, Miller plateau, tail current, switching times and energies,
+% current sharing between modules in parallel. Second version of igbt_dyn
+% with the same idea: few parameters, all from a datasheet, and continuous
+% laws only (no if, no events, no modes). The antiparallel diode is not
+% included: pair the block with diode_rr.
+%
+% Conduction (collector to emitter)
+%   ich0 = Kp*vx*(vov - vx/2)*(1 + lam*vce)       static characteristic
+%   vov  = max(vge - Vth, 0)     gate overdrive (vge at the chip, after Rg)
+%   vd   = max(vce - Vk, 0)      voltage across the channel: vce beyond the
+%                                knee Vk of the collector junction
+%   vx   = min(vd, vov)          linear region (vx = vd), saturation (vov)
+%   A fraction ftail of the on-state current follows the channel through a
+%   first-order lag (stored charge of the drift region):
+%     tauT*d(itl)/dt = ftail*ich0 - itl,   ic = (1 - ftail)*ich0 + itl
+%   so the static curve is ich0 and at turn-off the tail decays with tauT.
+%   max and min are smooth (width dsm) and built so that the current is
+%   exactly zero at vce = 0 and has the sign of vce at any instant, also
+%   with a tail current left: the block never gives energy (the tail is
+%   gated by a smooth sign of vd, see the equations).
+% Capacitances, as charges (functions of the voltages only)
+%   qge(vge)  Cge for vge > 0, Cgen for vge < 0 (the gate charge curve of
+%             a trench IGBT is steeper below 0 V)
+%   qgc(vgc)  Miller: Cgc0 for vgc = vge - vce > 0 (on state), depletion
+%             law Cgc0*(1 - vgc/Vjc)^-mc for vgc < 0
+%   qce(vce)  output: Cce0*(1 + vce/Vjo)^-mo for vce > 0
+%   States: the charge of the gate qg = qge + qgc and the charge of the
+%   collector qc = qce - qgc, with ig = d(qg)/dt and the displacement
+%   current of the collector d(qc)/dt. Two states for the three
+%   capacitances of the loop G-C-E (index 1: no constraint between the
+%   states, the emitter may float between inductances), and the charge is
+%   conserved by any solver and step: the integral of the gate current
+%   over a commutation is the change of qg, exactly.
+% Gate: internal resistance Rg between the terminal G and the chip.
+% Off state: conductance Goff, and avalanche above Vbr with the slope
+%   resistance Rbr: a sign that the voltage is beyond the rating, not a
+%   model of the dynamic avalanche.
+%
+% With respect to igbt_dyn: charges qg and qc instead of one charge for
+% each capacitance (which made an index-2 loop), knee voltage Vk, current
+% exactly zero at vce = 0 (igbt_dyn: Kp*vov*dsm/2, tens of amperes for a
+% large module, and a tail source that does not depend on vce), Cgen,
+% Goff, avalanche, output M. With Vk = 0 and Cgen = Cge the waveforms of
+% a commutation are those of igbt_dyn within a fraction of a percent.
+%
+% Parameters from the datasheet (the note igbt_dyn_2 has the procedure):
+%   Vth, Kp     transfer characteristic, Ic = Kp/2*(Vge - Vth)^2
+%   Vk          output characteristic at Vge = 15 V, so that vce = VCEsat
+%               at the rated current
+%   Cge, Cgen   slopes of the gate charge curve between 0 V and the
+%               plateau, and below 0 V
+%   Cgc0        slope of the gate charge curve above the plateau, less Cge
+%   Cce0, Vjo, mo   curve Coes(Vce) - Cres(Vce)
+%   Rg          internal gate resistance; where the datasheet does not
+%               give it, as for the default device, an assumed value
+%               (1 Ohm here)
+%   Vjc, mc     Miller law, and ftail, tauT: fitted on the turn-off data
+%               td(off), tf, Eoff(10 %), Eoff at the datasheet point. The
+%               small-signal curve Cres(Vce) is NOT the Miller law that
+%               gives the dv/dt of a high-voltage IGBT under current: the
+%               fitted law is an effective capacitance (see the note)
+%   Goff        ICES/VCES;  Vbr, Rbr: above the rated voltage
+% One set holds at one junction temperature (no thermal port).
+%
+% Defaults: Mitsubishi CM1000HG-130XA (6.5 kV, 1000 A) at Tj = 25 degC.
+% Double pulse test of the datasheet (3600 V, 1000 A, Ls = 150 nH, +-15 V,
+% RG(off) = 39 Ohm, RG(on) = 4.3 Ohm, diode_rr as the diode), datasheet
+% definitions of times and energies (IEC 60747-9), model / datasheet:
+%   td(off) 7.49 / 7.40 us    tf 0.56 / 0.50 us
+%   Eoff(10 %) 5.32 / 5.50 J  Eoff 5.88 / 5.90 J
+%   Eon(10 %) 8.95 / 10.5 J   Eon 9.13 / 11.0 J
+%   td(on) 0.85 us, tr 0.40 us (the datasheet has only their maxima at
+%   150 degC: 1.20 us and 0.70 us)
+%   VCEsat (1000 A, 15 V) 2.59 / 2.60 V
+% Limits of this set (see the note): Eon 17 % low (no conductivity
+% modulation at turn-on) and too steep with the current, Eoff grows with
+% RG(off) more than in the datasheet, tf falls at low current, total gate
+% charge 15 % high (the Miller law is the effective one).
+%
+% Ports: G gate (left), C collector (top), E emitter (bottom); M
+% measurements (right), dimensionless SI values:
+%   M(1)  collector current at the terminal C, all branches [A]
+%   M(2)  vce [V]
+%   M(3)  vge at the chip (after Rg) [V]
+%   M(4)  gate current into G [A]
+%   M(5)  conduction current: channel + tail [A]
+%   M(6)  avalanche current [A]
+%   M(7)  power dissipated in the block (conduction, off state, avalanche,
+%         Rg): its integral is the heat of a commutation [W]
+% In the Simscape log also the charges qg and qc and the tail state itl.
+%
+% Use: Rg > 0. Initial targets on vge and vce (not on the charges), or
+% start from the steady state. A capacitor or a voltage source straight
+% across C-E or G-E, without any series resistance or inductance, makes a
+% constraint between the states (index 2): give it the series impedance
+% it has in reality.
+% Solver: variable step (daessc, relative tolerance 1e-6, maximum step of
+% a few ns during the commutation), or the local solver with backward
+% Euler. With the defaults and a step of 100 ns the energies and td(off)
+% are within 1 % of the variable-step values (250 ns: 2 %); the edges
+% come first: tf +9 %, Irr of the diode -9 % at 100 ns. With a fixed cost
+% keep the step at 250 ns or below (test_igbt_dyn_2.m has the details).
+
+  nodes
+    G = foundation.electrical.electrical; % G
+    C = foundation.electrical.electrical; % C
+    E = foundation.electrical.electrical; % E
+  end
+
+  % measurements, see the header
+  outputs
+    M = {zeros(7, 1), '1'}; % M
+  end
+
+  annotations
+    G : Side = left;
+    C : Side = top;
+    E : Side = bottom;
+    M : Side = right;
+  end
+
+  parameters
+    % conduction
+    Vth   = {7.49,    'V'    }; % Gate threshold voltage, Vth
+    Kp    = {159,     'A/V^2'}; % Transconductance parameter, Kp
+    lam   = {0,       '1/V'  }; % Output-conductance coefficient, lambda
+    Vk    = {1.7,     'V'    }; % Knee voltage of the on-state characteristic, Vk
+    % capacitances
+    Cge   = {140e-9,  'F'}; % Gate-emitter capacitance for vge > 0, Cge
+    Cgen  = {313e-9,  'F'}; % Gate-emitter capacitance for vge < 0, Cgen
+    Cgc0  = {160e-9,  'F'}; % Miller capacitance for vgc > 0, Cgc0
+    Vjc   = {0.111,   'V'}; % Miller junction potential, Vjc
+    mc    = {0.610,   '1'}; % Miller grading coefficient, mc
+    Cce0  = {59e-9,   'F'}; % Output capacitance at vce = 0, Cce0
+    Vjo   = {0.1,     'V'}; % Output junction potential, Vjo
+    mo    = {0.52,    '1'}; % Output grading coefficient, mo
+    % gate
+    Rg    = {1,       'Ohm'}; % Internal gate resistance, Rg
+    % tail current
+    ftail = {0.073,   '1'}; % Tail fraction of the on-state current, ftail
+    tauT  = {3.32e-6, 's'}; % Tail time constant, tauT
+    % off state, avalanche
+    Goff  = {1e-6,    '1/Ohm'}; % Off-state conductance C-E, Goff
+    Vbr   = {7000,    'V'    }; % Avalanche voltage, Vbr
+    Rbr   = {0.5,     'Ohm'  }; % Avalanche slope resistance, Rbr
+    % numerics
+    dsm   = {0.1,     'V'}; % Smoothing width
+    dav   = {1,       'V'}; % Smoothing width of the avalanche knee
+  end
+
+  variables
+    ig  = {0, 'A'}; % Gate current into G
+    ic  = {0, 'A'}; % Collector current into C
+    itl = {value = {0, 'A'}, priority = priority.high}; % Tail current (state)
+    % voltages of the chip (explicit nominal values: they scale the solver
+    % jacobian and the error control)
+    vge = {value = {0,  'V'}, nominal = {10,  'V'}}; % Gate-emitter voltage at the chip
+    vce = {value = {10, 'V'}, nominal = {100, 'V'}}; % Collector-emitter voltage
+  end
+
+  % the two states of the capacitances: in the log, not among the initial
+  % targets of the dialog (set the targets on vge and vce)
+  variables (ExternalAccess = observe)
+    qg = {value = {0, 'C'}, nominal = {1e-6, 'C'}}; % Charge of the gate, qge + qgc
+    qc = {value = {0, 'C'}, nominal = {1e-6, 'C'}}; % Charge of the collector, qce - qgc
+  end
+
+  branches
+    ig : G.i -> E.i;
+    ic : C.i -> E.i;
+  end
+
+  intermediates
+    % ---- conduction
+    % gate overdrive, smooth max(vge - Vth, 0): always > 0
+    vov  = vge - Vth;
+    vovp = 0.5*(vov + sqrt(vov^2 + dsm^2));
+    % voltage across the channel, smooth max(vce - Vk, 0) less its value at
+    % vce = 0: exactly zero at vce = 0, sign of vce, never below -dsm/2
+    vd   = 0.5*((vce - Vk) + sqrt((vce - Vk)^2 + dsm^2)) - 0.5*(sqrt(Vk^2 + dsm^2) - Vk);
+    % smooth min(vd, vovp) with the sign of vd: vd*vovp/(vd^8 + vovp^8)^(1/8)
+    vx   = vd*vovp/sqrt(sqrt(sqrt(vd^8 + vovp^8)));
+    % smooth max(vce, 0)
+    vcep = 0.5*(vce + sqrt(vce^2 + dsm^2));
+    % static characteristic: |vx| <= vovp, so ich0 has the sign of vd
+    ich0 = Kp*vx*(vovp - vx/2)*(1 + lam*vcep);
+    % smooth sign of vd, gate of the tail: -1 < sd < 1
+    sd   = vd/sqrt(vd^2 + dsm^2);
+    % conduction current: static value ich0 (itl = ftail*sd*ich0), sign of vce
+    icnd = ich0*(1 - ftail*sd^2) + sd*itl;
+    % ---- off state and avalanche, exactly zero at vce = 0
+    iav  = (0.5*((vce - Vbr) + sqrt((vce - Vbr)^2 + dav^2)) - 0.5*(sqrt(Vbr^2 + dav^2) - Vbr))/Rbr;
+    ilk  = Goff*vce + iav;
+    % ---- charge laws
+    vgc  = vge - vce;
+    vgp  = 0.5*(vgc + sqrt(vgc^2 + dsm^2));  % >= 0 part of vgc
+    vgn  = vgc - vgp;                        % <= 0 part of vgc
+    vep  = 0.5*(vge + sqrt(vge^2 + dsm^2));  % >= 0 part of vge
+    qge  = Cge*vep + Cgen*(vge - vep);
+    qgc  = Cgc0*vgp - Cgc0*Vjc/(1 - mc)*((1 - vgn/Vjc)^(1 - mc) - 1);
+    qce  = Cce0*Vjo/(1 - mo)*((1 + vcep/Vjo)^(1 - mo) - 1) + Cce0*(vce - vcep);
+  end
+
+  equations
+    assert(Kp > 0 && Cge > 0 && Cgen > 0 && Cgc0 > 0 && Cce0 > 0, 'Kp and the capacitances must be positive')
+    assert(Vjc > 0 && Vjo > 0 && mc > 0 && mc < 1 && mo > 0 && mo < 1, 'Junction potentials > 0, grading coefficients in (0, 1)')
+    assert(ftail >= 0 && ftail < 1 && tauT > 0, 'ftail in [0, 1) and tauT > 0')
+    assert(Rg > 0 && Rbr > 0 && Vbr > 0, 'Rg, Rbr and Vbr must be positive')
+    assert(Goff >= 0 && Vk >= 0 && lam >= 0, 'Goff, Vk and lambda must not be negative')
+    assert(dsm > 0 && dav > 0, 'The smoothing widths must be positive')
+
+    % voltages: vce at the terminals, vge at the chip after Rg. The last
+    % term of the gate loop (3 nV at 15 V) is there for the solver only: it
+    % makes the equation nonlinear in vge, so that vge stays among the
+    % unknowns of the iteration and starts each step from its last value.
+    % Without it Simscape may solve this equation for vge = G.v - E.v -
+    % Rg*d(qg)/dt: at a step of the gate command the iteration then starts
+    % from vge = command, and with a fixed number of iterations (local
+    % solver, fixed cost) it does not converge.
+    vce == C.v - E.v;
+    G.v - E.v == vge + Rg*ig + {1e-12, 'V'}*(vge/{1, 'V'})^3;
+
+    % charges of the gate and of the collector, and their currents (one
+    % equation with der for each state)
+    qg == qge + qgc;
+    qc == qce - qgc;
+    ig == qg.der;
+    ic == qc.der + icnd + ilk;
+
+    % tail: first-order lag of the fraction ftail of the channel current
+    tauT*itl.der == ftail*sd*ich0 - itl;
+
+    M == [ic/{1, 'A'}; vce/{1, 'V'}; vge/{1, 'V'}; ig/{1, 'A'}; icnd/{1, 'A'}; iav/{1, 'A'}; ...
+          (vce*(icnd + ilk) + Rg*ig^2)/{1, 'W'}];
+  end
+
+end
