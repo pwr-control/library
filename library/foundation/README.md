@@ -24,6 +24,23 @@ with thermal ports** (losses and temperatures, no transient).
   saturation, constant Cge, charge-based nonlinear Miller and output capacitances, internal gate
   resistance, charge-based tail current. No losses; the antiparallel diode is separate, pair it
   with `diode_rr`.
+- **`igbt_dyn_2`** — Second version of `igbt_dyn` for turn-on/turn-off transients, with the same
+  idea: about twenty parameters read from a datasheet and continuous laws only, without events.
+  The three capacitances (gate-emitter with a second value below 0 V, nonlinear Miller and output
+  capacitances) are written with two states, the charge of the gate and the charge of the
+  collector: the model has no constraint between its states, so the emitter can float on an
+  inductance (modules in parallel, high side), and the charge is conserved at any step, also with
+  the fixed-step local solver. The conduction current is a square-law channel behind a knee
+  voltage `Vk`, exactly zero at zero voltage, and the tail current follows the sign of the
+  voltage: the block never delivers power. Internal gate resistance, off-state conductance,
+  avalanche knee, and an output `M` with currents, voltages and dissipated power. No thermal port;
+  the antiparallel diode is separate, pair it with `diode_rr`. `check_igbt_dyn_2.py` reads the
+  laws from the file, runs the double pulse test of the datasheet with its definitions of times
+  and energies (IEC 60747-9) and checks that `igbt_dyn_2_lib.slx` is the library built from the
+  file; `test_igbt_dyn_2.m` runs the same test in Simscape, with the variable step and with the
+  local solver, with the emitter on the reference and floating, also with the blocks taken from
+  the built libraries. Defaults: Mitsubishi CM1000HG-130XA (6.5 kV, 1000 A) at 25 °C. `igbt_dyn`
+  stays as it is.
 - **`mos_dyn`** — Power MOSFET (Si or SiC) switching transients: symmetric channel conducting in
   both quadrants, nonlinear Cgd with oxide clamp, nonlinear Cds, intrinsic body diode with
   Lauritzen-Ma charge dynamics, gate/drain/source parasitics including common-source inductance

@@ -24,6 +24,21 @@ snubber sizing. Both are written fully continuous, with no `if/else` and no even
 nonlinearities are replaced by smooth regularizations, which reduces zero crossings for
 variable-step solvers. No losses, no temperature dependence. Contains `ssc/igbt_dyn.ssc`.
 
+### `igbt_dyn_2`
+*A Behavioural IGBT for Switching Transients: the Charge-Based Simscape Block `igbt_dyn_2`. Model,
+Parameters from a Datasheet, Checks* (Rev. 00). The second version of `igbt_dyn`, with the same
+idea (few datasheet parameters, continuous laws only) and three changes: the three capacitances
+are written with two states, the charge of the gate and the charge of the collector, so that the
+model has no constraint between its states and the charge is conserved at any step; the conduction
+current is exactly zero at zero voltage, behind a knee voltage; the parameters are checked with
+the datasheet definitions of the switching times and energies (IEC 60747-9). The note has the laws
+of the block, the way from a datasheet to the parameters with the Mitsubishi CM1000HG-130XA
+(6.5 kV, 1000 A) as the example, the block in the double pulse test against the datasheet with a
+wiring drawing of the test model, the solver settings (variable step, fixed-step local solver and
+its fixed-cost iterations), the checks and the limits, and what the first version does in the same
+test. Contains `ssc/igbt_dyn_2.ssc`, `py/check_igbt_dyn_2.py`, the MATLAB files of the Simscape
+runs with their outputs, and the figure data.
+
 ### `diode_rr`
 Charge-controlled diode (Lauritzen-Ma 1991) for switching-transient studies: Irr, trr and recovery
 softness emerge from the circuit di/dt and the two charge parameters instead of being imposed.

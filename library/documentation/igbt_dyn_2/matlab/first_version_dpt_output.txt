@@ -1,0 +1,127 @@
+first_version_dpt (MATLAB 26.2.0.3386108 (R2026b))
+
+igbt_dyn.igbt_dyn, low side, turn-off, variable step, command: step
+  ERROR: ['first_version_dpt_mdl']: Not enough input derivatives were provided for one or more Simulink-PS Converter blocks for the solver chosen. Implicit solvers (daessc, ode23t, ode15s, and ode14x) typically require fewer input derivatives than explicit solvers.  The following Simulink-PS Converter blocks have piecewise constant inputs. To provide the derivatives required, you can either turn input filt
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-off, variable step, command: step
+  td_off 7.89773  tf 0.559823  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65919 uC, integral of ig -8.65919 uC, difference -2.81e-08 uC; 91751 points
+
+igbt_dyn.igbt_dyn, low side, turn-on, variable step, command: step
+  ERROR: ['first_version_dpt_mdl']: Not enough input derivatives were provided for one or more Simulink-PS Converter blocks for the solver chosen. Implicit solvers (daessc, ode23t, ode15s, and ode14x) typically require fewer input derivatives than explicit solvers.  The following Simulink-PS Converter blocks have piecewise constant inputs. To provide the derivatives required, you can either turn input filt
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-on, variable step, command: step
+  td_on 0.754972  tr 0.401261  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference -1.23e-07 uC; 158921 points
+
+igbt_dyn.igbt_dyn, high side, turn-off, variable step, command: step
+  ERROR: Solver encountered an error while simulating model 'first_version_dpt_mdl' at time 3.4584794130803845e-06 and cannot continue. Please check the model for errors.
+    cause: Solver was unable to reduce the step size without violating the minimum step size value of 1.2287E-20 for 20 consecutive times at time 3.45848E-06. This usually may be caused by violating algebraic constraints in the differential-algebraic system or by the high stiffness of the system. Try tightening the error tolerances, and/or the tolerances for computing consistent conditions. If the problem pe
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-off, variable step, command: step
+  td_off 7.89773  tf 0.559821  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65919 uC, integral of ig -8.65919 uC, difference -2.52e-08 uC; 85524 points
+
+igbt_dyn.igbt_dyn, high side, turn-on, variable step, command: step
+  td_on 0.754977  tr 0.401258  Eon10 8.9534  Eon 9.13482  Ipk 2141.75  Irr 1141.75  Qrr 2153.21  trr 2.94187  Erec 4.36386  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.0329 uC, integral of ig 9.0329 uC, difference -2.25e-07 uC; 194913 points
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-on, variable step, command: step
+  td_on 0.754972  tr 0.401261  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference -1.39e-07 uC; 157390 points
+
+igbt_dyn.igbt_dyn, low side, turn-off, variable step, command: zero
+  ERROR: Solver encountered an error while simulating model 'first_version_dpt_mdl' at time 3.085251697972833e-09 and cannot continue. Please check the model for errors.
+    cause: Solver was unable to reduce the step size without violating the minimum step size value of 1.0961E-23 for 20 consecutive times at time 3.08525E-09. This usually may be caused by violating algebraic constraints in the differential-algebraic system or by the high stiffness of the system. Try tightening the error tolerances, and/or the tolerances for computing consistent conditions. If the problem pe
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-off, variable step, command: zero
+  td_off 7.89773  tf 0.559823  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65919 uC, integral of ig -8.65919 uC, difference -2.81e-08 uC; 91751 points
+
+igbt_dyn.igbt_dyn, low side, turn-on, variable step, command: zero
+  td_on 0.754976  tr 0.401258  Eon10 8.9534  Eon 9.13482  Ipk 2141.75  Irr 1141.75  Qrr 2153.21  trr 2.94187  Erec 4.36386  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.0329 uC, integral of ig 9.0329 uC, difference -2.23e-07 uC; 196761 points
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-on, variable step, command: zero
+  td_on 0.754972  tr 0.401261  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference -1.23e-07 uC; 158921 points
+
+igbt_dyn.igbt_dyn, high side, turn-off, variable step, command: zero
+  ERROR: Solver encountered an error while simulating model 'first_version_dpt_mdl' at time 3.4584794130803845e-06 and cannot continue. Please check the model for errors.
+    cause: Solver was unable to reduce the step size without violating the minimum step size value of 1.2287E-20 for 20 consecutive times at time 3.45848E-06. This usually may be caused by violating algebraic constraints in the differential-algebraic system or by the high stiffness of the system. Try tightening the error tolerances, and/or the tolerances for computing consistent conditions. If the problem pe
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-off, variable step, command: zero
+  td_off 7.89773  tf 0.559821  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65919 uC, integral of ig -8.65919 uC, difference -2.52e-08 uC; 85524 points
+
+igbt_dyn.igbt_dyn, high side, turn-on, variable step, command: zero
+  td_on 0.754977  tr 0.401258  Eon10 8.9534  Eon 9.13482  Ipk 2141.75  Irr 1141.75  Qrr 2153.21  trr 2.94187  Erec 4.36386  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.0329 uC, integral of ig 9.0329 uC, difference -2.25e-07 uC; 194913 points
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-on, variable step, command: zero
+  td_on 0.754972  tr 0.401261  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference -1.39e-07 uC; 157390 points
+
+igbt_dyn.igbt_dyn, low side, turn-off, variable step, command: filter
+  ERROR: Solver encountered an error while simulating model 'first_version_dpt_mdl' at time 3.085251697972833e-09 and cannot continue. Please check the model for errors.
+    cause: Solver was unable to reduce the step size without violating the minimum step size value of 1.0961E-23 for 20 consecutive times at time 3.08525E-09. This usually may be caused by violating algebraic constraints in the differential-algebraic system or by the high stiffness of the system. Try tightening the error tolerances, and/or the tolerances for computing consistent conditions. If the problem pe
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-off, variable step, command: filter
+  td_off 7.89773  tf 0.559824  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65853 uC, integral of ig -8.65853 uC, difference -2.19e-07 uC; 91540 points
+
+igbt_dyn.igbt_dyn, low side, turn-on, variable step, command: filter
+  td_on 0.754983  tr 0.401258  Eon10 8.9534  Eon 9.13482  Ipk 2141.75  Irr 1141.75  Qrr 2153.21  trr 2.94187  Erec 4.36386  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.03289 uC, integral of ig 9.03289 uC, difference 1.68e-07 uC; 196009 points
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-on, variable step, command: filter
+  td_on 0.75498  tr 0.40126  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference 9.06e-07 uC; 158531 points
+
+igbt_dyn.igbt_dyn, high side, turn-off, variable step, command: filter
+  ERROR: Solver encountered an error while simulating model 'first_version_dpt_mdl' at time 3.4682184148603815e-06 and cannot continue. Please check the model for errors.
+    cause: Solver was unable to reduce the step size without violating the minimum step size value of 1.23216E-20 for 20 consecutive times at time 3.46822E-06. This usually may be caused by violating algebraic constraints in the differential-algebraic system or by the high stiffness of the system. Try tightening the error tolerances, and/or the tolerances for computing consistent conditions. If the problem p
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-off, variable step, command: filter
+  td_off 7.89773  tf 0.559822  Eoff10 5.32382  Eoff 5.87856  Vpk 3873.4  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65853 uC, integral of ig -8.65853 uC, difference -2.26e-07 uC; 85289 points
+
+igbt_dyn.igbt_dyn, high side, turn-on, variable step, command: filter
+  td_on 0.754983  tr 0.401258  Eon10 8.9534  Eon 9.13482  Ipk 2141.75  Irr 1141.75  Qrr 2153.21  trr 2.94187  Erec 4.36386  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.03289 uC, integral of ig 9.03289 uC, difference 3.63e-07 uC; 194226 points
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-on, variable step, command: filter
+  td_on 0.754979  tr 0.401261  Eon10 8.95338  Eon 9.13479  Ipk 2141.74  Irr 1141.74  Qrr 2153.21  trr 2.9419  Erec 4.36384  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02494 uC, integral of ig 9.02494 uC, difference 9.93e-07 uC; 157012 points
+
+igbt_dyn.igbt_dyn, low side, turn-off, local solver at 100 ns, command: step
+  td_off 0.56914  tf 0.590821  Eoff10 NaN  Eoff NaN  Vpk 4844.92  
+  start: ic 1000 A, vce 0.887746 V; gate charge: change -8.93602 uC, integral of ig -3.96001 uC, difference 4.98 uC; 221 points
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-off, local solver at 100 ns, command: step
+  td_off 7.87508  tf 0.612207  Eoff10 5.30267  Eoff 5.85134  Vpk 3846.53  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65778 uC, integral of ig -8.65778 uC, difference 7.11e-15 uC; 221 points
+
+igbt_dyn.igbt_dyn, low side, turn-on, local solver at 100 ns, command: step
+  td_on 0.783628  tr 0.43367  Eon10 9.143  Eon 9.33411  Ipk 2030.05  Irr 1030.05  Qrr 2146.95  trr 3.12755  Erec 4.31604  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.0327 uC, integral of ig 9.09785 uC, difference 0.0652 uC; 221 points
+
+igbt_dyn_2.igbt_dyn_2, low side, turn-on, local solver at 100 ns, command: step
+  td_on 0.783453  tr 0.433331  Eon10 9.02492  Eon 9.20639  Ipk 2029.86  Irr 1029.86  Qrr 2147.02  trr 3.12791  Erec 4.35303  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02478 uC, integral of ig 9.02478 uC, difference -1.78e-15 uC; 221 points
+
+igbt_dyn.igbt_dyn, high side, turn-off, local solver at 100 ns, command: step
+  td_off 7.58844  tf 0.617072  Eoff10 5.19803  Eoff 5.74616  Vpk 3847.8  
+  start: ic 1000 A, vce 0.887746 V; gate charge: change -8.68375 uC, integral of ig -8.49064 uC, difference 0.193 uC; 221 points
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-off, local solver at 100 ns, command: step
+  td_off 7.87508  tf 0.612207  Eoff10 5.30267  Eoff 5.85134  Vpk 3846.53  
+  start: ic 1000 A, vce 0.937516 V; gate charge: change -8.65778 uC, integral of ig -8.65778 uC, difference 3.55e-15 uC; 221 points
+
+igbt_dyn.igbt_dyn, high side, turn-on, local solver at 100 ns, command: step
+  td_on 0.783628  tr 0.43367  Eon10 9.14301  Eon 9.33414  Ipk 2030.05  Irr 1030.05  Qrr 2146.95  trr 3.12755  Erec 4.31586  
+  start: ic 9.82306e-07 A, vce 3602.39 V; gate charge: change 9.0326 uC, integral of ig 9.23835 uC, difference 0.206 uC; 221 points
+
+igbt_dyn_2.igbt_dyn_2, high side, turn-on, local solver at 100 ns, command: step
+  td_on 0.783453  tr 0.433331  Eon10 9.02492  Eon 9.20639  Ipk 2029.86  Irr 1029.86  Qrr 2147.02  trr 3.12791  Erec 4.35303  
+  start: ic 0.00367911 A, vce 3602.39 V; gate charge: change 9.02478 uC, integral of ig 9.02478 uC, difference -1.62e-13 uC; 221 points
