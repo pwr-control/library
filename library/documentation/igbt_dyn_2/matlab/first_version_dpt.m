@@ -1,7 +1,8 @@
-function first_version_dpt
+function first_version_dpt(outdir)
 %FIRST_VERSION_DPT  The first version igbt_dyn.igbt_dyn in the double pulse test of the note igbt_dyn_2.
 %
-%   first_version_dpt      (library/foundation/semiconductors on the MATLAB path)
+%   first_version_dpt           prints the results (library/foundation/semiconductors on the MATLAB path)
+%   first_version_dpt(outdir)   also writes them to outdir/first_version_values.tex
 %
 %   The circuit is the one that igbt_dyn_2.test_igbt_dyn_2 builds: 3600 V, 1000 A, Ls = 150 nH, driver
 %   +-15 V through RG(off) = 39 Ohm or RG(on) = 4.3 Ohm, diode_rr as the diode, start from the steady
@@ -17,7 +18,12 @@ function first_version_dpt
 %     local solver at 100 ns (backward Euler, fixed cost, 5 iterations), plain Step.
 %   One block of lines per run: the times and energies with the definitions of the datasheet, the
 %   steady state at the start, the change of the gate charge against the integral of the gate current,
-%   or the error message of the run. Nothing is saved. About three minutes with MATLAB R2026b.
+%   or the error message of the run. The file has the same numbers as TeX definitions
+%   \igs{fv.<way>.<side>.<kind>.<version>.<name>}: way = step, zero, filter, be100; side = low, high;
+%   kind = off, on; version = v1 (igbt_dyn), v2 (igbt_dyn_2); name = ok (1: the run reached the end),
+%   the times and energies, qerr (integral of the gate current less the change of the gate charge,
+%   uC), or tstop (instant of the solver error, us from the start of the run; none when the model
+%   does not compile). About three minutes with MATLAB R2026b.
 
     common = {'Vth', '7.49', 'Kp', '159', 'lam', '0', 'Cge', '140e-9', 'Cgc0', '160e-9', 'Vjc', '0.111', 'mc', '0.610', ...
               'Cce0', '59e-9', 'Vjo', '0.1', 'mo', '0.52', 'Rg', '1', 'ftail', '0.073', 'tauT', '3.32e-6', 'dsm', '0.1'};
@@ -25,6 +31,15 @@ function first_version_dpt
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, 'Tend', 22e-6, ...
                   'RGoff', 39, 'RGon', 4.3, 'nl', 5);
     ways = {0, 'step'; 0, 'zero'; 0, 'filter'; 100e-9, 'step'};     % step [s], input handling of the command
+    tags = {'step', 'zero', 'filter', 'be100'};
+    fid = -1;
+    if nargin > 0 && ~isempty(outdir)
+        if ~isfolder(outdir), mkdir(outdir); end
+        fid = fopen(fullfile(outdir, 'first_version_values.tex'), 'w');
+        assert(fid > 0, 'first_version_dpt: cannot write to %s', outdir);
+        closer = onCleanup(@() fclose(fid)); %#ok<NASGU>
+        fprintf(fid, '%% igbt_dyn and igbt_dyn_2 (Vk = 0, Cgen = Cge) in the double pulse test (MATLAB %s), written by matlab/first_version_dpt.m: do not edit\n', version);
+    end
     fprintf('first_version_dpt (MATLAB %s)\n', version);
     for w = 1:size(ways, 1)
         for side = {'low', 'high'}
@@ -43,6 +58,7 @@ function first_version_dpt
                         how = 'variable step';
                     end
                     fprintf('\n%s, %s side, turn-%s, %s, command: %s\n', c.comp, c.side, c.kind, how, c.inp);
+                    key = sprintf('fv.%s.%s.%s.v%d.', tags{w}, c.side, c.kind, n);
                     try
                         r = run_dpt(c);
                         if strcmp(c.kind, 'off')
@@ -64,6 +80,13 @@ function first_version_dpt
                         end
                         fprintf('  start: ic %.6g A, vce %.6g V; gate charge: change %.6g uC, integral of ig %.6g uC, difference %.3g uC; %d points\n', ...
                             r.ic(1), r.vce(1), dq, qi, qi - dq, numel(r.t));
+                        def(fid, [key 'ok'], '1');
+                        for k = 1:numel(f)
+                            def(fid, [key f{k}], sprintf('%.6g', m.(f{k})));
+                        end
+                        def(fid, [key 'vce0'], sprintf('%.6g', r.vce(1)));
+                        def(fid, [key 'dqg'], sprintf('%.6g', dq));
+                        def(fid, [key 'qerr'], sprintf('%.3g', qi - dq));
                     catch ME
                         msg = strrep(ME.message, newline, ' ');
                         fprintf('  ERROR: %s\n', msg(1:min(end, 400)));
@@ -71,10 +94,21 @@ function first_version_dpt
                             cm = strrep(ME.cause{k}.message, newline, ' ');
                             fprintf('    cause: %s\n', cm(1:min(end, 400)));
                         end
+                        def(fid, [key 'ok'], '0');
+                        tok = regexp(msg, 'at time ([0-9.eE+-]+\d)', 'tokens', 'once');
+                        if ~isempty(tok)
+                            def(fid, [key 'tstop'], sprintf('%.4g', str2double(tok{1})*1e6));
+                        end
                     end
                 end
             end
         end
+    end
+end
+
+function def(fid, key, value)
+    if fid > 0
+        fprintf(fid, '\\expandafter\\def\\csname igs@%s\\endcsname{%s}\n', key, value);
     end
 end
 

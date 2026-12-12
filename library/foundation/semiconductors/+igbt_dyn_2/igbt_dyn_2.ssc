@@ -76,7 +76,9 @@ component igbt_dyn_2
 %               plateau, and below 0 V
 %   Cgc0        slope of the gate charge curve above the plateau, less Cge
 %   Cce0, Vjo, mo   curve Coes(Vce) - Cres(Vce)
-%   Rg          internal gate resistance
+%   Rg          internal gate resistance; where the datasheet does not
+%               give it, as for the default device, an assumed value
+%               (1 Ohm here)
 %   Vjc, mc     Miller law, and ftail, tauT: fitted on the turn-off data
 %               td(off), tf, Eoff(10 %), Eoff at the datasheet point. The
 %               small-signal curve Cres(Vce) is NOT the Miller law that
@@ -91,7 +93,9 @@ component igbt_dyn_2
 % definitions of times and energies (IEC 60747-9), model / datasheet:
 %   td(off) 7.49 / 7.40 us    tf 0.56 / 0.50 us
 %   Eoff(10 %) 5.32 / 5.50 J  Eoff 5.88 / 5.90 J
-%   td(on) 0.85 / max 1.20 us tr 0.40 / max 0.70 us    Eon 9.1 / 11.0 J
+%   Eon(10 %) 8.95 / 10.5 J   Eon 9.13 / 11.0 J
+%   td(on) 0.85 us, tr 0.40 us (the datasheet has only their maxima at
+%   150 degC: 1.20 us and 0.70 us)
 %   VCEsat (1000 A, 15 V) 2.59 / 2.60 V
 % Limits of this set (see the note): Eon 17 % low (no conductivity
 % modulation at turn-on) and too steep with the current, Eoff grows with

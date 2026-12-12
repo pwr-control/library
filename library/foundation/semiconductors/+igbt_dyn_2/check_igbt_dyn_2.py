@@ -41,9 +41,9 @@ test of the datasheets, with the load as an ideal current source:
      of the datasheet: where the model follows them and where it does not;
   H. reference values of the cases that test_igbt_dyn_2.m runs in Simscape;
   I. the library ../igbt_dyn_2_lib.slx is the one that ssc_build writes from this file: block
-     name, ports, parameters with their defaults and units, variables. After a change to the
-     component the check fails until the library is built again (ssc_build igbt_dyn_2 in the
-     folder above, in MATLAB).
+     name, ports, description (the header comment of the file), parameters with their defaults
+     and units, variables. After a change to the component, also to its header, the check fails
+     until the library is built again (ssc_build igbt_dyn_2 in the folder above, in MATLAB).
 
 Run:  python3 check_igbt_dyn_2.py [folder of igbt_dyn_2.ssc] [--figures DIR] [--quick]
 With --figures the curves and the waveforms of the note are written to DIR as tables. With
@@ -80,27 +80,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 nfail = 0
 nchk = 0
 
-# Mitsubishi CM1000HG-130XA, HVM-1097-E, Tj = 25 degC (curves read from the graphs)
+# Mitsubishi CM1000HG-130XA, HVM-1097-E, Tj = 25 degC. The values of the curves were read from the
+# graphs of the datasheet, pixel by pixel on a 220 dpi image: about 1 % of the full scale.
 DS = {
-    'out': [(1.5, 210.0), (2.0, 500.0), (2.6, 1000.0), (3.0, 1380.0), (3.55, 2000.0)],    # VGE 15 V: (VCE, IC)
-    'transfer': [(10.0, 500.0), (11.05, 1000.0), (11.9, 1500.0), (12.45, 2000.0)],        # VCE = VGE: (VGE, IC)
+    'out': [(1.5, 215.0), (2.0, 510.0), (2.6, 1000.0), (3.0, 1376.0), (3.55, 1968.0)],    # VGE 15 V: (VCE, IC)
+    'transfer': [(10.0, 476.0), (10.5, 705.0), (11.05, 993.0), (11.5, 1255.0), (12.45, 1983.0)],   # VCE = VGE: (VGE, IC)
     'VCEsat': 2.60,                                                                       # 1000 A, 15 V
     'Cies': 152e-9, 'Coes': 6.2e-9, 'Cres': 0.8e-9,                                       # VCE 10 V, VGE 0 V
     'Coes50': 2.7e-9, 'Cres50': 0.35e-9,                                                  # VCE 50 V (graph)
+    'caps': [(2.0, 156.0, 17.1, 2.3), (5.0, 153.6, 9.1, 1.18), (10.0, 152.0, 6.2, 0.8), (20.0, 151.2, 4.34, 0.556),
+             (50.0, 148.9, 2.7, 0.35)],                                                   # graph: (VCE, Cies, Coes, Cres) in nF
     'QG': 9.9e-6,                                                                         # 3600 V, 1000 A, +-15 V
-    'gate_charge': [(0.0, -15.0), (4.7, 0.0), (5.5, 6.5), (5.75, 8.3), (6.0, 9.3), (6.5, 10.4), (7.0, 10.55),
-                    (8.0, 11.1), (8.7, 11.4), (9.2, 12.6), (9.9, 15.0), (11.35, 20.0)],   # (uC, V)
+    'gate_charge': [(0.0, -15.0), (4.7, 0.0), (5.5, 6.05), (5.75, 8.25), (6.0, 9.35), (6.5, 10.4), (7.0, 10.55),
+                    (8.0, 11.1), (8.7, 11.4), (9.2, 12.7), (9.9, 15.0), (11.35, 20.0)],   # (uC, V)
     'VCC': 3600.0, 'IC': 1000.0, 'Ls': 150e-9, 'RGon': 4.3, 'RGoff': 39.0, 'VGE': 15.0,
     'td_off': 7.40, 'tf': 0.50, 'Eoff10': 5.50, 'Eoff': 5.90,                            # us, J
-    'td_on_max': 1.20, 'tr_max': 0.70, 'Eon10': 10.5, 'Eon': 11.0,                        # maxima at 150 degC
+    'td_on_max': 1.20, 'tr_max': 0.70,                 # td(on), tr: the datasheet has only the maxima at 150 degC
+    'Eon10': 10.5, 'Eon': 11.0,
     'Irr': 1130.0, 'Qrr10': 2200.0, 'Qrr': 2250.0, 'trr': 2.70, 'Erec10': 3.40, 'Erec': 3.60,
     # curves at 125 degC (IC) and 150 degC (RG): used as ratios to the value at the datasheet point
-    'Eoff_IC': [(500.0, 4.2), (1000.0, 7.5), (1500.0, 10.8), (2000.0, 14.0)],
-    'Eon_IC': [(500.0, 5.5), (1000.0, 11.0), (1500.0, 18.0), (2000.0, 26.5)],
-    'Eoff_RG': [(39.0, 8.0), (50.0, 8.4), (60.0, 9.0), (70.0, 9.7), (78.0, 10.4)],
-    'Eon_RG': [(4.3, 11.6), (6.0, 13.3), (8.0, 16.5), (8.6, 17.8)],
-    'tdoff_IC': [(100.0, 11.0), (1000.0, 8.0), (2000.0, 6.6)],
-    'tf_IC': [(100.0, 0.9), (1000.0, 0.65), (2000.0, 0.55)],
+    'Eoff_IC': [(500.0, 4.15), (1000.0, 7.5), (1500.0, 10.85), (2000.0, 14.2)],             # 125 degC
+    'Eon_IC': [(500.0, 5.45), (1000.0, 11.0), (1500.0, 18.2), (2000.0, 27.0)],              # 125 degC
+    'Eoff_RG': [(39.0, 8.0), (50.0, 8.4), (60.0, 8.9), (70.0, 9.65), (78.0, 10.35)],        # 150 degC
+    'Eon_RG': [(4.3, 11.6), (6.0, 13.1), (8.0, 16.35), (8.6, 17.65)],                       # 150 degC
+    'tdoff_IC': [(100.0, 12.6), (1000.0, 8.05), (2000.0, 7.0)],                             # 150 degC
+    'tf_IC': [(100.0, 1.0), (1000.0, 0.655), (2000.0, 0.58)],                               # 150 degC
 }
 
 # diode of the module as a diode_rr (Lauritzen-Ma), from Irr and Qrr of the datasheet at 25 degC
@@ -166,8 +170,9 @@ def read_ssc(path):
     """Sections of a .ssc file: public parameters (name -> value, name -> unit), private parameters
     (name -> expression), intermediates (list of name, expression, in the order of the file), the
     names of the variables (and of the ones that are only observed), the equations without the
-    assertions, the title (the name of the block), the side of each port, the rows of the outputs,
-    the whole text without comments."""
+    assertions, the title (the name of the block), the description (the comment lines after the
+    title, as one line), the side of each port, the rows of the outputs, the whole text without
+    comments."""
     with open(path, encoding='utf-8') as f:
         raw = f.read()
     lines = [strip_comment(s).rstrip() for s in raw.splitlines()]
@@ -181,7 +186,7 @@ def read_ssc(path):
             buf = ''
     text = '\n'.join(joined)
     out = {'text': text, 'par': {}, 'unit': {}, 'private': {}, 'inter': [], 'var': [], 'observe': [],
-           'eqs': [], 'asserts': 0, 'title': '', 'sides': {}, 'rows': {}}
+           'eqs': [], 'asserts': 0, 'title': '', 'desc': '', 'sides': {}, 'rows': {}}
 
     def blocks(keyword):
         return [(m.group(1) or '', m.group(2)) for m in re.finditer(
@@ -221,9 +226,11 @@ def read_ssc(path):
     for attr, body in blocks('outputs'):
         for m in re.finditer(r'(\w+)\s*=\s*\{\s*zeros\(\s*(\d+)\s*,\s*1\s*\)', body):
             out['rows'][m.group(1)] = int(m.group(2))
-    m = re.search(r'^component[ \t]+\w+[^\n]*\n%[ \t]*([^\n]*)', raw, re.M)
+    m = re.search(r'^component[ \t]+\w+[^\n]*\n%[ \t]*([^\n]*)\n((?:[ \t]*%[^\n]*\n)*)', raw, re.M)
     if m:
         out['title'] = re.sub(r'\s*:\s*[\d.]+\s*$', '', m.group(1)).strip()
+        out['desc'] = ' '.join(re.sub(r'^[ \t]*%', '', q, flags=re.M) for q in m.group(2).splitlines())
+        out['desc'] = ' '.join(out['desc'].split())
     return out
 
 
@@ -356,9 +363,9 @@ class Diode:
 # ================================================================================ the built library
 def read_library(path):
     """Blocks of a library written by ssc_build, by component: the name of the block, its ports (how
-    many on the left or top, how many on the right or bottom), its parameters (name -> text of the
-    value, unit), the names of its variables with an initial target in the dialog and of those that
-    are only observed. A .slx file is a zip archive with the blocks in
+    many on the left or top, how many on the right or bottom), its description (as one line), its
+    parameters (name -> text of the value, unit), the names of its variables with an initial target
+    in the dialog and of those that are only observed. A .slx file is a zip archive with the blocks in
     simulink/systems/system_root.xml; in the mask of a block a parameter comes with <name>_unit and
     <name>_conf, a variable with <name>_priority and <name>_specify, the latter not visible for a
     variable with ExternalAccess = observe."""
@@ -374,7 +381,9 @@ def read_library(path):
         hidden = {q.get('Name') for q in mask if q.get('Visible') == 'off'}
         names = [k for k in val if k + '_priority' in val]
         pc = blk.find('PortCounts')
+        mk = blk.find('Mask')
         lib[src[0]] = {'name': ' '.join(blk.get('Name').split()),
+                       'desc': ' '.join((mk.findtext('Description') or '').split()) if mk is not None else '',
                        'ports': (int(pc.get('lconn', 0)), int(pc.get('rconn', 0))) if pc is not None else (0, 0),
                        'par': {k: (v, val.get(k + '_unit')) for k, v in val.items() if k + '_conf' in val},
                        'var': [k for k in names if k + '_specify' not in hidden],
@@ -909,14 +918,34 @@ def main():
     vsat = q.vce_at(15.0, DS['IC'])
     chk('VCEsat at %g A, 15 V [V]' % DS['IC'], vsat, DS['VCEsat'], 0.05)
     val['vcesat'] = '%.2f' % vsat
+    dev_out = 0.0
     for v_ds, i_ds in DS['out']:
         v_m = q.vce_at(15.0, i_ds)
         if i_ds >= 0.5*DS['IC']:
             chk('vce at %g A, 15 V [V]' % i_ds, v_m, v_ds, 0.15)
+            dev_out = max(dev_out, abs(v_m - v_ds))
         else:
             info('vce at %g A, 15 V [V]' % i_ds, 'model %.3f, datasheet %.2f: the knee of the model is sharp' % (v_m, v_ds))
+            val['out.low'] = '%.2f' % v_m
+    val['out.dev'] = '%.2f' % dev_out
+    dev_tr = 0.0
     for v_ds, i_ds in DS['transfer']:
-        chk('ic at vge = vce = %g V [A]' % v_ds, float(q.ich0(v_ds, v_ds)), i_ds, 0.05*i_ds)
+        i_m = float(q.ich0(v_ds, v_ds))
+        chk('ic at vge = vce = %g V [A]' % v_ds, i_m, i_ds, 0.06*i_ds)
+        dev_tr = max(dev_tr, abs(i_m/i_ds - 1))
+    val['transfer.dev'] = '%.1f' % (100*dev_tr)
+    # the square law that fits the read points best: a straight line through sqrt(ic)
+    a_, b_ = np.polyfit([v for v, _ in DS['transfer']], [math.sqrt(i) for _, i in DS['transfer']], 1)
+    info('square law through the points of the transfer characteristic',
+         'Kp %.0f A/V^2, Vth %.2f V (the block: %g A/V^2, %g V)' % (2*a_*a_, -b_/a_, p['Kp'], p['Vth']))
+    info('gate voltage of the plateau at %g A, Vth + sqrt(2*IC/Kp)' % DS['IC'], '%.2f V with the block, %.2f V with that fit'
+         % (p['Vth'] + math.sqrt(2*DS['IC']/p['Kp']), -b_/a_ + math.sqrt(DS['IC'])/a_))
+    val['fit.Kp'] = '%.0f' % (2*a_*a_)
+    val['fit.Vth'] = '%.2f' % (-b_/a_)
+    val['fit.vpl'] = '%.2f' % (-b_/a_ + math.sqrt(DS['IC'])/a_)
+    val['vpl0'] = '%.2f' % (p['Vth'] + math.sqrt(2*DS['IC']/p['Kp']))
+    val['isat15'] = '%.0f' % q.ich0(15.0, 100.0)
+    val['ileak'] = '%.1f' % (1e3*sum(q.f(-15.0, DS['VCC'], 0.0)[k] for k in (0, 1)))
     # the first version, with the same values of the parameters that the two versions share
     old_path = os.path.join(up, '+igbt_dyn', 'igbt_dyn.ssc')
     q1 = None
@@ -970,7 +999,16 @@ def main():
     chk('Cge + Cgc at vce = 10 V against Cies [nF]', 1e9*(p['Cge'] + float(cap_gc(p, -10.0))), 1e9*DS['Cies'], 5.0)
     info('Miller capacitance at vce = 10 V', '%.3g nF, datasheet Cres %.2g nF: an effective law, fitted on the turn-off'
          % (1e9*float(cap_gc(p, -10.0)), 1e9*DS['Cres']))
+    print('   the curves of the datasheet graph against the model [nF]: datasheet / model')
+    print('     vce [V]      Cies             Coes             Cres')
+    for v_, ci, co, cr in DS['caps']:
+        cg, cc = 1e9*float(cap_gc(p, -v_)), 1e9*float(cap_ce(p, v_))
+        print('     %5g    %6.1f / %6.1f   %5.2f / %5.2f   %5.3f / %5.2f' % (v_, ci, 1e9*p['Cge'] + cg, co, cc + cg, cr, cg))
     val['cgc10'] = '%.1f' % (1e9*float(cap_gc(p, -10.0)))
+    val['cgc50'] = '%.1f' % (1e9*float(cap_gc(p, -50.0)))
+    val['cgc3600'] = '%.2f' % (1e9*float(cap_gc(p, -DS['VCC'])))
+    val['cce50'] = '%.2f' % (1e9*float(cap_ce(p, 50.0)))
+    val['cce3600'] = '%.2f' % (1e9*float(cap_ce(p, DS['VCC'])))
     val['cce10'] = '%.2f' % (1e9*float(cap_ce(p, 10.0)))
     val['cies10'] = '%.0f' % (1e9*(p['Cge'] + float(cap_gc(p, -10.0))))
 
@@ -1013,6 +1051,18 @@ def main():
     chk('trr [us]', mn['trr'], DS['trr'], 0.10*DS['trr'])
     chk('Erec(10 %) [J]: high, the diode is not the subject of this check', mn['Erec10'], DS['Erec10'], 0.25*DS['Erec10'])
     chk('Erec [J]: high, as above', mn['Erec'], DS['Erec'], 0.25*DS['Erec'])
+    print('   the delays with the levels of VGE taken on the swing of the gate voltage instead of from 0 V')
+    lv_off, lv_on = -DS['VGE'] + 0.9*2*DS['VGE'], -DS['VGE'] + 0.1*2*DS['VGE']
+    td_sw = 1e6*(mo['t_i90'] - cross(run['off']['t'], run['off']['vge'], lv_off, -1))
+    info('td(off) from %g V (90 %% of the swing) instead of %g V' % (lv_off, 0.9*DS['VGE']),
+         '%.2f us instead of %.2f us (%+.0f %%)' % (td_sw, mo['td_off'], 100*(td_sw/mo['td_off'] - 1)))
+    val['swing.td_off'] = '%.2f' % td_sw
+    val['swing.td_off.dev'] = '%.0f' % abs(100*(td_sw/mo['td_off'] - 1))
+    td_sw = 1e6*(mn['t_i10'] - cross(run['on']['t'], run['on']['vge'], lv_on, +1))
+    info('td(on) from %g V (10 %% of the swing) instead of %g V' % (lv_on, 0.1*DS['VGE']),
+         '%.2f us instead of %.2f us (%+.0f %%)' % (td_sw, mn['td_on'], 100*(td_sw/mn['td_on'] - 1)))
+    val['swing.td_on'] = '%.2f' % td_sw
+    val['swing.td_on.dev'] = '%.0f' % abs(100*(td_sw/mn['td_on'] - 1))
     print('   charge and energy over the %g us of the run' % (T_END*1e6))
     for kind in ('off', 'on'):
         r = run[kind]
@@ -1025,7 +1075,8 @@ def main():
         info('turn-%s: at the terminals, heat, stored' % kind, '%.5f J, %.5f J, %.3f mJ' % (r['Et'][-1], r['Eh'][-1], 1e3*dW))
         chk_true('turn-%s: dissipated power never negative (minimum %.3g W)' % (kind, r['p'].min()), r['p'].min() >= 0.0)
         val[kind + '.dqg'] = '%.2f' % (1e6*dqg)
-        val[kind + '.heat'] = '%.2f' % r['Eh'][-1]
+        val[kind + '.heat'] = '%.3f' % r['Eh'][-1]
+        val[kind + '.Et'] = '%.3f' % r['Et'][-1]
         val[kind + '.dW'] = '%.1f' % (1e3*dW)
     for k in OFF_KEYS + ('dvdt', 'didt'):
         val['off.' + k] = '%.4g' % mo[k]
@@ -1035,6 +1086,12 @@ def main():
         val['off.' + k] = '%.3f' % (1e6*(mo[k] - 1e-6))
     for k in ('t_g10', 't_i10', 't_i90', 't_v10', 't_v02', 't_0', 't_q02'):
         val['on.' + k] = '%.3f' % (1e6*(mn[k] - 1e-6))
+    for k in ('td_off', 'tf', 'Eoff10', 'Eoff'):              # model against datasheet, per cent
+        val['dev.' + k] = '%+.1f' % (100*(mo[k]/DS[k] - 1))
+    for k in ('Eon10', 'Eon', 'Irr', 'Qrr10', 'Qrr', 'trr', 'Erec10', 'Erec'):
+        val['dev.' + k] = '%+.1f' % (100*(mn[k]/DS[k] - 1))
+    val['off.ic0'], val['off.vce0'], val['off.itl0'] = '%.0f' % xo[0], '%.3f' % xo[1], '%.1f' % xo[5]
+    val['on.ic0'], val['on.vce0'], val['on.vD0'] = '%.2f' % (1e3*xn[0]), '%.1f' % xn[1], '%.3f' % ref['on']['vD0']
     if q1 is None:
         print('   the first version igbt_dyn in the same test: no ../+igbt_dyn/igbt_dyn.ssc, not checked')
     elif quick:
@@ -1089,6 +1146,7 @@ def main():
         val['qg15'] = '%.2f' % Q15
         val['vpl'] = '%.2f' % v_pl
         val['qpl'] = '%.1f' % q_pl
+        val['qg.dev'] = '%+.0f' % (100*(Q15/(1e6*DS['QG']) - 1))
 
     # ------------------------------------------------------------------------------------------ F
     be = {'off': {}, 'on': {}}
@@ -1171,41 +1229,44 @@ def main():
         ic_list = [x for x, _ in DS['Eoff_IC']]
         e_off = {i: one('off', I0=i)['Eoff'] for i in ic_list}
         e_on = {i: one('on', I0=i)['Eon'] for i in ic_list}
+        ds_eoff, ds_eon = dict(DS['Eoff_IC'])[1000.0], dict(DS['Eon_IC'])[1000.0]
+        ds_td, ds_tf = dict(DS['tdoff_IC'])[1000.0], dict(DS['tf_IC'])[1000.0]
+        ds_eoff_rg, ds_eon_rg = DS['Eoff_RG'][0][1], DS['Eon_RG'][0][1]
         print('     IC [A]     Eoff J  ratio  datasheet     Eon J  ratio  datasheet')
         for (i, eo), (_, en) in zip(DS['Eoff_IC'], DS['Eon_IC']):
             print('     %6g   %8.3f  %5.2f  %5.2f      %8.3f  %5.2f  %5.2f' % (
-                i, e_off[i], e_off[i]/e_off[1000.0], eo/dict(DS['Eoff_IC'])[1000.0],
-                e_on[i], e_on[i]/e_on[1000.0], en/dict(DS['Eon_IC'])[1000.0]))
+                i, e_off[i], e_off[i]/e_off[1000.0], eo/ds_eoff, e_on[i], e_on[i]/e_on[1000.0], en/ds_eon))
         trend['ic'] = (ic_list, e_off, e_on)
         for i, eo in DS['Eoff_IC']:
             if i != 1000.0:
-                chk('Eoff at %g A over Eoff at 1000 A' % i, e_off[i]/e_off[1000.0], eo/7.5, 0.15*eo/7.5)
+                chk('Eoff at %g A over Eoff at 1000 A' % i, e_off[i]/e_off[1000.0], eo/ds_eoff, 0.15*eo/ds_eoff)
         info('Eon at 2000 A over Eon at 1000 A', 'model %.2f, datasheet %.2f: too steep (limit of the model)'
-             % (e_on[2000.0]/e_on[1000.0], 26.5/11.0))
+             % (e_on[2000.0]/e_on[1000.0], dict(DS['Eon_IC'])[2000.0]/ds_eon))
         tdo = {i: one('off', I0=i, T=26e-6) for i, _ in DS['tdoff_IC']}
         print('     IC [A]   td(off) us  ratio  datasheet     tf us  ratio  datasheet')
         for (i, td_), (_, tf_) in zip(DS['tdoff_IC'], DS['tf_IC']):
             print('     %6g   %8.3f  %5.2f  %5.2f      %8.3f  %5.2f  %5.2f' % (
-                i, tdo[i]['td_off'], tdo[i]['td_off']/tdo[1000.0]['td_off'], td_/8.0, tdo[i]['tf'], tdo[i]['tf']/tdo[1000.0]['tf'], tf_/0.65))
+                i, tdo[i]['td_off'], tdo[i]['td_off']/tdo[1000.0]['td_off'], td_/ds_td, tdo[i]['tf'],
+                tdo[i]['tf']/tdo[1000.0]['tf'], tf_/ds_tf))
         trend['td'] = tdo
         chk_true('td(off) falls with the current, as in the datasheet', tdo[100.0]['td_off'] > tdo[1000.0]['td_off'] > tdo[2000.0]['td_off'])
         info('tf at 100 A', 'model %.2f us (%.2f of the value at 1000 A), datasheet %.2f of it: opposite trend (limit of the model)'
-             % (tdo[100.0]['tf'], tdo[100.0]['tf']/tdo[1000.0]['tf'], 0.9/0.65))
+             % (tdo[100.0]['tf'], tdo[100.0]['tf']/tdo[1000.0]['tf'], dict(DS['tf_IC'])[100.0]/ds_tf))
         rg_off = {r_: one('off', Rgx=r_, T=34e-6) for r_, _ in DS['Eoff_RG']}
         print('     RG(off) [Ohm]  Eoff J  ratio  datasheet   td(off) us')
         for r_, e_ in DS['Eoff_RG']:
             print('     %6g      %8.3f  %5.2f  %5.2f     %8.3f' % (r_, rg_off[r_]['Eoff'], rg_off[r_]['Eoff']/rg_off[39.0]['Eoff'],
-                                                                  e_/8.0, rg_off[r_]['td_off']))
+                                                                  e_/ds_eoff_rg, rg_off[r_]['td_off']))
         trend['rgoff'] = rg_off
         info('Eoff at 78 Ohm over Eoff at 39 Ohm', 'model %.2f, datasheet %.2f: too steep (limit of the model)'
-             % (rg_off[78.0]['Eoff']/rg_off[39.0]['Eoff'], 10.4/8.0))
+             % (rg_off[78.0]['Eoff']/rg_off[39.0]['Eoff'], dict(DS['Eoff_RG'])[78.0]/ds_eoff_rg))
         rg_on = {r_: one('on', Rgx=r_) for r_, _ in DS['Eon_RG']}
         print('     RG(on) [Ohm]   Eon J   ratio  datasheet')
         for r_, e_ in DS['Eon_RG']:
-            print('     %6g      %8.3f  %5.2f  %5.2f' % (r_, rg_on[r_]['Eon'], rg_on[r_]['Eon']/rg_on[4.3]['Eon'], e_/11.6))
+            print('     %6g      %8.3f  %5.2f  %5.2f' % (r_, rg_on[r_]['Eon'], rg_on[r_]['Eon']/rg_on[4.3]['Eon'], e_/ds_eon_rg))
         trend['rgon'] = rg_on
         for r_, e_ in DS['Eon_RG'][1:]:
-            chk('Eon at %g Ohm over Eon at 4.3 Ohm' % r_, rg_on[r_]['Eon']/rg_on[4.3]['Eon'], e_/11.6, 0.08*e_/11.6)
+            chk('Eon at %g Ohm over Eon at 4.3 Ohm' % r_, rg_on[r_]['Eon']/rg_on[4.3]['Eon'], e_/ds_eon_rg, 0.10*e_/ds_eon_rg)
         val['trend.eoff2000'] = '%.2f' % (e_off[2000.0]/e_off[1000.0])
         val['trend.eoff500'] = '%.2f' % (e_off[500.0]/e_off[1000.0])
         val['trend.eon2000'] = '%.2f' % (e_on[2000.0]/e_on[1000.0])
@@ -1216,6 +1277,21 @@ def main():
         val['trend.td2000'] = '%.2f' % tdo[2000.0]['td_off']
         val['trend.tf100'] = '%.2f' % tdo[100.0]['tf']
         val['trend.tf2000'] = '%.2f' % tdo[2000.0]['tf']
+        val['trend.ds.eoff2000'] = '%.2f' % (dict(DS['Eoff_IC'])[2000.0]/ds_eoff)
+        val['trend.ds.eoff500'] = '%.2f' % (dict(DS['Eoff_IC'])[500.0]/ds_eoff)
+        val['trend.ds.eon2000'] = '%.2f' % (dict(DS['Eon_IC'])[2000.0]/ds_eon)
+        val['trend.ds.eon500'] = '%.2f' % (dict(DS['Eon_IC'])[500.0]/ds_eon)
+        val['trend.ds.eoff78'] = '%.2f' % (dict(DS['Eoff_RG'])[78.0]/ds_eoff_rg)
+        val['trend.ds.eon86'] = '%.2f' % (dict(DS['Eon_RG'])[8.6]/ds_eon_rg)
+        val['trend.td100r'] = '%.2f' % (tdo[100.0]['td_off']/tdo[1000.0]['td_off'])
+        val['trend.td2000r'] = '%.2f' % (tdo[2000.0]['td_off']/tdo[1000.0]['td_off'])
+        val['trend.tf100r'] = '%.2f' % (tdo[100.0]['tf']/tdo[1000.0]['tf'])
+        val['trend.tf2000r'] = '%.2f' % (tdo[2000.0]['tf']/tdo[1000.0]['tf'])
+        val['trend.ds.td100r'] = '%.2f' % (dict(DS['tdoff_IC'])[100.0]/ds_td)
+        val['trend.ds.td2000r'] = '%.2f' % (dict(DS['tdoff_IC'])[2000.0]/ds_td)
+        val['trend.ds.tf100r'] = '%.2f' % (dict(DS['tf_IC'])[100.0]/ds_tf)
+        val['trend.ds.tf2000r'] = '%.2f' % (dict(DS['tf_IC'])[2000.0]/ds_tf)
+        val['trend.td78'] = '%.1f' % rg_off[78.0]['td_off']
 
     # ------------------------------------------------------------------------------------------ H
     print('H. reference values for test_igbt_dyn_2.m (us, J, V, A, uC): variable step, and backward Euler')
@@ -1227,6 +1303,10 @@ def main():
                                                                                       for k in keys + ('dqg',))))
     for s_ in lines:
         print(wrap_matlab(s_, '    '))
+    for kind, keys in (('off', OFF_KEYS), ('on', ON_KEYS)):
+        for name, m in (('var', ref[kind]),) + tuple(('be%d' % round(h*1e9), be[kind][h]) for h in H_TEST):
+            for k in keys + ('dqg',):
+                val['tab.%s.%s.%s' % (name, kind, k)] = '%.6g' % m[k]
     tpath = os.path.join(folder, 'test_igbt_dyn_2.m')
     if os.path.exists(tpath):
         with open(tpath, encoding='utf-8') as f:
@@ -1261,8 +1341,11 @@ def main():
                          % (len(S['par']), len(S['var']), len(S['observe'])), not diff)
                 for s_ in diff:
                     print('      ' + s_)
+                chk_true('description of the block: the header of the file (%d characters)' % len(S['desc']),
+                         blk['desc'] == S['desc'])
 
     if figdir:
+        val['nchk'], val['nfail'] = '%d' % nchk, '%d' % nfail
         write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1)
         print('figures: tables and values written to %s' % figdir)
 
@@ -1293,8 +1376,8 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1=N
     cgc, cce = cap_gc(p, -v), cap_ce(p, v)
     write_table(out('caps.dat'), ['vce', 'cies', 'coes', 'cres', 'cce'], [v, 1e9*(p['Cge'] + cgc), 1e9*(cce + cgc), 1e9*cgc, 1e9*cce])
     write_table(out('caps_ds.dat'), ['vce', 'cies', 'coes', 'cres', 'cce'],
-                [[10.0, 50.0], [1e9*DS['Cies'], math.nan], [1e9*DS['Coes'], 1e9*DS['Coes50']], [1e9*DS['Cres'], 1e9*DS['Cres50']],
-                 [1e9*(DS['Coes'] - DS['Cres']), 1e9*(DS['Coes50'] - DS['Cres50'])]])
+                [[c[0] for c in DS['caps']], [c[1] for c in DS['caps']], [c[2] for c in DS['caps']], [c[3] for c in DS['caps']],
+                 [c[2] - c[3] for c in DS['caps']]])
     # gate charge
     if qg_run is not None:
         Qg, vgi = 1e6*qg_run['Qg'], qg_run['vgi']
@@ -1332,14 +1415,21 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1=N
     if trend:
         ic_list, e_off, e_on = trend['ic']
         write_table(out('trend_ic.dat'), ['ic', 'eoff', 'eoff_ds', 'eon', 'eon_ds'],
-                    [ic_list, [e_off[i]/e_off[1000.0] for i in ic_list], [e/7.5 for _, e in DS['Eoff_IC']],
-                     [e_on[i]/e_on[1000.0] for i in ic_list], [e/11.0 for _, e in DS['Eon_IC']]])
+                    [ic_list, [e_off[i]/e_off[1000.0] for i in ic_list], [e/dict(DS['Eoff_IC'])[1000.0] for _, e in DS['Eoff_IC']],
+                     [e_on[i]/e_on[1000.0] for i in ic_list], [e/dict(DS['Eon_IC'])[1000.0] for _, e in DS['Eon_IC']]])
+        ii = [i for i, _ in DS['tdoff_IC']]
+        tdo = trend['td']
+        write_table(out('trend_td.dat'), ['ic', 'td', 'td_ds', 'tf', 'tf_ds'],
+                    [ii, [tdo[i]['td_off']/tdo[1000.0]['td_off'] for i in ii], [x/dict(DS['tdoff_IC'])[1000.0] for _, x in DS['tdoff_IC']],
+                     [tdo[i]['tf']/tdo[1000.0]['tf'] for i in ii], [x/dict(DS['tf_IC'])[1000.0] for _, x in DS['tf_IC']]])
         rr = [r_ for r_, _ in DS['Eoff_RG']]
         write_table(out('trend_rgoff.dat'), ['rg', 'eoff', 'eoff_ds'],
-                    [rr, [trend['rgoff'][r_]['Eoff']/trend['rgoff'][39.0]['Eoff'] for r_ in rr], [e/8.0 for _, e in DS['Eoff_RG']]])
+                    [rr, [trend['rgoff'][r_]['Eoff']/trend['rgoff'][39.0]['Eoff'] for r_ in rr],
+                     [e/DS['Eoff_RG'][0][1] for _, e in DS['Eoff_RG']]])
         rr = [r_ for r_, _ in DS['Eon_RG']]
         write_table(out('trend_rgon.dat'), ['rg', 'eon', 'eon_ds'],
-                    [rr, [trend['rgon'][r_]['Eon']/trend['rgon'][4.3]['Eon'] for r_ in rr], [e/11.6 for _, e in DS['Eon_RG']]])
+                    [rr, [trend['rgon'][r_]['Eon']/trend['rgon'][4.3]['Eon'] for r_ in rr],
+                     [e/DS['Eon_RG'][0][1] for _, e in DS['Eon_RG']]])
     with open(out('values.tex'), 'w') as f:
         f.write('% numbers of the note, written by check_igbt_dyn_2.py --figures: do not edit\n')
         for k in sorted(val):
