@@ -48,7 +48,9 @@ test of the datasheets, with the load as an ideal current source:
 Run:  python3 check_igbt_dyn_2.py [folder of igbt_dyn_2.ssc] [--figures DIR] [--quick]
 With --figures the curves and the waveforms of the note are written to DIR as tables. With
 --quick the parts E, F and G are skipped. The output of a run without arguments is kept in
-check_igbt_dyn_2_output.txt (about two minutes).
+check_igbt_dyn_2_output.txt (about two minutes). With a folder, the test file and the library
+are checked only if they are next to it, and the components of the other packages (diode_rr,
+igbt_dyn) are looked for next to it and then in this library.
 
 Integration: the unknowns of a step are the six states of the circuit (current of Ls, vce, vge at
 the chip, junction voltage and stored charge of the diode, tail current); the differential
@@ -132,6 +134,12 @@ def chk_true(label, cond):
         nfail += 1
     print('  %-62s %s' % (label, 'OK' if cond else 'FAIL'))
     return cond
+
+
+def pct(x):
+    """Signed value with one decimal for the tables of the note; no sign on a zero."""
+    s_ = '%+.1f' % x
+    return '0.0' if s_ in ('+0.0', '-0.0') else s_
 
 
 def info(label, text):
@@ -833,6 +841,17 @@ H_TEST = (10e-9, 100e-9, 250e-9)             # the ones that test_igbt_dyn_2.m c
 
 
 # ============================================================================================ main
+def other_package(up, package, name):
+    """Path of a component of another package of the library: next to the folder of igbt_dyn_2.ssc,
+    next to the folder of this script or, for the copy of the script that is kept with the note
+    (documentation/igbt_dyn_2/py), in foundation/semiconductors of the same repository."""
+    for base in (up, os.path.dirname(HERE), os.path.join(HERE, '..', '..', '..', 'foundation', 'semiconductors')):
+        path = os.path.normpath(os.path.join(base, package, name))
+        if os.path.exists(path):
+            return path
+    return os.path.join(up, package, name)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     figdir = None
@@ -843,9 +862,7 @@ def main():
     folder = args[0] if args else HERE
     up = os.path.dirname(os.path.abspath(folder))
     S = read_ssc(os.path.join(folder, 'igbt_dyn_2.ssc'))
-    dpath = os.path.join(up, '+diode_rr', 'diode_rr.ssc')
-    if not os.path.exists(dpath):
-        dpath = os.path.join(os.path.dirname(HERE), '+diode_rr', 'diode_rr.ssc')
+    dpath = other_package(up, '+diode_rr', 'diode_rr.ssc')
     q = Igbt(S)
     d = Diode(read_ssc(dpath), **FWD)
     p = q.p
@@ -918,6 +935,7 @@ def main():
     vsat = q.vce_at(15.0, DS['IC'])
     chk('VCEsat at %g A, 15 V [V]' % DS['IC'], vsat, DS['VCEsat'], 0.05)
     val['vcesat'] = '%.2f' % vsat
+    val['dev.vcesat'] = pct(100*(vsat/DS['VCEsat'] - 1))
     dev_out = 0.0
     for v_ds, i_ds in DS['out']:
         v_m = q.vce_at(15.0, i_ds)
@@ -947,7 +965,7 @@ def main():
     val['isat15'] = '%.0f' % q.ich0(15.0, 100.0)
     val['ileak'] = '%.1f' % (1e3*sum(q.f(-15.0, DS['VCC'], 0.0)[k] for k in (0, 1)))
     # the first version, with the same values of the parameters that the two versions share
-    old_path = os.path.join(up, '+igbt_dyn', 'igbt_dyn.ssc')
+    old_path = other_package(up, '+igbt_dyn', 'igbt_dyn.ssc')
     q1 = None
     if os.path.exists(old_path):
         q1 = IgbtFirst(read_ssc(old_path), **p)
@@ -1039,11 +1057,23 @@ def main():
     chk('Eoff(10 %) [J]', mo['Eoff10'], DS['Eoff10'], 0.05*DS['Eoff10'])
     chk('Eoff [J]', mo['Eoff'], DS['Eoff'], 0.02*DS['Eoff'])
     info('turn-off: peak of vce, dv/dt (10-90 %), di/dt (90-10 %)', '%.0f V, %.2f kV/us, %.2f kA/us' % (mo['Vpk'], mo['dvdt'], mo['didt']))
+    ro = run['off']
+    kp = int(np.argmax(ro['vce']))
+    slope = np.gradient(ro['ic'], ro['t'])
+    info('turn-off: the overshoot is Ls times the largest di/dt', '%.0f V above VCC at %.2f us from the command: Ls*di/dt %.0f V '
+         '(%.2f kA/us), diode %.1f V' % (mo['Vpk'] - DS['VCC'], 1e6*(ro['t'][kp] - 1e-6), -DS['Ls']*slope[kp], -slope[kp]/1e9,
+                                         ro['vD'][kp]))
+    val.update({'off.dV': '%.0f' % (mo['Vpk'] - DS['VCC']), 'off.t_pk': '%.2f' % (1e6*(ro['t'][kp] - 1e-6)),
+                'off.LsdI_pk': '%.0f' % (-DS['Ls']*slope[kp]), 'off.didt_max': '%.2f' % (-slope.min()/1e9),
+                'off.t_vcc': '%.2f' % (1e6*(cross(ro['t'], ro['vce'], DS['VCC'], +1) - 1e-6))})
     chk_true('td(on) %.3f us, below the maximum of the datasheet (%.2f us)' % (mn['td_on'], DS['td_on_max']), mn['td_on'] < DS['td_on_max'])
     chk_true('tr %.3f us, below the maximum of the datasheet (%.2f us)' % (mn['tr'], DS['tr_max']), mn['tr'] < DS['tr_max'])
     chk('Eon(10 %) [J]: low, no conductivity modulation at turn-on', mn['Eon10'], DS['Eon10'], 0.20*DS['Eon10'])
     chk('Eon [J]: low, as above', mn['Eon'], DS['Eon'], 0.20*DS['Eon'])
     info('turn-on: peak of ic, di/dt of the diode (75-25 %)', '%.0f A, %.2f kA/us' % (mn['Ipk'], mn['didt']))
+    rn = run['on']
+    val.update({'on.v_i90': '%.0f' % np.interp(mn['t_i90'], rn['t'], rn['vce']),
+                'on.t_pk': '%.2f' % (1e6*(rn['t'][int(np.argmax(rn['ic']))] - 1e-6))})
     print('   the diode (diode_rr with the set of the module)')
     chk('Irr [A]', mn['Irr'], DS['Irr'], 0.03*DS['Irr'])
     chk('Qrr(10 %) [uC]', mn['Qrr10'], DS['Qrr10'], 0.10*DS['Qrr10'])
@@ -1051,6 +1081,52 @@ def main():
     chk('trr [us]', mn['trr'], DS['trr'], 0.10*DS['trr'])
     chk('Erec(10 %) [J]: high, the diode is not the subject of this check', mn['Erec10'], DS['Erec10'], 0.25*DS['Erec10'])
     chk('Erec [J]: high, as above', mn['Erec'], DS['Erec'], 0.25*DS['Erec'])
+    print('   what sets the times: closed forms of the gate loop against the run')
+    VG = DS['VGE']
+    Rt = DS['RGoff'] + p['Rg']
+    vpl = p['Vth'] + math.sqrt(2*DS['IC']/p['Kp'])                 # gate voltage that carries IC in saturation
+    tau1 = Rt*(p['Cge'] + p['Cgc0'])                               # on state: vge > 0, vgc > 0
+    v90 = (0.9*VG*Rt + VG*p['Rg'])/DS['RGoff']                     # chip voltage with 90 % of VGE at the terminals
+    t_g90 = tau1*math.log(2*VG/(v90 + VG))
+    t_pl = tau1*math.log(2*VG/(vpl + VG))
+    q_m = q.f(vpl, xo[1], 0.0)[3] - q.f(vpl, DS['VCC'], 0.0)[3]    # Miller charge of the rise of vce
+    i_pl = (vpl + VG)/Rt                                           # gate current on the plateau
+    td_est = t_pl + q_m/i_pl - t_g90
+    info('turn-off: gate from %g V to the plateau at %.2f V' % (VG, vpl),
+         'tau = (RG + Rg)*(Cge + Cgc0) = %.1f us: %.2f us after the command' % (1e6*tau1, 1e6*t_pl))
+    info('turn-off: Miller charge from vce = %.2f V to %g V' % (xo[1], DS['VCC']),
+         '%.2f uC; with the gate current of the plateau, %.3f A: %.2f us' % (1e6*q_m, i_pl, 1e6*q_m/i_pl))
+    chk('td(off) = plateau reached + Miller charge/current - 90 % of VGE [us]', 1e6*td_est, mo['td_off'], 0.03*mo['td_off'])
+    q_ds = (DS['td_off']*1e-6 - (t_pl - t_g90))*i_pl
+    info('Miller charge that gives the td(off) of the datasheet', '%.2f uC (plateau of the gate charge curve: about 2.4 uC,'
+         % (1e6*q_ds))
+    info('', 'which would give a td(off) of %.1f us)' % (1e6*(t_pl - t_g90 + 2.4e-6/i_pl)))
+    val['est.td_qg24'] = '%.1f' % (1e6*(t_pl - t_g90 + 2.4e-6/i_pl))
+    val['off.Etail'] = '%.2f' % (mo['Eoff'] - mo['Eoff10'])
+    val['off.t_tail'] = '%.1f' % (1e6*(mo['t_i02'] - mo['t_i10']))
+    c_hv = p['Cge'] + float(cap_gc(p, -DS['VCC']))
+    tau2 = Rt*c_hv                                                 # after the rise of vce: Cge alone, nearly
+    vg_i = lambda x: p['Vth'] + math.sqrt(2*x*DS['IC']/p['Kp'])
+    tf_est = tau2*math.log((vg_i(0.9) + VG)/(vg_i(0.1) + VG))
+    info('turn-off: gate from the plateau of 90 % to that of 10 % of IC', 'tau = (RG + Rg)*Cge = %.2f us: tf about %.2f us (run: %.2f us)'
+         % (1e6*tau2, 1e6*tf_est, mo['tf']))
+    Rn = DS['RGon'] + p['Rg']
+    tau_n, tau_p = Rn*(p['Cgen'] + float(cap_gc(p, -DS['VCC']))), Rn*c_hv
+    v10 = (0.1*VG*Rn - VG*p['Rg'])/DS['RGon']                      # chip voltage with 10 % of VGE at the terminals
+    t_g10 = tau_n*math.log(2*VG/(VG - v10))
+    t_i10 = tau_n*math.log(2.0) + tau_p*math.log(VG/(VG - vg_i(0.1/(1 - p['ftail']))))
+    chk('td(on) from the two time constants of the gate, %.2f us below 0 V and %.2f us above [us]' % (1e6*tau_n, 1e6*tau_p),
+        1e6*(t_i10 - t_g10), mn['td_on'], 0.06*mn['td_on'])
+    kv = int(np.argmin(np.abs(run['off']['vce'] - 0.5*DS['VCC'])))
+    info('turn-off: dv/dt at half of VCC, gate current over the Miller capacitance', '%.2f kV/us (run: %.2f kV/us)'
+         % (i_pl/float(cap_gc(p, vpl - 0.5*DS['VCC']))/1e9, np.gradient(run['off']['vce'], run['off']['t'])[kv]/1e9))
+    val.update({'est.vpl': '%.2f' % vpl, 'est.tau1': '%.1f' % (1e6*tau1), 'est.t_pl': '%.2f' % (1e6*t_pl),
+                'est.t_g90': '%.2f' % (1e6*t_g90), 'est.qm': '%.2f' % (1e6*q_m), 'est.ipl': '%.2f' % i_pl,
+                'est.tm': '%.2f' % (1e6*q_m/i_pl), 'est.td_off': '%.2f' % (1e6*td_est), 'est.qm_ds': '%.1f' % (1e6*q_ds),
+                'est.tau2': '%.1f' % (1e6*tau2), 'est.tf': '%.2f' % (1e6*tf_est), 'est.tau_n': '%.2f' % (1e6*tau_n),
+                'est.tau_p': '%.2f' % (1e6*tau_p), 'est.td_on': '%.2f' % (1e6*(t_i10 - t_g10)),
+                'est.dvdt': '%.2f' % (i_pl/float(cap_gc(p, vpl - 0.5*DS['VCC']))/1e9),
+                'off.dvdt_half': '%.2f' % (np.gradient(run['off']['vce'], run['off']['t'])[kv]/1e9)})
     print('   the delays with the levels of VGE taken on the swing of the gate voltage instead of from 0 V')
     lv_off, lv_on = -DS['VGE'] + 0.9*2*DS['VGE'], -DS['VGE'] + 0.1*2*DS['VGE']
     td_sw = 1e6*(mo['t_i90'] - cross(run['off']['t'], run['off']['vge'], lv_off, -1))
@@ -1074,6 +1150,15 @@ def main():
             1e3*(r['Et'][-1] - r['Eh'][-1] - dW), 0.0, 1e-3)
         info('turn-%s: at the terminals, heat, stored' % kind, '%.5f J, %.5f J, %.3f mJ' % (r['Et'][-1], r['Eh'][-1], 1e3*dW))
         chk_true('turn-%s: dissipated power never negative (minimum %.3g W)' % (kind, r['p'].min()), r['p'].min() >= 0.0)
+        ta, tb = (mo['t_v10'], mo['t_i02']) if kind == 'off' else (mn['t_i10'], mn['t_v02'])
+        ha, hb = np.interp(ta, r['t'], r['Eh']), np.interp(tb, r['t'], r['Eh'])
+        e_def = (mo['Eoff'] if kind == 'off' else mn['Eon'])
+        info('turn-%s: heat before, inside and after the interval of E%s' % (kind, kind),
+             '%.3f J, %.3f J, %.3f J: the heat of the run is %.1f %% more than E%s'
+             % (ha, hb - ha, r['Eh'][-1] - hb, 100*(r['Eh'][-1]/e_def - 1), kind))
+        val.update({kind + '.heat_pre': '%.3f' % ha, kind + '.heat_win': '%.3f' % (hb - ha),
+                    kind + '.heat_post': '%.3f' % (r['Eh'][-1] - hb), kind + '.heat_more': '%.2f' % (r['Eh'][-1] - e_def),
+                    kind + '.heat_more.pc': '%.1f' % (100*(r['Eh'][-1]/e_def - 1))})
         val[kind + '.dqg'] = '%.2f' % (1e6*dqg)
         val[kind + '.heat'] = '%.3f' % r['Eh'][-1]
         val[kind + '.Et'] = '%.3f' % r['Et'][-1]
@@ -1087,9 +1172,11 @@ def main():
     for k in ('t_g10', 't_i10', 't_i90', 't_v10', 't_v02', 't_0', 't_q02'):
         val['on.' + k] = '%.3f' % (1e6*(mn[k] - 1e-6))
     for k in ('td_off', 'tf', 'Eoff10', 'Eoff'):              # model against datasheet, per cent
-        val['dev.' + k] = '%+.1f' % (100*(mo[k]/DS[k] - 1))
+        val['dev.' + k] = pct(100*(mo[k]/DS[k] - 1))
+    val.update({'on.Esum': '%.1f' % (mn['Eon'] + mn['Erec']), 'ds.Esum': '%.1f' % (DS['Eon'] + DS['Erec']),
+                'dev.Esum': pct(100*((mn['Eon'] + mn['Erec'])/(DS['Eon'] + DS['Erec']) - 1))})
     for k in ('Eon10', 'Eon', 'Irr', 'Qrr10', 'Qrr', 'trr', 'Erec10', 'Erec'):
-        val['dev.' + k] = '%+.1f' % (100*(mn[k]/DS[k] - 1))
+        val['dev.' + k] = pct(100*(mn[k]/DS[k] - 1))
     val['off.ic0'], val['off.vce0'], val['off.itl0'] = '%.0f' % xo[0], '%.3f' % xo[1], '%.1f' % xo[5]
     val['on.ic0'], val['on.vce0'], val['on.vD0'] = '%.2f' % (1e3*xn[0]), '%.1f' % xn[1], '%.3f' % ref['on']['vD0']
     if q1 is None:
@@ -1213,6 +1300,17 @@ def main():
     for h in sorted(be['on']):
         for k in ON_KEYS:
             val['be%d.on.%s' % (round(h*1e9), k)] = '%.4g' % be['on'][h][k]
+    for h in sorted(be['off']):                  # differences from the reference, per cent
+        for k in ('td_off', 'tf', 'Eoff', 'Vpk'):
+            val['be%d.off.%s.dev' % (round(h*1e9), k)] = pct(100*(be['off'][h][k]/mo[k] - 1))
+            if h in bev:
+                val['bev%d.off.%s.dev' % (round(h*1e9), k)] = pct(100*(bev[h][k]/mo[k] - 1))
+        if h in bev:
+            val['bev%d.off.td_ratio' % round(h*1e9)] = '%.0f' % (abs(bev[h]['td_off'] - mo['td_off'])
+                                                                  / abs(be['off'][h]['td_off'] - mo['td_off']))
+    for h in sorted(be['on']):
+        for k in ('td_on', 'tr', 'Eon', 'Irr', 'Qrr', 'Erec'):
+            val['be%d.on.%s.dev' % (round(h*1e9), k)] = pct(100*(be['on'][h][k]/mn[k] - 1))
 
     # ------------------------------------------------------------------------------------------ G
     trend = {}
@@ -1401,9 +1499,12 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1=N
     r = run['off']
     t = r['t'] - 1e-6
     m = (t >= -0.5e-6) & (t <= 14e-6)
-    cols = [r[k][m] for k in ('vce', 'ic', 'vgi', 'ig')]
+    names = ('vce', 'ic', 'vgi', 'vge', 'ig', 'itl')
+    cols = [r[k][m] for k in names]
     k = thin(cols, 5e-4)
-    write_table(out('off_whole.dat'), ['t', 'vce', 'ic', 'vgi', 'ig'], [1e6*t[m][k]] + [c[k] for c in cols])
+    write_table(out('off_whole.dat'), ['t'] + list(names), [1e6*t[m][k]] + [c[k] for c in cols])
+    tm = np.arange(-0.5e-6, 14e-6 + 1e-12, 0.75e-6)          # coarse table for the marks
+    write_table(out('off_whole_marks.dat'), ['t'] + list(names), [1e6*tm] + [np.interp(tm, t, r[k_]) for k_ in names])
     # backward Euler, every sample
     for (kind, h, form), r in sorted(berun.items()):
         if kind == 'off' and h in (100e-9, 250e-9):

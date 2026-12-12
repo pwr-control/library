@@ -1,0 +1,258 @@
+check_igbt_dyn_2: igbt_dyn_2.ssc
+A. structure of igbt_dyn_2.ssc
+  name of the block: IGBT (switching dynamics) 2                 OK
+  ports: G left, C top, E bottom, M right with 7 values          OK
+  20 parameters, each with its unit                              OK
+  variables ig, ic, itl, vge, vce; in the log only: qg, qc       OK
+  continuous laws only: no if, no events, no modes, no loops     OK
+  the laws use sums, products, powers and sqrt only (no max, min, abs, sign) OK
+  one equation with der for each state: qg, qc, itl              OK
+  6 assertions on the parameters, 8 equations                    OK
+  the equations of the file hold for what this script integrates got 1.580018e-15, expected            0 (+- 1e-12)  OK
+B. conduction (Vth = 7.49 V, Kp = 159 A/V^2, Vk = 1.7 V, ftail = 0.073, dsm = 0.1 V)
+  current at vce = 0, any vge, any tail current left [A]         got            0, expected            0 (+- 0)  OK
+  the conduction current has the sign of vce at any vge and tail current OK
+  dissipated power vce*(icnd + ilk) >= 0 everywhere              OK
+  static curve: with the tail settled icnd = ich0, worst relative difference got 1.492498e-16, expected            0 (+- 1e-12)  OK
+  the static curve increases with vce and with vge               OK
+  saturation at vge = 9 V, vce = 100 V: Kp/2*vov^2 [A]           got     181.6652, expected     181.2679 (+- 0.906)  OK
+  saturation at vge = 11 V, vce = 100 V: Kp/2*vov^2 [A]          got     979.8454, expected     979.4479 (+- 4.9)  OK
+  saturation at vge = 15 V, vce = 100 V: Kp/2*vov^2 [A]          got     4484.205, expected     4483.808 (+- 22.4)  OK
+  linear region at vge = 15 V, vce = Vk + 1 V: Kp*vd*(vov - vd/2) [A] got     1115.703, expected      1114.59 (+- 5.57)  OK
+  channel current below the threshold, vge = 0, vce = 3600 V [A] got 8.856147e-06, expected            0 (+- 0.0001)  OK
+  off state at 3600 V, vge = -15 V                               3.68 mA (Goff = 1e-06 S)
+  avalanche current at Vbr + 100 V: 100 V/Rbr [A]                got     200.0049, expected          200 (+- 1)  OK
+  avalanche current at the rated voltage 6500 V [A]              got 0.0009285704, expected            0 (+- 0.001)  OK
+   datasheet, output characteristic at VGE = 15 V and transfer characteristic at VCE = VGE (25 degC)
+  VCEsat at 1000 A, 15 V [V]                                     got     2.588841, expected          2.6 (+- 0.05)  OK
+  vce at 215 A, 15 V [V]                                         model 1.870, datasheet 1.50: the knee of the model is sharp
+  vce at 510 A, 15 V [V]                                         got     2.135778, expected            2 (+- 0.15)  OK
+  vce at 1000 A, 15 V [V]                                        got     2.588841, expected          2.6 (+- 0.15)  OK
+  vce at 1376 A, 15 V [V]                                        got     2.957063, expected            3 (+- 0.15)  OK
+  vce at 1968 A, 15 V [V]                                        got     3.584613, expected         3.55 (+- 0.15)  OK
+  ic at vge = vce = 10 V [A]                                     got     501.2554, expected          476 (+- 28.6)  OK
+  ic at vge = vce = 10.5 V [A]                                   got     720.6754, expected          705 (+- 42.3)  OK
+  ic at vge = vce = 11.05 V [A]                                  got     1007.949, expected          993 (+- 59.6)  OK
+  ic at vge = vce = 11.5 V [A]                                   got     1278.765, expected         1255 (+- 75.3)  OK
+  ic at vge = vce = 12.45 V [A]                                  got     1956.225, expected         1983 (+- 119)  OK
+  square law through the points of the transfer characteristic   Kp 170 A/V^2, Vth 7.63 V (the block: 159 A/V^2, 7.49 V)
+  gate voltage of the plateau at 1000 A, Vth + sqrt(2*IC/Kp)     11.04 V with the block, 11.06 V with that fit
+  igbt_dyn (first version), same Kp and Vth: current at vce = 0, 15 V [A] got     59.11091, expected      59.7045 (+- 1)  OK
+  igbt_dyn: vce at 1000 A, 15 V                                  0.888 V (datasheet 2.60 V): no knee voltage
+  igbt_dyn: at vce = -1 V with a tail current of 73 A left       75.4 A from C to E, against the voltage: the block gives 75 W (igbt_dyn_2: -1.0 A, with the voltage)
+C. charges (Cge = 140 nF, Cgen = 313 nF, Cgc0 = 160 nF, Vjc = 0.111 V, mc = 0.61, Cce0 = 59 nF, Vjo = 0.1 V, mo = 0.52)
+  dqge/dvge against Cge above 0 V, Cgen below: worst relative difference got 6.646943e-08, expected            0 (+- 1e-05)  OK
+  dqgc/dvgc against Cgc0 above 0 V, Cgc0*(1 - vgc/Vjc)^-mc below got 1.500946e-06, expected            0 (+- 1e-05)  OK
+  dqce/dvce against Cce0*(1 + vce/Vjo)^-mo above 0 V, Cce0 below got 1.237761e-06, expected            0 (+- 1e-05)  OK
+  incremental capacitance G-E at +15 V [nF]                      got     140.0019, expected          140 (+- 0.01)  OK
+  incremental capacitance G-E at -15 V [nF]                      got     312.9981, expected          313 (+- 0.01)  OK
+  Miller capacitance at vgc = +10 V [nF]                         got          160, expected          160 (+- 0.001)  OK
+  Miller capacitance at vgc = -3600 V [nF]                       got    0.2834095, expected    0.2834094 (+- 1e-06)  OK
+  capacitance matrix of (qg, qc) positive definite everywhere: smallest eigenvalue 0.361 nF OK
+   datasheet, small-signal capacitances at VGE = 0 (25 degC)
+  Cce at vce = 10 V against Coes - Cres [nF]                     got     5.354367, expected          5.4 (+- 0.2)  OK
+  Cce at vce = 50 V against Coes - Cres [nF]                     got     2.327806, expected         2.35 (+- 0.1)  OK
+  Cge + Cgc at vce = 10 V against Cies [nF]                      got     150.2093, expected          152 (+- 5)  OK
+  Miller capacitance at vce = 10 V                               10.2 nF, datasheet Cres 0.8 nF: an effective law, fitted on the turn-off
+   the curves of the datasheet graph against the model [nF]: datasheet / model
+     vce [V]      Cies             Coes             Cres
+         2     156.0 /  166.6   17.10 / 38.75   2.300 / 26.61
+         5     153.6 /  155.5    9.10 / 23.13   1.180 / 15.49
+        10     152.0 /  150.2    6.20 / 15.56   0.800 / 10.21
+        20     151.2 /  146.7    4.34 / 10.45   0.556 /  6.71
+        50     148.9 /  143.8    2.70 /  6.17   0.350 /  3.84
+D. double pulse test at the datasheet point: 3600 V, 1000 A, 150 nH, +-15 V, RG(off) 39 Ohm, RG(on) 4.3 Ohm
+  turn-off: reference with 2 ns against 4 ns, worst relative difference got 2.280144e-05, expected            0 (+- 0.0002)  OK
+  turn-on: reference with 2 ns against 4 ns, worst relative difference got 2.090285e-05, expected            0 (+- 0.0002)  OK
+  start of the turn-off (steady state)                           ic 1000 A, vce 2.58884 V, tail state 72.5437 A
+  start of the turn-on (steady state)                            ic 0.00367911 A, vce 3602.39 V, diode 999.996 A, 2.39401 V
+   model against datasheet (25 degC, definitions of the header)
+  td(off) [us]                                                   got     7.491797, expected          7.4 (+- 0.222)  OK
+  tf [us]                                                        got    0.5598386, expected          0.5 (+- 0.075)  OK
+  Eoff(10 %) [J]                                                 got     5.323834, expected          5.5 (+- 0.275)  OK
+  Eoff [J]                                                       got     5.878541, expected          5.9 (+- 0.118)  OK
+  turn-off: peak of vce, dv/dt (10-90 %), di/dt (90-10 %)        3873 V, 1.29 kV/us, 1.43 kA/us
+  turn-off: the overshoot is Ls times the largest di/dt          273 V above VCC at 8.00 us from the command: Ls*di/dt 272 V (1.81 kA/us), diode 1.8 V
+  td(on) 0.850 us, below the maximum of the datasheet (1.20 us)  OK
+  tr 0.401 us, below the maximum of the datasheet (0.70 us)      OK
+  Eon(10 %) [J]: low, no conductivity modulation at turn-on      got     8.953426, expected         10.5 (+- 2.1)  OK
+  Eon [J]: low, as above                                         got     9.134843, expected           11 (+- 2.2)  OK
+  turn-on: peak of ic, di/dt of the diode (75-25 %)              2142 A, 2.11 kA/us
+   the diode (diode_rr with the set of the module)
+  Irr [A]                                                        got     1141.627, expected         1130 (+- 33.9)  OK
+  Qrr(10 %) [uC]                                                 got     2007.151, expected         2200 (+- 220)  OK
+  Qrr [uC]                                                       got     2153.196, expected         2250 (+- 225)  OK
+  trr [us]                                                       got     2.941859, expected          2.7 (+- 0.27)  OK
+  Erec(10 %) [J]: high, the diode is not the subject of this check got     3.837998, expected          3.4 (+- 0.85)  OK
+  Erec [J]: high, as above                                       got     4.363722, expected          3.6 (+- 0.9)  OK
+   what sets the times: closed forms of the gate loop against the run
+  turn-off: gate from 15 V to the plateau at 11.04 V             tau = (RG + Rg)*(Cge + Cgc0) = 12.0 us: 1.70 us after the command
+  turn-off: Miller charge from vce = 2.59 V to 3600 V            3.92 uC; with the gate current of the plateau, 0.651 A: 6.02 us
+  td(off) = plateau reached + Miller charge/current - 90 % of VGE [us] got     7.409579, expected     7.491797 (+- 0.225)  OK
+  Miller charge that gives the td(off) of the datasheet          3.91 uC (plateau of the gate charge curve: about 2.4 uC,
+                                                                 which would give a td(off) of 5.1 us)
+  turn-off: gate from the plateau of 90 % to that of 10 % of IC  tau = (RG + Rg)*Cge = 5.61 us: tf about 0.51 us (run: 0.56 us)
+  td(on) from the two time constants of the gate, 1.66 us below 0 V and 0.74 us above [us] got    0.8119167, expected    0.8502637 (+- 0.051)  OK
+  turn-off: dv/dt at half of VCC, gate current over the Miller capacitance 1.50 kV/us (run: 1.50 kV/us)
+   the delays with the levels of VGE taken on the swing of the gate voltage instead of from 0 V
+  td(off) from 12 V (90 % of the swing) instead of 13.5 V        6.76 us instead of 7.49 us (-10 %)
+  td(on) from -12 V (10 % of the swing) instead of 1.5 V         1.83 us instead of 0.85 us (+115 %)
+   charge and energy over the 22 us of the run
+  turn-off: integral of the gate current less the change of qg [uC] got -4.889582e-11, expected            0 (+- 1e-06)  OK
+  turn-off: change of the gate charge                            -9.27662 uC
+  turn-off: energy at the terminals less heat less stored energy [mJ] got -1.413066e-08, expected            0 (+- 0.001)  OK
+  turn-off: at the terminals, heat, stored                       6.29886 J, 6.29401 J, 4.850 mJ
+  turn-off: dissipated power never negative (minimum 2.59e+03 W) OK
+  turn-off: heat before, inside and after the interval of Eoff   0.197 J, 5.874 J, 0.223 J: the heat of the run is 7.1 % more than Eoff
+  turn-on: integral of the gate current less the change of qg [uC] got 9.307198e-12, expected            0 (+- 1e-06)  OK
+  turn-on: change of the gate charge                             11.35562 uC
+  turn-on: energy at the terminals less heat less stored energy [mJ] got -4.436408e-08, expected            0 (+- 0.001)  OK
+  turn-on: at the terminals, heat, stored                        9.22733 J, 9.23221 J, -4.877 mJ
+  turn-on: dissipated power never negative (minimum 13.3 W)      OK
+  turn-on: heat before, inside and after the interval of Eon     0.020 J, 9.139 J, 0.073 J: the heat of the run is 1.1 % more than Eon
+   the first version igbt_dyn in the same test, against igbt_dyn_2 with Vk = 0 and Cgen = Cge (step 4 ns)
+  turn-off: worst relative difference of the values (td_off)     got  0.001581207, expected            0 (+- 0.005)  OK
+     igbt_dyn, turn-off                                          td_off 7.9102  tf 0.55988  Eoff10 5.3238  Eoff 5.8789  Vpk 3873.4  Eheat 6.2881
+     igbt_dyn_2 with Vk = 0, Cgen = Cge                          td_off 7.8977  tf 0.55984  Eoff10 5.3238  Eoff 5.8786  Vpk 3873.4  Eheat 6.288
+  turn-on: worst relative difference of the values (Eheat)       got 7.234489e-05, expected            0 (+- 0.005)  OK
+     igbt_dyn, turn-on                                           td_on 0.75497  tr 0.40126  Eon10 8.9534  Eon 9.1348  Ipk 2141.7  Irr 1141.7
+     igbt_dyn_2 with Vk = 0, Cgen = Cge                          td_on 0.75496  tr 0.40127  Eon10 8.9534  Eon 9.1348  Ipk 2141.7  Irr 1141.7
+E. gate charge test: 0.5 A into the gate from -15 V, 3600 V, 1000 A; diode without stored charge
+  charge from -15 V to 0 V [uC]                                  got     4.690617, expected          4.7 (+- 0.141)  OK
+  voltage of the plateau, vce from 90 % to 10 % [V]: Vth + sqrt(2*IC/Kp) = 11.04 V got     11.11617, expected         10.9 (+- 0.5)  OK
+  length of the plateau                                          model 3.78 uC, datasheet about 2.4 uC: the Miller law is the effective one
+  total charge from -15 V to +15 V                               model 11.36 uC, datasheet 9.9 uC (+15 %)
+  the same from the charge law, qg(15 V, VCEsat) - qg(-15 V, VCC) [uC] got     11.35594, expected     11.35634 (+- 0.02)  OK
+     vge at 5.50 uC                                              model   5.71 V, datasheet  6.05 V
+     vge at 5.75 uC                                              model   7.49 V, datasheet  8.25 V
+     vge at 6.00 uC                                              model   9.05 V, datasheet  9.35 V
+     vge at 6.50 uC                                              model  11.19 V, datasheet 10.40 V
+     vge at 7.00 uC                                              model  11.12 V, datasheet 10.55 V
+     vge at 8.00 uC                                              model  11.08 V, datasheet 11.10 V
+     vge at 8.70 uC                                              model  11.06 V, datasheet 11.40 V
+     vge at 9.20 uC                                              model  11.06 V, datasheet 12.70 V
+     vge at 9.90 uC                                              model  11.16 V, datasheet 15.00 V
+     vge at 11.35 uC                                             model  14.98 V, datasheet 20.00 V
+F. fixed step, backward Euler (the Simscape local solver): charges as states, and C(v)*dv/dt
+   turn-off, charges as states:  td(off) us, tf us, Eoff(10 %) J, Eoff J, peak V, heat J
+        10 ns    7.4896   0.56458    5.3218    5.8771    3870.6    6.2916
+       100 ns    7.4706   0.60917    5.3035    5.8527      3846    6.2697
+       250 ns    7.4495   0.67605     5.289     5.829    3810.5    6.2502
+       500 ns    7.2094   0.87133    5.1037    5.6528    3751.4    6.0816
+      1000 ns    6.7211    1.6544    5.2574    5.7088      3687    6.1509
+     reference   7.4918   0.55984    5.3238    5.8785    3873.4     6.294
+  10 ns: td(off) [us]                                            got     7.489553, expected     7.491797 (+- 0.00749)  OK
+  10 ns: tf [us]                                                 got    0.5645798, expected    0.5598386 (+- 0.0112)  OK
+  10 ns: Eoff [J]                                                got     5.877143, expected     5.878541 (+- 0.0118)  OK
+  10 ns: integral of ig less the change of qg [uC]               got -5.047131e-11, expected            0 (+- 1e-08)  OK
+  100 ns: td(off) [us]                                           got     7.470576, expected     7.491797 (+- 0.0375)  OK
+  100 ns: tf [us]                                                got    0.6091668, expected    0.5598386 (+- 0.056)  OK
+  100 ns: Eoff [J]                                               got     5.852705, expected     5.878541 (+- 0.0353)  OK
+  100 ns: integral of ig less the change of qg [uC]              got -2.809608e-11, expected            0 (+- 1e-08)  OK
+  250 ns: td(off) [us]                                           got     7.449491, expected     7.491797 (+- 0.0749)  OK
+  250 ns: tf [us]                                                got    0.6760466, expected    0.5598386 (+- 0.14)  OK
+  250 ns: Eoff [J]                                               got     5.829008, expected     5.878541 (+- 0.0705)  OK
+  250 ns: integral of ig less the change of qg [uC]              got -1.44165e-12, expected            0 (+- 1e-08)  OK
+  500 ns: td(off) [us]                                           got     7.209351, expected     7.491797 (+- 0.375)  OK
+  500 ns: tf [us]                                                got    0.8713338, expected    0.5598386 (+- 0.336)  OK
+  500 ns: Eoff [J]                                               got     5.652836, expected     5.878541 (+- 0.294)  OK
+  500 ns: integral of ig less the change of qg [uC]              got -6.910095e-12, expected            0 (+- 1e-08)  OK
+  1000 ns: td(off) [us]                                          got     6.721085, expected     7.491797 (+- 0.899)  OK
+  1000 ns: tf [us]                                               got     1.654444, expected    0.5598386 (+- 1.12)  OK
+  1000 ns: Eoff [J]                                              got     5.708776, expected     5.878541 (+- 0.294)  OK
+  1000 ns: integral of ig less the change of qg [uC]             got -2.302236e-12, expected            0 (+- 1e-08)  OK
+   turn-on, charges as states:  td(on) us, tr us, Eon(10 %) J, Eon J, peak A, Irr A, Qrr(10 %) uC, Qrr uC, trr us,
+                                Erec(10 %) J, Erec J, heat J
+        10 ns   0.8539  0.40399   8.9621   9.1434   2118.3   1118.3   2010.5   2156.9   2.9398   3.8513   4.3782    9.241
+       100 ns   0.8848  0.42889   9.0316   9.2137   2043.8   1043.8     1997     2147   3.1012   3.8133   4.3531   9.3154
+       250 ns  0.92594  0.47496   9.0942   9.2788   1975.7   975.67     1967   2122.8   3.2732   3.7746   4.3353   9.3982
+       500 ns  0.98057  0.58021   9.0707   9.2683   1820.7   820.69     1942     2107   3.7161   3.8434   4.4372   9.3613
+     reference 0.85026  0.40127   8.9534   9.1348   2141.6   1141.6   2007.2   2153.2   2.9419    3.838   4.3637   9.2322
+  10 ns: td(on) [us]                                             got    0.8538985, expected    0.8502637 (+- 0.00425)  OK
+  10 ns: Eon [J]                                                 got     9.143393, expected     9.134843 (+- 0.0183)  OK
+  10 ns: Irr [A]                                                 got     1118.312, expected     1141.627 (+- 28.5)  OK
+  10 ns: integral of ig less the change of qg [uC]               got -1.158741e-11, expected            0 (+- 1e-08)  OK
+  100 ns: td(on) [us]                                            got    0.8848017, expected    0.8502637 (+- 0.0425)  OK
+  100 ns: Eon [J]                                                got     9.213684, expected     9.134843 (+- 0.0913)  OK
+  100 ns: Irr [A]                                                got     1043.764, expected     1141.627 (+- 114)  OK
+  100 ns: integral of ig less the change of qg [uC]              got 6.569588e-12, expected            0 (+- 1e-08)  OK
+  250 ns: td(on) [us]                                            got    0.9259443, expected    0.8502637 (+- 0.085)  OK
+  250 ns: Eon [J]                                                got     9.278762, expected     9.134843 (+- 0.183)  OK
+  250 ns: Irr [A]                                                got     975.6676, expected     1141.627 (+- 183)  OK
+  250 ns: integral of ig less the change of qg [uC]              got 6.318866e-13, expected            0 (+- 1e-08)  OK
+  500 ns: td(on) [us]                                            got    0.9805659, expected    0.8502637 (+- 0.17)  OK
+  500 ns: Eon [J]                                                got     9.268348, expected     9.134843 (+- 0.365)  OK
+  500 ns: Irr [A]                                                got     820.6925, expected     1141.627 (+- 342)  OK
+  500 ns: integral of ig less the change of qg [uC]              got -1.045239e-12, expected            0 (+- 1e-08)  OK
+   turn-off with the capacitances as C(v)*dv/dt:  td(off) us, tf us, Eoff(10 %) J, Eoff J, peak V, heat J, charge error uC
+        10 ns    7.4575   0.56449    5.3115    5.8668    3870.6      6.28    0.0194
+       100 ns    7.1058   0.61793    5.1977    5.7454    3848.7    6.1505      0.22
+       250 ns    6.7318   0.66632    5.0382    5.5878    3818.7    5.9809     0.428
+       500 ns    5.7389    1.0029    4.6582    5.1815    3766.8    5.5511     0.897
+  100 ns: error of td(off) 0.021 us with the charges, 0.386 us with C(v)*dv/dt OK
+  100 ns: C(v)*dv/dt loses 0.22 uC of the 9.28 uC of the gate    OK
+  250 ns: error of td(off) 0.042 us with the charges, 0.760 us with C(v)*dv/dt OK
+  250 ns: C(v)*dv/dt loses 0.43 uC of the 9.28 uC of the gate    OK
+G. trends away from the datasheet point (model at 25 degC, curves of the datasheet at 125 and 150 degC:
+   ratios to the value at the datasheet point)
+     IC [A]     Eoff J  ratio  datasheet     Eon J  ratio  datasheet
+        500      2.820   0.48   0.55         3.388   0.37   0.50
+       1000      5.880   1.00   1.00         9.135   1.00   1.00
+       1500      9.095   1.55   1.45        18.102   1.98   1.65
+       2000     12.439   2.12   1.89        31.911   3.49   2.45
+  Eoff at 500 A over Eoff at 1000 A                              got    0.4795282, expected    0.5533333 (+- 0.083)  OK
+  Eoff at 1500 A over Eoff at 1000 A                             got     1.546763, expected     1.446667 (+- 0.217)  OK
+  Eoff at 2000 A over Eoff at 1000 A                             got     2.115467, expected     1.893333 (+- 0.284)  OK
+  Eon at 2000 A over Eon at 1000 A                               model 3.49, datasheet 2.45: too steep (limit of the model)
+     IC [A]   td(off) us  ratio  datasheet     tf us  ratio  datasheet
+        100      8.779   1.17   1.57         0.215   0.38   1.53
+       1000      7.492   1.00   1.00         0.560   1.00   1.00
+       2000      6.622   0.88   0.87         0.755   1.35   0.89
+  td(off) falls with the current, as in the datasheet            OK
+  tf at 100 A                                                    model 0.21 us (0.38 of the value at 1000 A), datasheet 1.53 of it: opposite trend (limit of the model)
+     RG(off) [Ohm]  Eoff J  ratio  datasheet   td(off) us
+         39         5.880   1.00   1.00        7.492
+         50         7.226   1.23   1.05        9.445
+         60         8.448   1.44   1.11       11.219
+         70         9.668   1.64   1.21       12.992
+         78        10.644   1.81   1.29       14.409
+  Eoff at 78 Ohm over Eoff at 39 Ohm                             model 1.81, datasheet 1.29: too steep (limit of the model)
+     RG(on) [Ohm]   Eon J   ratio  datasheet
+        4.3         9.135   1.00   1.00
+          6        11.235   1.23   1.13
+          8        13.412   1.47   1.41
+        8.6        14.022   1.53   1.52
+  Eon at 6 Ohm over Eon at 4.3 Ohm                               got     1.229883, expected      1.12931 (+- 0.113)  OK
+  Eon at 8 Ohm over Eon at 4.3 Ohm                               got     1.468276, expected     1.409483 (+- 0.141)  OK
+  Eon at 8.6 Ohm over Eon at 4.3 Ohm                             got      1.53499, expected     1.521552 (+- 0.152)  OK
+H. reference values for test_igbt_dyn_2.m (us, J, V, A, uC): variable step, and backward Euler
+    ref.off.var = struct('td_off', 7.4918, 'tf', 0.559839, 'Eoff10', 5.32383, 'Eoff', 5.87854, 'Vpk', 3873.39, ...
+        'Eheat', 6.29401, 'dqg', -9.27662, 'ic0', 1000, 'vce0', 2.58884, 'itl0', 72.5437);
+    ref.off.be10 = struct('td_off', 7.48955, 'tf', 0.56458, 'Eoff10', 5.32184, 'Eoff', 5.87714, 'Vpk', 3870.57, ...
+        'Eheat', 6.29157, 'dqg', -9.27703);
+    ref.off.be100 = struct('td_off', 7.47058, 'tf', 0.609167, 'Eoff10', 5.30345, 'Eoff', 5.85271, 'Vpk', 3845.99, ...
+        'Eheat', 6.26974, 'dqg', -9.28072);
+    ref.off.be250 = struct('td_off', 7.44949, 'tf', 0.676047, 'Eoff10', 5.28903, 'Eoff', 5.82901, 'Vpk', 3810.45, ...
+        'Eheat', 6.25023, 'dqg', -9.28695);
+    ref.on.var = struct('td_on', 0.850264, 'tr', 0.401271, 'Eon10', 8.95343, 'Eon', 9.13484, 'Ipk', 2141.63, ...
+        'Irr', 1141.63, 'Qrr10', 2007.15, 'Qrr', 2153.2, 'trr', 2.94186, 'Erec10', 3.838, 'Erec', 4.36372, ...
+        'Eheat', 9.23221, 'dqg', 11.3556, 'ic0', 0.00367911, 'vce0', 3602.39, 'vD0', 2.39401);
+    ref.on.be10 = struct('td_on', 0.853899, 'tr', 0.403992, 'Eon10', 8.96207, 'Eon', 9.14339, 'Ipk', 2118.31, ...
+        'Irr', 1118.31, 'Qrr10', 2010.5, 'Qrr', 2156.89, 'trr', 2.93983, 'Erec10', 3.85127, 'Erec', 4.37825, ...
+        'Eheat', 9.24103, 'dqg', 11.3556);
+    ref.on.be100 = struct('td_on', 0.884802, 'tr', 0.428892, 'Eon10', 9.03157, 'Eon', 9.21368, 'Ipk', 2043.76, ...
+        'Irr', 1043.76, 'Qrr10', 1997.03, 'Qrr', 2146.98, 'trr', 3.10119, 'Erec10', 3.81328, 'Erec', 4.35313, ...
+        'Eheat', 9.31544, 'dqg', 11.3554);
+    ref.on.be250 = struct('td_on', 0.925944, 'tr', 0.47496, 'Eon10', 9.0942, 'Eon', 9.27876, 'Ipk', 1975.67, ...
+        'Irr', 975.668, 'Qrr10', 1967.05, 'Qrr', 2122.76, 'trr', 3.27322, 'Erec10', 3.77465, 'Erec', 4.33529, ...
+        'Eheat', 9.39816, 'dqg', 11.3551);
+  test_igbt_dyn_2.m has these 8 statements                       OK
+I. the library igbt_dyn_2_lib.slx (written by ssc_build) against igbt_dyn_2.ssc
+  the library can be read: ../igbt_dyn_2_lib.slx                 OK
+  one block for each component: igbt_dyn_2                       OK
+  igbt_dyn_2.igbt_dyn_2: block in the library                    OK
+  name of the block; ports: 2 left or top, 2 right or bottom     OK
+  20 parameters with defaults and units, 5 variables with a target, 2 observed OK
+  description of the block: the header of the file (5621 characters) OK
+126 checks, 0 failed
+ALL CHECKS PASSED

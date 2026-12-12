@@ -1,4 +1,4 @@
-function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl)
+function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl, vs)
 %TEST_IGBT_DYN_2  Simscape check of igbt_dyn_2.igbt_dyn_2 against check_igbt_dyn_2.py.
 %
 %   nfail = igbt_dyn_2.test_igbt_dyn_2        (library/foundation/semiconductors on the path, any folder)
@@ -13,6 +13,10 @@ function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl)
 %                                     empty or 0 for the variable step)
 %   nfail = igbt_dyn_2.test_igbt_dyn_2([], h, lib, nl)  nl nonlinear iterations instead of 5; 0 for
 %                                     iterations to convergence (fixed cost off)
+%   nfail = igbt_dyn_2.test_igbt_dyn_2([], [], lib, [], vs)  variable step with other settings, to see
+%                                     what they cost: vs = {relative tolerance, maximum step} as text,
+%                                     for instance {'1e-4', 'auto'}; default {'1e-6', '2e-9'}. The
+%                                     reference values are the same, so some checks may fail
 %   [nfail, res] = igbt_dyn_2.test_igbt_dyn_2(...) also returns what was read from the log of each
 %                                     case, for a plot or a closer look: res.off_low.t, .vce, .ic,
 %                                     .vge (at the terminals), .vgi (at the chip), .ig, .itl, .qg,
@@ -60,6 +64,9 @@ function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl)
 %   step. Do not go beyond 250 ns with a fixed cost: at 500 ns the turn-on does not converge in 5
 %   iterations and the run diverges.
 
+    if nargin < 5 || isempty(vs)
+        vs = {'1e-6', '2e-9'};        % variable step: relative tolerance, maximum step [s]
+    end
     if nargin < 4 || isempty(nl)
         nl = 5;
     end
@@ -109,7 +116,11 @@ function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl)
         end
     else
         tag = 'var';
-        fprintf('\ntest_igbt_dyn_2: daessc, RelTol 1e-6, maximum step 2 ns (MATLAB %s)\n', version);
+        if strcmp(vs{2}, 'auto')
+            fprintf('\ntest_igbt_dyn_2: daessc, RelTol %s, step left to the solver (MATLAB %s)\n', vs{1}, version);
+        else
+            fprintf('\ntest_igbt_dyn_2: daessc, RelTol %s, maximum step %s s (MATLAB %s)\n', vs{1}, vs{2}, version);
+        end
     end
     libs = {'igbt_dyn_2_lib', 'diode_rr_lib'};
     if lib
@@ -130,6 +141,7 @@ function [nfail, res] = test_igbt_dyn_2(tol, h, lib, nl)
 
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, 'Tend', 22e-6, ...
                   'RGoff', 39, 'RGon', 4.3, 'h', h, 'nl', nl, 'lib', lib);
+    base.vs = vs;
     nfail = 0;
     res = struct();
     cases = {'off', 'low'; 'on', 'low'; 'off', 'high'; 'on', 'high'};
@@ -310,7 +322,7 @@ function r = run_dpt(c)
         set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'SolverType', 'Fixed-step', ...
             'Solver', 'FixedStepDiscrete', 'FixedStep', num2str(c.h, 17));
     else
-        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'daessc', 'RelTol', '1e-6', 'MaxStep', '2e-9');
+        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'daessc', 'RelTol', c.vs{1}, 'MaxStep', c.vs{2});
     end
     set_param(mdl, 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off');
     set_param(mdl, 'MinStepSizeMsg', 'error', 'MaxConsecutiveMinStep', '20');
