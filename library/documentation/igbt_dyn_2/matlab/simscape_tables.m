@@ -4,25 +4,30 @@ function simscape_tables(outdir)
 %   simscape_tables           writes to ../figures (seen from this file)
 %   simscape_tables(outdir)   writes to outdir
 %
-%   Runs igbt_dyn_2.test_igbt_dyn_2 (library/foundation/semiconductors on the MATLAB path) three times:
-%   with the variable step, and with the local solver at 100 ns and 250 ns (backward Euler, fixed cost,
-%   5 iterations). Then, for the section of the note on the solver settings, three more times at
-%   100 ns, with 3 and with 10 iterations and with iterations to convergence (fixed cost off), and
-%   twice with the variable step and looser settings: relative tolerance 1e-4 and 1e-3, step left to
-%   the solver. Some of these runs are expected to fail checks of the test, which compares with
-%   the reference values: the note quotes by how much they differ. Writes
+%   Runs igbt_dyn_2.test_igbt_dyn_2 (library/foundation/semiconductors on the MATLAB path, with the
+%   built libraries igbt_dyn_2_lib.slx and diode_rr_lib.slx) twelve times:
+%     var, be100, be250   variable step; local solver at 100 ns and 250 ns (backward Euler, fixed
+%                         cost, 5 iterations): the three runs of the comparison with the check script
+%     be100nl3, be100nl10, be100nl0   100 ns with 3 and with 10 iterations and with iterations to
+%                         convergence (fixed cost off), for the section on the solver settings
+%     vartol4, vartol3    variable step with looser settings: relative tolerance 1e-4 and 1e-3, step
+%                         left to the solver
+%     be10, be250nl0      10 ns (5 iterations) and 250 ns with iterations to convergence
+%     varlib, be100lib    variable step and 100 ns with the blocks copied from the built libraries
+%   Some of these runs are expected to fail checks of the test, which compares with the reference
+%   values (3 iterations, relative tolerance 1e-3): the note quotes by how much they differ. Writes
 %     simscape_values.tex        the times, energies and charges of every case as TeX definitions
-%                                \igs{<run>.<case>.<name>}: run = var, be100, be250, and be100nl3,
-%                                be100nl10, be100nl0 (another number of iterations), vartol4, vartol3
-%                                (looser variable step), these five on the low side only; case =
-%                                off_low, on_low, off_high, on_high; name = the quantities of the
-%                                test, dqg (change of the gate charge, uC), npts (samples of the
-%                                run); \igs{<run>.nfail} = number of failed checks of the run
+%                                \igs{<run>.<case>.<name>}: run = one of the twelve names above; case =
+%                                off_low, on_low, and for var, be100, be250 also off_high, on_high;
+%                                name = the quantities of the test, dqg (change of the gate charge,
+%                                uC), npts (samples of the run); \igs{<run>.nfail} = number of failed
+%                                checks of the run, out of 64
 %     simscape_off.dat,          61 samples of the variable-step cases on the low side around the
 %     simscape_on.dat            commutation (time in us from the command)
 %     simscape_off_be100.dat,    every sample of the turn-off on the low side with the local solver, in
 %     simscape_off_be250.dat     the same window
-%   About six minutes with MATLAB R2026b.
+%   The printed output of a run is kept in simscape_tables_output.txt (diary). Two to three minutes
+%   with MATLAB R2026b.
 
     if nargin < 1 || isempty(outdir)
         outdir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'figures');
@@ -68,7 +73,17 @@ function simscape_tables(outdir)
         [nfail, res] = igbt_dyn_2.test_igbt_dyn_2([], 0, [], [], {sprintf('1e-%d', k), 'auto'});
         write_run(fid, sprintf('vartol%d', k), nfail, res, {'off_low'; 'on_low'});
     end
-    fprintf('simscape_tables: files written to %s\n', outdir);
+    % the other ways of running the test that the note quotes: 10 ns; 250 ns with iterations to
+    % convergence; the blocks copied from the built libraries, with the variable step and at 100 ns
+    [nfail, res] = igbt_dyn_2.test_igbt_dyn_2([], 10e-9);
+    write_run(fid, 'be10', nfail, res, {'off_low'; 'on_low'});
+    [nfail, res] = igbt_dyn_2.test_igbt_dyn_2([], 250e-9, [], 0);
+    write_run(fid, 'be250nl0', nfail, res, {'off_low'; 'on_low'});
+    [nfail, res] = igbt_dyn_2.test_igbt_dyn_2([], 0, true);
+    write_run(fid, 'varlib', nfail, res, {'off_low'; 'on_low'});
+    [nfail, res] = igbt_dyn_2.test_igbt_dyn_2([], 100e-9, true);
+    write_run(fid, 'be100lib', nfail, res, {'off_low'; 'on_low'});
+    fprintf('simscape_tables: files written\n');
 end
 
 function write_run(fid, tag, nfail, res, names)
