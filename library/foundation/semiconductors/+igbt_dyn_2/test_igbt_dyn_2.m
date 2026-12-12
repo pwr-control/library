@@ -7,7 +7,7 @@ function [nfail, res] = test_igbt_dyn_2(cases)
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, ...
                   'Tend', 22e-6, 'h', 0, 'side', 'low', 'kind', 'off', 'Rgx', 39, 'nl', 5, 'dc', true, ...
                   'fixedcost', true, 'solver', 'daessc', 'reltol', 1e-6, 'maxstep', 2e-9, 'par', {{}}, ...
-                  'filter', 0, 're', 0, 'le', 0, 'ramp', 0, 'cge', 0);
+                  'filter', 0, 're', 0, 'le', 0, 'ramp', 0, 'cge', 0, 'comp', 'igbt_dyn_2.igbt_dyn_2');
     if nargin < 1
         cases = {
             struct('kind', 'off', 'Rgx', 39,  'side', 'low')
@@ -105,7 +105,7 @@ function r = run_dpt(c)
         {'Is', num2str(2.8e-11*(tau + TM)/tau, 17), 'N', '2', 'Vt', '25.7e-3', 'tau', num2str(tau, 17), 'TM', num2str(TM, 17), ...
          'Rs', '0.79e-3', 'Rr', '1e12', 'Cj0', '40e-9', 'Vjp', '0.7', 'mg', '0.5'});
     pD = get_param([mdl '/D'], 'PortHandles');
-    component_block([mdl '/Q'], 'igbt_dyn_2.igbt_dyn_2', [420 180 500 260], c.par);
+    component_block([mdl '/Q'], c.comp, [420 180 500 260], c.par);
     [hG, hC, hE, hM] = igbt_ports([mdl '/Q']);
 
     % gate driver: Step -> Simulink-PS Converter -> Controlled Voltage Source -> Rgx -> G, reference on E
