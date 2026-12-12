@@ -121,8 +121,9 @@ function r = run_dpt(c)
         pL = get_param(L, 'PortHandles');
         add_line(mdl, pV.LConn(1), pL.LConn(1), 'autorouting', 'on');     % VCC+ - Ls
         add_line(mdl, pV.RConn(1), hg, 'autorouting', 'on');              % VCC- on the reference
-        add_line(mdl, pL.RConn(1), pI.LConn(1), 'autorouting', 'on');     % P - load
-        add_line(mdl, pI.RConn(1), hC, 'autorouting', 'on');              % load - C
+        % DC Current Source: the current leaves the block from its left connection
+        add_line(mdl, pL.RConn(1), pI.RConn(1), 'autorouting', 'on');     % P - load
+        add_line(mdl, pI.LConn(1), hC, 'autorouting', 'on');              % load - C
         add_line(mdl, pD.LConn(1), hC, 'autorouting', 'on');              % anode on C
         add_line(mdl, pD.RConn(1), pL.RConn(1), 'autorouting', 'on');     % cathode on P
         add_line(mdl, hE, hg, 'autorouting', 'on');                       % E on the reference
@@ -135,8 +136,8 @@ function r = run_dpt(c)
         add_line(mdl, pV.RConn(1), hg, 'autorouting', 'on');
         add_line(mdl, pLc.RConn(1), hC, 'autorouting', 'on');             % Lc - C
         add_line(mdl, hE, pLe.LConn(1), 'autorouting', 'on');             % E - Le
-        add_line(mdl, pLe.RConn(1), pI.LConn(1), 'autorouting', 'on');    % X - load
-        add_line(mdl, pI.RConn(1), hg, 'autorouting', 'on');              % load - reference
+        add_line(mdl, pLe.RConn(1), pI.RConn(1), 'autorouting', 'on');    % X - load
+        add_line(mdl, pI.LConn(1), hg, 'autorouting', 'on');              % load - reference
         add_line(mdl, pD.LConn(1), hg, 'autorouting', 'on');              % anode on the reference
         add_line(mdl, pD.RConn(1), pLe.RConn(1), 'autorouting', 'on');    % cathode on X
     end
