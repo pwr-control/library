@@ -223,9 +223,16 @@ component igbt_dyn_2
     assert(Goff >= 0 && Vk >= 0 && lam >= 0, 'Goff, Vk and lambda must not be negative')
     assert(dsm > 0 && dav > 0, 'The smoothing widths must be positive')
 
-    % voltages: vce at the terminals, vge at the chip after Rg
+    % voltages: vce at the terminals, vge at the chip after Rg. The last
+    % term of the gate loop (3 nV at 15 V) is there for the solver only: it
+    % makes the equation nonlinear in vge, so that vge stays among the
+    % unknowns of the iteration and starts each step from its last value.
+    % Without it Simscape may solve this equation for vge = G.v - E.v -
+    % Rg*d(qg)/dt: at a step of the gate command the iteration then starts
+    % from vge = command, and with a fixed number of iterations (local
+    % solver, fixed cost) it does not converge.
     vce == C.v - E.v;
-    G.v - E.v == vge + Rg*ig;
+    G.v - E.v == vge + Rg*ig + {1e-12, 'V'}*(vge/{1, 'V'})^3;
 
     % charges of the gate and of the collector, and their currents (one
     % equation with der for each state)
