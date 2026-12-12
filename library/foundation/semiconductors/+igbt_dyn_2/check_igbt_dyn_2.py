@@ -23,18 +23,20 @@ test of the datasheets, with the load as an ideal current source:
   B. conduction: the current is exactly zero at vce = 0 and has the sign of vce (also with a tail
      current left), the static curve is ich0 and it is monotonic, saturation and linear region
      against the square law, the output and the transfer characteristic against the datasheet;
-     what the first version igbt_dyn gives at vce = 0;
+     what the first version igbt_dyn gives at vce = 0 (its laws are read from
+     ../+igbt_dyn/igbt_dyn.ssc);
   C. charges: their derivatives are the incremental capacitances of the header, the capacitance
      matrix is positive definite (index 1), small-signal capacitances against the datasheet;
   D. double pulse test at the datasheet point (3600 V, 1000 A, 150 nH, +-15 V, RG(off) 39 Ohm,
      RG(on) 4.3 Ohm), turn-off and turn-on, with the datasheet definitions of times and energies
      (IEC 60747-9, levels of VGE referred to 0 V): model against datasheet, charge of the gate,
      energy balance (energy at the terminals = heat + change of the stored energy), no negative
-     dissipation at any instant;
+     dissipation at any instant; the first version igbt_dyn in the same test against igbt_dyn_2
+     with Vk = 0 and Cgen = Cge;
   E. gate charge test (constant gate current) against the gate charge curve of the datasheet;
   F. fixed step, backward Euler, as the Simscape local solver takes the block: the values at 10 ns
      ... 1 us against the reference, and the same runs with the capacitances written as
-     C(v)*dv/dt (first version, and the block of the S2 study): the charge is no longer conserved;
+     C(v)*dv/dt, the voltages as states: the charge is no longer conserved;
   G. trends away from the fitted point (collector current, gate resistances) against the curves
      of the datasheet: where the model follows them and where it does not;
   H. reference values of the cases that test_igbt_dyn_2.m runs in Simscape;
@@ -306,6 +308,24 @@ class Igbt:
         return w('ge', vge) + w('gc', vge - vce) + w('ce', vce)
 
 
+class IgbtFirst(Igbt):
+    """Laws of the first version, ../+igbt_dyn/igbt_dyn.ssc, evaluated as they are written in that
+    file and given in the form that Dpt takes. The conduction current is the sum of its two branches
+    from C to E, the channel ich == (1 - ftail)*ich0 and the tail itl; the tail follows ftail*ich0
+    whatever the sign of vce (sd = 1); no off-state conductance, no avalanche. Parameters: the ones
+    of that file, with the values given for those that igbt_dyn_2 has too."""
+
+    def __init__(self, ssc, **par):
+        self.p = dict(ssc['par'])
+        self.p.update({k: v for k, v in par.items() if k in self.p})
+        defs = [('vgc', 'vge - vce')] + list(ssc['inter'])
+        defs += [(n, rhs_of(ssc, n)) for n in ('qge', 'qgc', 'qce', 'ich')]
+        defs += [('icnd', 'ich + itl'), ('ilk', '0.0*vce'), ('sd', '1.0 + 0.0*vce'), ('iav', '0.0*vce')]
+        self.names = [n for n, _ in defs]
+        self.f = compile_laws(defs, ('vge', 'vce', 'itl'), self.RET, self.p)
+        self._all = compile_laws(defs, ('vge', 'vce', 'itl'), self.names, self.p, vec=True)
+
+
 class Diode:
     """Laws of diode_rr.ssc evaluated as they are written in the file."""
 
@@ -337,9 +357,11 @@ class Diode:
 def read_library(path):
     """Blocks of a library written by ssc_build, by component: the name of the block, its ports (how
     many on the left or top, how many on the right or bottom), its parameters (name -> text of the
-    value, unit) and the names of its variables. A .slx file is a zip archive with the blocks in
+    value, unit), the names of its variables with an initial target in the dialog and of those that
+    are only observed. A .slx file is a zip archive with the blocks in
     simulink/systems/system_root.xml; in the mask of a block a parameter comes with <name>_unit and
-    <name>_conf, a variable with <name>_priority."""
+    <name>_conf, a variable with <name>_priority and <name>_specify, the latter not visible for a
+    variable with ExternalAccess = observe."""
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read('simulink/systems/system_root.xml'))
     lib = {}
@@ -347,18 +369,23 @@ def read_library(path):
         src = [q.text for q in blk.findall('P') if q.get('Name') == 'SourceFile']
         if not src:
             continue
-        val = {q.get('Name'): (q.findtext('Value') or '') for q in blk.iter('MaskParameter')}
+        mask = list(blk.iter('MaskParameter'))
+        val = {q.get('Name'): (q.findtext('Value') or '') for q in mask}
+        hidden = {q.get('Name') for q in mask if q.get('Visible') == 'off'}
+        names = [k for k in val if k + '_priority' in val]
         pc = blk.find('PortCounts')
         lib[src[0]] = {'name': ' '.join(blk.get('Name').split()),
                        'ports': (int(pc.get('lconn', 0)), int(pc.get('rconn', 0))) if pc is not None else (0, 0),
                        'par': {k: (v, val.get(k + '_unit')) for k, v in val.items() if k + '_conf' in val},
-                       'var': [k for k in val if k + '_priority' in val]}
+                       'var': [k for k in names if k + '_specify' not in hidden],
+                       'observe': [k for k in names if k + '_specify' in hidden]}
     return lib
 
 
 def library_differences(ssc, blk):
     """What the dialog of a block of the library has different from its component: parameters (names,
-    defaults, units) and variables (names). A list of lines, empty when they agree."""
+    defaults, units), variables with an initial target and variables only observed (names). A list
+    of lines, empty when they agree."""
     diff = []
     for k, want in ssc['par'].items():
         if k not in blk['par']:
@@ -374,9 +401,10 @@ def library_differences(ssc, blk):
         if ssc['unit'][k] is not None and unit != ssc['unit'][k]:
             diff.append('%s: unit %s in the block, %s in the file' % (k, unit, ssc['unit'][k]))
     diff += ['%s: in the block, not in the file' % k for k in blk['par'] if k not in ssc['par']]
-    if sorted(blk['var']) != sorted(ssc['var']):
-        diff.append('variables: %s in the block, %s in the file' % (' '.join(sorted(blk['var'])) or 'none',
-                                                                    ' '.join(sorted(ssc['var'])) or 'none'))
+    for key, what in (('var', 'variables with a target'), ('observe', 'observed variables')):
+        if sorted(blk[key]) != sorted(ssc[key]):
+            diff.append('%s: %s in the block, %s in the file' % (what, ' '.join(sorted(blk[key])) or 'none',
+                                                                 ' '.join(sorted(ssc[key])) or 'none'))
     return diff
 
 
@@ -673,7 +701,8 @@ def m_off(r, c):
     return {'td_off': (t_i90 - t_g90)*1e6, 'tf': (t_i10 - t_i90)*1e6, 'Eoff10': integ(t, p, t_v10, t_i10),
             'Eoff': integ(t, p, t_v10, t_i02), 'Vpk': float(vce.max()),
             'dvdt': 0.8*c.VCC/(t_v90 - t_v10)/1e9, 'didt': 0.8*c.I0/(t_i10 - t_i90)/1e9,
-            'Eheat': float(np.trapezoid(r['p'], t)), 't_v10': t_v10, 't_i02': t_i02}
+            'Eheat': float(np.trapezoid(r['p'], t)), 't_g90': t_g90, 't_i90': t_i90, 't_i10': t_i10,
+            't_v10': t_v10, 't_i02': t_i02}
 
 
 def m_on(r, c):
@@ -702,7 +731,8 @@ def m_on(r, c):
             'trr': (t90 + (t50 - t90)*0.9/(0.9 - 0.5) - t0)*1e6, 'Erec10': integ(t, pd, t_d10, t_q10),
             'Erec': integ(t, pd, t_d10, t_q02),
             'didt': 0.5*c.I0/(cross(t, iD, 0.25*c.I0, -1, t_g10) - cross(t, iD, 0.75*c.I0, -1, t_g10))/1e9,
-            'Eheat': float(np.trapezoid(r['p'], t)), 't_i10': t_i10, 't_v02': t_v02}
+            'Eheat': float(np.trapezoid(r['p'], t)), 't_g10': t_g10, 't_i10': t_i10, 't_i90': t_i90,
+            't_v10': t_v10, 't_v02': t_v02, 't_0': t0, 't_q02': t_q02}
 
 
 def fmt(m, keys):
@@ -887,23 +917,24 @@ def main():
             info('vce at %g A, 15 V [V]' % i_ds, 'model %.3f, datasheet %.2f: the knee of the model is sharp' % (v_m, v_ds))
     for v_ds, i_ds in DS['transfer']:
         chk('ic at vge = vce = %g V [A]' % v_ds, float(q.ich0(v_ds, v_ds)), i_ds, 0.05*i_ds)
-    # the first version, with the same Kp, Vth and dsm
+    # the first version, with the same values of the parameters that the two versions share
     old_path = os.path.join(up, '+igbt_dyn', 'igbt_dyn.ssc')
+    q1 = None
     if os.path.exists(old_path):
-        O = read_ssc(old_path)
-        env = dict(O['par'])
-        env.update({k: p[k] for k in O['par'] if k in p})
-        f_old = compile_laws(O['inter'], ('vge', 'vce', 'vgc'), ('ich0',), env)
-        i_old = f_old(15.0, 0.0, 15.0)[0]
+        q1 = IgbtFirst(read_ssc(old_path), **p)
+        i_old = q1.ich0(15.0, 0.0)
         chk('igbt_dyn (first version), same Kp and Vth: current at vce = 0, 15 V [A]', i_old,
             p['Kp']*(15.0 - p['Vth'])*p['dsm']/2, 1.0)
-        lo, hi = -1.0, 20.0
-        for _ in range(100):
-            mid = 0.5*(lo + hi)
-            lo, hi = (mid, hi) if f_old(15.0, mid, 15.0 - mid)[0] < DS['IC'] else (lo, mid)
-        info('igbt_dyn: vce at %g A, 15 V' % DS['IC'], '%.3f V (datasheet %.2f V): no knee voltage' % (lo, DS['VCEsat']))
+        v_old = q1.vce_at(15.0, DS['IC'])
+        info('igbt_dyn: vce at %g A, 15 V' % DS['IC'], '%.3f V (datasheet %.2f V): no knee voltage' % (v_old, DS['VCEsat']))
+        i_tl = p['ftail']*DS['IC']
+        i_1, i_2 = q1.f(15.0, -1.0, i_tl)[0], q.f(15.0, -1.0, i_tl)[0]
+        info('igbt_dyn: at vce = -1 V with a tail current of %.0f A left' % i_tl,
+             '%.1f A from C to E, against the voltage: the block gives %.0f W (igbt_dyn_2: %.1f A, with the voltage)'
+             % (i_1, i_1, i_2))
+        val['old_tail_w'] = '%.0f' % i_1
         val['old_i0'] = '%.0f' % i_old
-        val['old_vcesat'] = '%.2f' % lo
+        val['old_vcesat'] = '%.2f' % v_old
 
     # ------------------------------------------------------------------------------------------ C
     print('C. charges (Cge = %g nF, Cgen = %g nF, Cgc0 = %g nF, Vjc = %g V, mc = %g, Cce0 = %g nF, Vjo = %g V, mo = %g)'
@@ -1000,6 +1031,30 @@ def main():
         val['off.' + k] = '%.4g' % mo[k]
     for k in ON_KEYS + ('didt',):
         val['on.' + k] = '%.4g' % mn[k]
+    for k in ('t_g90', 't_i90', 't_i10', 't_v10', 't_i02'):      # instants of the definitions, from the command
+        val['off.' + k] = '%.3f' % (1e6*(mo[k] - 1e-6))
+    for k in ('t_g10', 't_i10', 't_i90', 't_v10', 't_v02', 't_0', 't_q02'):
+        val['on.' + k] = '%.3f' % (1e6*(mn[k] - 1e-6))
+    if q1 is None:
+        print('   the first version igbt_dyn in the same test: no ../+igbt_dyn/igbt_dyn.ssc, not checked')
+    elif quick:
+        print('   the first version igbt_dyn in the same test: skipped (--quick)')
+    else:
+        print('   the first version igbt_dyn in the same test, against igbt_dyn_2 with Vk = 0 and Cgen = Cge (step %g ns)'
+              % (2e9*H_REF))
+        q0 = Igbt(S, Vk=0.0, Cgen=p['Cge'])
+        for kind, mfun, keys in (('off', m_off, OFF_KEYS), ('on', m_on, ON_KEYS)):
+            dp1, dp0 = Dpt(q1, d, kind), Dpt(q0, d, kind)
+            m1, m0 = mfun(dp1.run(T_END, 2*H_REF), dp1), mfun(dp0.run(T_END, 2*H_REF), dp0)
+            dev = {k: abs(m0[k]/m1[k] - 1) for k in keys}
+            kw = max(dev, key=dev.get)
+            chk('turn-%s: worst relative difference of the values (%s)' % (kind, kw), dev[kw], 0.0, 5e-3)
+            first = keys[0]
+            info('   igbt_dyn, turn-%s' % kind, fmt(m1, keys[:6]))
+            info('   igbt_dyn_2 with Vk = 0, Cgen = Cge', fmt(m0, keys[:6]))
+            val['old.%s.dev' % kind] = '%.2f' % (100*dev[kw])
+            val['old.%s.%s' % (kind, first)] = '%.4g' % m1[first]
+            val['new0.%s.%s' % (kind, first)] = '%.4g' % m0[first]
 
     # ------------------------------------------------------------------------------------------ E
     qg_run = None
@@ -1202,12 +1257,13 @@ def main():
                 chk_true('name of the block; ports: %d left or top, %d right or bottom' % ports,
                          blk['name'] == S['title'] and blk['ports'] == ports)
                 diff = library_differences(S, blk)
-                chk_true('%d parameters with defaults and units, %d variables' % (len(S['par']), len(S['var'])), not diff)
+                chk_true('%d parameters with defaults and units, %d variables with a target, %d observed'
+                         % (len(S['par']), len(S['var']), len(S['observe'])), not diff)
                 for s_ in diff:
                     print('      ' + s_)
 
     if figdir:
-        write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val)
+        write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1)
         print('figures: tables and values written to %s' % figdir)
 
     print('%d checks, %d failed' % (nchk, nfail))
@@ -1215,7 +1271,7 @@ def main():
     return 1 if nfail else 0
 
 
-def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val):
+def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val, q1=None):
     """Tables of the figures of the note (pgfplots) and the numbers quoted in its text."""
     p = q.p
     os.makedirs(figdir, exist_ok=True)
@@ -1225,6 +1281,10 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val):
     gates = (9.0, 10.0, 11.0, 12.0, 13.0, 15.0, 20.0)
     write_table(out('output.dat'), ['vce'] + ['ic%g' % g for g in gates], [v] + [q.all(g, v)['ich0'] + q.all(g, v)['ilk'] for g in gates])
     write_table(out('output_ds.dat'), ['vce', 'ic'], list(zip(*DS['out'])))
+    if q1 is not None:                       # around the origin at 15 V, with the first version
+        v = np.linspace(-0.5, 3.5, 161)
+        write_table(out('origin.dat'), ['vce', 'ic', 'ic_first'], [v, q.all(15.0, v)['ich0'] + q.all(15.0, v)['ilk'],
+                                                                   q1.all(15.0, v)['ich0']])
     g = np.linspace(6.0, 14.0, 161)
     write_table(out('transfer.dat'), ['vge', 'ic'], [g, q.all(g, g)['ich0']])
     write_table(out('transfer_ds.dat'), ['vge', 'ic'], list(zip(*DS['transfer'])))
@@ -1248,7 +1308,7 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val):
         t = r['t'] - 1e-6
         m = (t >= t1) & (t <= t2)
         cols = [r[k][m] for k in ('vce', 'ic', 'vgi', 'vge', 'ig', 'iD', 'vD', 'itl', 'p')]
-        k = thin(cols, 1.5e-3)
+        k = thin(cols, 5e-4)
         write_table(out('%s.dat' % kind), ['t', 'vce', 'ic', 'vgi', 'vge', 'ig', 'iD', 'vD', 'itl', 'p'],
                     [1e6*t[m][k]] + [c[k] for c in cols])
         tm = np.arange(t1, t2 + 1e-12, (t2 - t1)/12)        # coarse table for the marks
@@ -1259,7 +1319,7 @@ def write_figures(figdir, q, d, run, ref, start, qg_run, berun, trend, val):
     t = r['t'] - 1e-6
     m = (t >= -0.5e-6) & (t <= 14e-6)
     cols = [r[k][m] for k in ('vce', 'ic', 'vgi', 'ig')]
-    k = thin(cols, 1.5e-3)
+    k = thin(cols, 5e-4)
     write_table(out('off_whole.dat'), ['t', 'vce', 'ic', 'vgi', 'ig'], [1e6*t[m][k]] + [c[k] for c in cols])
     # backward Euler, every sample
     for (kind, h, form), r in sorted(berun.items()):
