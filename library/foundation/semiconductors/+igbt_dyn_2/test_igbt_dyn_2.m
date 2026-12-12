@@ -7,7 +7,7 @@ function [nfail, res] = test_igbt_dyn_2(cases)
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, ...
                   'Tend', 22e-6, 'h', 0, 'side', 'low', 'kind', 'off', 'Rgx', 39, 'nl', 5, 'dc', true, ...
                   'fixedcost', true, 'solver', 'daessc', 'reltol', 1e-6, 'maxstep', 2e-9, 'par', {{}}, ...
-                  'filter', 0, 're', 0, 'le', 0);
+                  'filter', 0, 're', 0, 'le', 0, 'ramp', 0, 'cge', 0);
     if nargin < 1
         cases = {
             struct('kind', 'off', 'Rgx', 39,  'side', 'low')
@@ -114,8 +114,17 @@ function r = run_dpt(c)
     else
         v0 = c.Voff; v1 = c.Von;
     end
-    add_block('simulink/Sources/Step', [mdl '/cmd'], 'Time', num2str(c.t_sw, 17), 'Before', num2str(v0), ...
-        'After', num2str(v1), 'SampleTime', '0', 'Position', [40 500 70 530]);
+    if c.ramp > 0
+        % ramp of duration c.ramp instead of the step: Ramp -> Saturation
+        add_block('simulink/Sources/Ramp', [mdl '/cmd0'], 'slope', num2str((v1 - v0)/c.ramp, 17), ...
+            'start', num2str(c.t_sw, 17), 'InitialOutput', num2str(v0), 'Position', [0 500 30 530]);
+        add_block('simulink/Discontinuities/Saturation', [mdl '/cmd'], 'UpperLimit', num2str(max(v0, v1)), ...
+            'LowerLimit', num2str(min(v0, v1)), 'Position', [40 500 70 530]);
+        add_line(mdl, 'cmd0/1', 'cmd/1', 'autorouting', 'on');
+    else
+        add_block('simulink/Sources/Step', [mdl '/cmd'], 'Time', num2str(c.t_sw, 17), 'Before', num2str(v0), ...
+            'After', num2str(v1), 'SampleTime', '0', 'Position', [40 500 70 530]);
+    end
     s2p = add_block('nesl_utility/Simulink-PS Converter', [mdl '/cmd_ps'], 'Position', [120 505 150 525]);
     try
         set_param(s2p, 'Unit', 'V');
@@ -135,6 +144,12 @@ function r = run_dpt(c)
     add_line(mdl, hpos, pR.LConn(1), 'autorouting', 'on');
     add_line(mdl, pR.RConn(1), hG, 'autorouting', 'on');
     add_line(mdl, hneg, hE, 'autorouting', 'on');
+    if c.cge > 0
+        Cx = add_block([fl 'Elements/Capacitor'], [mdl '/Cgx'], 'c', num2str(c.cge, 17), 'Position', [360 520 400 540]);
+        pC = get_param(Cx, 'PortHandles');
+        add_line(mdl, pC.LConn(1), hG, 'autorouting', 'on');
+        add_line(mdl, pC.RConn(1), hE, 'autorouting', 'on');
+    end
 
     if strcmp(c.side, 'low')
         L = add_block([fl 'Elements/Inductor'], [mdl '/Ls'], 'l', num2str(c.Ls, 17), 'Position', [200 100 240 120]);
