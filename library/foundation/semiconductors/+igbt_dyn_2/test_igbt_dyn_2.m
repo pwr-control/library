@@ -1,23 +1,30 @@
-function test_igbt_dyn_2
-%TEST_IGBT_DYN_2  (work in progress) First check of igbt_dyn_2 in Simscape: double pulse test, low side and high side (floating
-%   emitter between inductances), variable step and local solver.
+function [nfail, res] = test_igbt_dyn_2(cases)
+%TEST_IGBT_DYN_2  (work in progress) Check of igbt_dyn_2 in Simscape: double pulse test, low side and
+%   high side (floating emitter between inductances), variable step and local solver.
+%   [~, res] = igbt_dyn_2.test_igbt_dyn_2(cases) runs the cases of the cell array cases (structs with
+%   the fields to change with respect to the base case) and returns their logs.
     fprintf('MATLAB %s\n', version);
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, ...
-                  'Tend', 22e-6, 'h', 0, 'side', 'low', 'kind', 'off', 'Rgx', 39, 'nl', 5, 'dc', true);
-    cases = {
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'low')
-        setf(base, 'kind', 'on',  'Rgx', 4.3, 'side', 'low')
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'high')
-        setf(base, 'kind', 'on',  'Rgx', 4.3, 'side', 'high')
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'low',  'h', 10e-9)
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'high', 'h', 10e-9)
-        setf(base, 'kind', 'on',  'Rgx', 4.3, 'side', 'high', 'h', 10e-9)
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'high', 'h', 100e-9)
-        setf(base, 'kind', 'off', 'Rgx', 39,  'side', 'high', 'h', 250e-9)
-        };
+                  'Tend', 22e-6, 'h', 0, 'side', 'low', 'kind', 'off', 'Rgx', 39, 'nl', 5, 'dc', true, ...
+                  'fixedcost', true, 'solver', 'daessc', 'reltol', 1e-6, 'maxstep', 2e-9, 'par', {{}});
+    if nargin < 1
+        cases = {
+            struct('kind', 'off', 'Rgx', 39,  'side', 'low')
+            struct('kind', 'on',  'Rgx', 4.3, 'side', 'low')
+            struct('kind', 'off', 'Rgx', 39,  'side', 'high')
+            struct('kind', 'on',  'Rgx', 4.3, 'side', 'high')
+            };
+    end
+    nfail = 0;
+    res = cell(numel(cases), 1);
     for k = 1:numel(cases)
-        c = cases{k};
-        fprintf('--- case %d: %s side, turn-%s, h = %g ns\n', k, c.side, c.kind, c.h*1e9);
+        c = base;
+        f = fieldnames(cases{k});
+        for j = 1:numel(f)
+            c.(f{j}) = cases{k}.(f{j});
+        end
+        fprintf('--- case %d: %s side, turn-%s, Rg %g Ohm, I0 %g A, h = %g ns, fixed cost %d, %d iterations\n', ...
+            k, c.side, c.kind, c.Rgx, c.I0, c.h*1e9, c.fixedcost, c.nl);
         try
             t0 = tic;
             r = run_dpt(c);
@@ -43,12 +50,15 @@ function test_igbt_dyn_2
                 s = [s sprintf('%s %.5g  ', f{j}, m.(f{j}))]; %#ok<AGROW>
             end
             fprintf('    %s\n', s);
+            r.m = m;
+            r.c = c;
+            res{k} = r;
         catch ME
+            nfail = nfail + 1;
             fprintf('    ERROR: %s\n', strrep(ME.message, newline, ' '));
             for j = 1:numel(ME.cause)
                 fprintf('      cause: %s\n', strrep(ME.cause{j}.message, newline, ' '));
             end
-            fprintf('%s\n', getReport(ME, 'extended', 'hyperlinks', 'off'));
         end
     end
     fprintf('TEST_IGBT_DYN_2 DONE\n');
@@ -73,7 +83,12 @@ function r = run_dpt(c)
     end
     if c.h > 0
         set_param(sc, 'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_BACKWARD_EULER_ADVANCER', ...
-            'LocalSolverSampleTime', num2str(c.h, 17), 'DoFixedCost', 'on', 'MaxNonlinIter', num2str(c.nl));
+            'LocalSolverSampleTime', num2str(c.h, 17));
+        if c.fixedcost
+            set_param(sc, 'DoFixedCost', 'on', 'MaxNonlinIter', num2str(c.nl));
+        else
+            set_param(sc, 'DoFixedCost', 'off');
+        end
     end
     gnd = add_block([fl 'Elements/Electrical Reference'], [mdl '/ground'], 'Position', [120 380 140 400]);
     hg = pconn(gnd);
@@ -89,7 +104,7 @@ function r = run_dpt(c)
         {'Is', num2str(2.8e-11*(tau + TM)/tau, 17), 'N', '2', 'Vt', '25.7e-3', 'tau', num2str(tau, 17), 'TM', num2str(TM, 17), ...
          'Rs', '0.79e-3', 'Rr', '1e12', 'Cj0', '40e-9', 'Vjp', '0.7', 'mg', '0.5'});
     pD = get_param([mdl '/D'], 'PortHandles');
-    component_block([mdl '/Q'], 'igbt_dyn_2.igbt_dyn_2', [420 180 500 260], {});
+    component_block([mdl '/Q'], 'igbt_dyn_2.igbt_dyn_2', [420 180 500 260], c.par);
     [hG, hC, hE, hM] = igbt_ports([mdl '/Q']);
 
     % gate driver: Step -> Simulink-PS Converter -> Controlled Voltage Source -> Rgx -> G, reference on E
@@ -171,7 +186,7 @@ function r = run_dpt(c)
         set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'SolverType', 'Fixed-step', ...
             'Solver', 'FixedStepDiscrete', 'FixedStep', num2str(c.h, 17));
     else
-        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', 'daessc', 'RelTol', '1e-6', 'MaxStep', '2e-9');
+        set_param(mdl, 'StopTime', num2str(c.Tend, 17), 'Solver', c.solver, 'RelTol', num2str(c.reltol), 'MaxStep', num2str(c.maxstep));
     end
     set_param(mdl, 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off');
     set_param(mdl, 'MinStepSizeMsg', 'error', 'MaxConsecutiveMinStep', '20');
@@ -190,6 +205,8 @@ function r = run_dpt(c)
     r.iD  = d.i.series.values('A');
     r.vD  = d.v.series.values('V');
     r.M   = squeeze(out.M).';
+    r.iLs = out.simlog.Ls.i.series.values('A');
+    r.vLs = out.simlog.Ls.v.series.values('V');
 end
 
 function target(blk, var, expr, prio)
@@ -240,16 +257,11 @@ function [hps, hpos, hneg] = cvs_ports(cvs, mdl, hsig)
 %   line from the converter; of the other two, + is the first left connection, - the right one.
     ph = get_param(cvs, 'PortHandles');
     hs = [ph.LConn(:); ph.RConn(:)];
-    fprintf('    Controlled Voltage Source: %d LConn, %d RConn; block at [%s]\n', numel(ph.LConn), numel(ph.RConn), num2str(get_param(cvs, 'Position')));
-    for k = 1:numel(hs)
-        fprintf('      port %d at [%s]\n', k, num2str(get_param(hs(k), 'Position')));
-    end
     hps = [];
     for k = 1:numel(hs)
         try
             add_line(mdl, hsig, hs(k), 'autorouting', 'on');
             hps = hs(k);
-            fprintf('    signal input: port %d of [LConn RConn]\n', k);
             break
         catch
         end
