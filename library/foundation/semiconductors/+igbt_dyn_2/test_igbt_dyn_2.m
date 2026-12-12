@@ -6,7 +6,8 @@ function [nfail, res] = test_igbt_dyn_2(cases)
     fprintf('MATLAB %s\n', version);
     base = struct('VCC', 3600, 'I0', 1000, 'Ls', 150e-9, 'Von', 15, 'Voff', -15, 't_sw', 1e-6, ...
                   'Tend', 22e-6, 'h', 0, 'side', 'low', 'kind', 'off', 'Rgx', 39, 'nl', 5, 'dc', true, ...
-                  'fixedcost', true, 'solver', 'daessc', 'reltol', 1e-6, 'maxstep', 2e-9, 'par', {{}});
+                  'fixedcost', true, 'solver', 'daessc', 'reltol', 1e-6, 'maxstep', 2e-9, 'par', {{}}, ...
+                  'filter', 0, 're', 0, 'le', 0);
     if nargin < 1
         cases = {
             struct('kind', 'off', 'Rgx', 39,  'side', 'low')
@@ -121,6 +122,10 @@ function r = run_dpt(c)
     catch ME
         fprintf('    (Simulink-PS Converter: unit not set: %s)\n', ME.message);
     end
+    if c.filter > 0
+        set_param(s2p, 'FilteringAndDerivatives', 'filter', 'SimscapeFilterOrder', '1', ...
+            'InputFilterTimeConstant', num2str(c.filter, 17));
+    end
     p2 = get_param(s2p, 'PortHandles');
     add_line(mdl, 'cmd/1', 'cmd_ps/1', 'autorouting', 'on');
     cvs = add_block([fl 'Sources/Controlled Voltage Source'], [mdl '/Vdrv'], 'Position', [200 480 240 540]);
@@ -141,7 +146,19 @@ function r = run_dpt(c)
         add_line(mdl, pI.LConn(1), hC, 'autorouting', 'on');              % load - C
         add_line(mdl, pD.LConn(1), hC, 'autorouting', 'on');              % anode on C
         add_line(mdl, pD.RConn(1), pL.RConn(1), 'autorouting', 'on');     % cathode on P
-        add_line(mdl, hE, hg, 'autorouting', 'on');                       % E on the reference
+        if c.re > 0
+            Re = add_block([fl 'Elements/Resistor'], [mdl '/Re'], 'R', num2str(c.re, 17), 'Position', [440 300 480 320]);
+            pRe = get_param(Re, 'PortHandles');
+            add_line(mdl, hE, pRe.LConn(1), 'autorouting', 'on');
+            add_line(mdl, pRe.RConn(1), hg, 'autorouting', 'on');
+        elseif c.le > 0
+            Le = add_block([fl 'Elements/Inductor'], [mdl '/Le'], 'l', num2str(c.le, 17), 'Position', [440 300 480 320]);
+            pLe = get_param(Le, 'PortHandles');
+            add_line(mdl, hE, pLe.LConn(1), 'autorouting', 'on');
+            add_line(mdl, pLe.RConn(1), hg, 'autorouting', 'on');
+        else
+            add_line(mdl, hE, hg, 'autorouting', 'on');                   % E on the reference
+        end
     else
         Lc = add_block([fl 'Elements/Inductor'], [mdl '/Ls'], 'l', num2str(c.Ls*2/3, 17), 'Position', [200 100 240 120]);
         pLc = get_param(Lc, 'PortHandles');
