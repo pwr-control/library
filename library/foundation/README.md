@@ -113,6 +113,8 @@ with thermal ports** (losses and temperatures, no transient).
   from the file; `test_fuse.m` runs the same cases in Simscape, also with the fixed-step local
   solver and with the block taken from `fuse_lib.slx`. Defaults: Eaton Bussmann 170M7532 (aR,
   1800 A, 1250 V).
+  How to size a fuse and how to use the block:
+  [`../documentation/fuse_sizing`](../documentation/fuse_sizing) (`fuse_sizing.pdf`).
 
 ## `pwr_electronics`
 

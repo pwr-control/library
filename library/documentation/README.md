@@ -119,6 +119,17 @@ microseconds in either polarity — with the coordination rules for snubber capa
 reactor, firing level and thermal duty, a worked example and a test procedure. Contains
 `ssc/crowbar_bidir.ssc`.
 
+### `fuse_sizing`
+*How to size a fuse for semiconductors. Seven steps by hand, and the Simscape block `fuse`*
+(Rev. 00, December 2026). Tutorial and user guide in simple English. What a fuse does in a short
+circuit and what its datasheet says; the choice in seven steps on one example, a 690 V thyristor
+rectifier with an invented family of fuses (voltage, load current, overload, short-circuit
+current, I²t of the datasheet, melting and arc in the real circuit, last checks); the block `fuse`
+of `foundation/semiconductors`: states, equations, parameters from the datasheet with `fuse_fit`,
+output `M`, solver; the same example in Simscape, things to try, limits and common mistakes.
+Contains `matlab/fuse_example.m`, which builds and runs the example, and `py/fuse_sizing.py`.
+Master copy in `repos_doc/fuse_sizing/` of repositories-documentation.
+
 ### `sscb`
 **Describes the first version of the component** (flat clamp, failure modes with arc and short
 circuit), replaced in December 2026 by the model with the MOV curve that is now in
