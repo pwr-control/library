@@ -39,7 +39,7 @@ MATLAB with Simulink, Simscape and Simscape Electrical.
 | [`library/masked_models`](library/masked_models) | Masked Simulink library blocks: converter bridges, modulators, controllers, filters, observers, PLLs, DC links, metering, loads, grid emulators |
 | [`library/user_defined_functions`](library/user_defined_functions) | The C code called from the models through C-Caller blocks (controllers, observers, PLLs, modulators, filters, state machines), plus two small MATLAB helpers |
 | [`library/setup_files`](library/setup_files) | The parameter layer: classes and factory functions that build the hardware, machine, device, timing and controller objects used by the model initialization scripts; device datasets and datasheets |
-| [`library/documentation`](library/documentation) | Technical notes (LaTeX + PDF) documenting the components: device models, active clamping, crowbars, snubbers, saturable reactors, thermal analyses |
+| [`library/documentation`](library/documentation) | Technical notes (LaTeX + PDF) documenting the components: device models, active clamping, crowbars, fuses, snubbers, saturable reactors, thermal analyses |
 | [`library/icons`](library/icons) | Block icons used by the masks |
 
 Each folder has its own README with a component-by-component description.
