@@ -209,10 +209,11 @@ def library_differences(ssc, blk):
         if ssc['unit'][k] is not None and unit != ssc['unit'][k]:
             diff.append('%s: unit %s in the block, %s in the file' % (k, unit, ssc['unit'][k]))
     diff += ['%s: in the block, not in the file' % k for k in blk['par'] if k not in ssc['par']]
-    for key, what in (('var', 'variables with a target'), ('observe', 'observed variables')):
-        if sorted(blk[key]) != sorted(ssc[key]):
-            diff.append('%s: %s in the block, %s in the file' % (what, ' '.join(sorted(blk[key])) or 'none',
-                                                                 ' '.join(sorted(ssc[key])) or 'none'))
+    # the event variables are in the dialog like the others; the cells x are not, their number is a parameter
+    want = sorted(ssc['var'] + ssc['event'])
+    if sorted(blk['var']) != want or blk['observe']:
+        diff.append('variables: %s in the block, %s in the file' % (' '.join(sorted(blk['var'] + blk['observe'])),
+                                                                    ' '.join(want)))
     return diff
 
 
@@ -415,8 +416,9 @@ def main():
     chk_true('transitions: melting at w = 1, then open when the arc has no current; no way back',
              ssc['transitions'] == ['INTACT -> ARCING : w >= 1', 'ARCING -> OPEN : abs(i) < Goff*U_arc'])
     chk_true('the dialog lists every parameter once', sorted(ssc['layout']) == sorted(p))
-    chk_true('every variable is in the list of the ones this script solves', (ssc['var'], ssc['observe'], ssc['event']) == (
-        ['i', 'v', 'i_arc', 'w', 'st', 'i2t', 'i2t_a', 'E_arc'], ['x'], ['i2t_0']))
+    solved = (['i', 'v', 'i_arc', 'w', 'st', 'i2t', 'i2t_a', 'E_arc'], ['x'], ['i2t_0'])
+    chk_true('every variable is in the list of the ones this script solves',
+             (ssc['var'], ssc['observe'], ssc['event']) == solved)
     code = compile(to_python(law.split('==')[1]), 'fuse.ssc', 'eval')
     num = {k: float(p[k]) for k in ('U_arc', 'R_arc')}
 
@@ -464,8 +466,8 @@ def main():
     print('  pre-arcing %.3g, arc %.3g, total %.4g A^2*s; energy of the arc %.0f kJ'
           % (c['Wpre'], c['Warc'], c['Wtot'], c['E_arc']/1e3))
     chk('total I2t at 1250 V [A^2*s]', c['Wtot'], DS['tot'], 0.01*DS['tot'])
-    chk_true('voltage on the fuse %.0f V, below the peak arc voltage of the datasheet, %.0f V' % (c['vpk'], DS_ARC[-1, 1]),
-             c['vpk'] < DS_ARC[-1, 1])
+    chk_true('voltage on the fuse %.0f V, below the peak arc voltage of the datasheet, %.0f V'
+             % (c['vpk'], DS_ARC[-1, 1]), c['vpk'] < DS_ARC[-1, 1])
     chk('energy balance: source - resistances - arc, over the arc', c['balance']/c['E_arc'], 0, 1e-6)
     for E, UL, K in DS_ARC:
         d = clearing_test(dict(p, U_arc=0.85*UL), E, DS['Ic'], step=10)
@@ -514,7 +516,8 @@ def main():
             side.count('left') + side.count('top'), side.count('right') + side.count('bottom')))
         chk_true('description: the header of the file', blk['desc'] == ssc['desc'])
         diff = library_differences(ssc, blk)
-        chk_true('%d parameters with defaults and units, %d variables' % (len(p), len(ssc['var']) + 1), not diff)
+        chk_true('%d parameters with defaults and units, %d variables' % (len(p), len(ssc['var'] + ssc['event'])),
+                 not diff)
         for q in diff:
             print('      ' + q)
 

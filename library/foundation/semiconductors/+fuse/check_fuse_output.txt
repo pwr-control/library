@@ -1,0 +1,72 @@
+check_fuse: fuse.ssc
+A. structure
+  equations of the element, of the pulses and of the arc             OK
+  initial heating: steady state with the current I0                  OK
+  the count of M(5) starts again at each pulse, in both directions   OK
+  modes INTACT, ARCING, OPEN with their equations                    OK
+  transitions: melting at w = 1, then open when the arc has no current; no way back OK
+  the dialog lists every parameter once                              OK
+  every variable is in the list of the ones this script solves       OK
+  arc: no current inside +-U_arc, slope 1/R_arc outside, odd, passive OK
+B. melting, against the datasheet
+  time-current curve from 40 ms to 1000 s: largest error of the current [%] got      1.8357, expected           0 (+- 2)  OK
+  pre-arcing I2t of a short pulse, In^2/sum(a/tau) [A^2*s]           got 1.69058e+06, expected     1.7e+06 (+- 3.4e+04)  OK
+  constant current that melts the fuse in less than 40 ms, error of the current:
+    0.1 ms +6 %, 0.3 ms +9 %, 1 ms +17 %, 2 ms +22 %, 3 ms +25 %, 5 ms +28 %, 7 ms +26 %, 10 ms +21 %, 14 ms +15 %, 20 ms +9 %, 30 ms +4 %
+  never before the curve, and not more than 30 % after it            OK
+  short circuits closed at the zero of the voltage: melting time, current and pre-arcing I2t
+      17.8 kA   method of the guides 8.29 ms 40.2 kA 4.34e+06   block 8.18 ms 39.9 kA 4.14e+06 A^2*s
+      22.1 kA   method of the guides 7.04 ms 44.4 kA 3.85e+06   block 6.99 ms 44.0 kA 3.75e+06 A^2*s
+      27.5 kA   method of the guides 6.14 ms 47.6 kA 3.55e+06   block 6.12 ms 47.3 kA 3.50e+06 A^2*s
+      34.1 kA   method of the guides 5.42 ms 50.2 kA 3.30e+06   block 5.43 ms 50.2 kA 3.31e+06 A^2*s
+      42.2 kA   method of the guides 4.83 ms 52.7 kA 3.11e+06   block 4.85 ms 52.9 kA 3.16e+06 A^2*s
+      52.4 kA   method of the guides 4.33 ms 55.2 kA 2.98e+06   block 4.35 ms 55.6 kA 3.04e+06 A^2*s
+      65.0 kA   method of the guides 3.90 ms 57.7 kA 2.87e+06   block 3.92 ms 58.1 kA 2.93e+06 A^2*s
+      80.6 kA   method of the guides 3.52 ms 60.1 kA 2.76e+06   block 3.55 ms 60.7 kA 2.84e+06 A^2*s
+     100.0 kA   method of the guides 3.18 ms 62.4 kA 2.65e+06   block 3.21 ms 63.3 kA 2.76e+06 A^2*s
+  largest difference of the current at the melting [%]               got      1.4631, expected           0 (+- 3)  OK
+  largest difference of the pre-arcing I2t [%]                       got     4.49019, expected           0 (+- 6)  OK
+  peak let-through current: the datasheet gives the largest value over the closing angles
+    16 kA -1.7 %, 20 kA -9.9 %, 25 kA -8.8 %, 30 kA -9.1 %, 40 kA -8.1 %, 60 kA -6.7 %, 100 kA -4.6 %
+  not above the curve, and not more than 10 % below it               OK
+  resistance: power loss at In [W]                                   got     279.936, expected         280 (+- 1)  OK
+  smallest melting current 3519 A (1.95 In); heating at In in steady state w = 0.262
+C. arc: clearing test of the datasheet, power factor 0.15, 30 In to 100 kA, 0 to 90 degrees
+  worst case: 100 kA, closed at 40 degrees: melts after 1.887 ms at 67.1 kA, open after 6.17 ms
+  pre-arcing 2.63e+06, arc 8.38e+06, total 1.1e+07 A^2*s; energy of the arc 354 kJ
+  total I2t at 1250 V [A^2*s]                                        got 1.10029e+07, expected     1.1e+07 (+- 1.1e+05)  OK
+  voltage on the fuse 2057 V, below the peak arc voltage of the datasheet, 2434 V OK
+  energy balance: source - resistances - arc, over the arc           got -1.21525e-14, expected           0 (+- 1e-06)  OK
+  U_arc = 0.85 times the peak of the datasheet: total I2t at 600 V   got     1.19015, expected         1.1 (+- 0.15)  OK
+  U_arc = 0.85 times the peak of the datasheet: total I2t at 800 V   got     1.13162, expected         1.1 (+- 0.15)  OK
+  U_arc = 0.85 times the peak of the datasheet: total I2t at 1000 V  got     1.06789, expected         1.1 (+- 0.15)  OK
+  U_arc = 0.85 times the peak of the datasheet: total I2t at 1250 V  got     0.97809, expected         1.1 (+- 0.15)  OK
+D. fixed step, backward Euler, against the exact solution (100 kA at 40 degrees)
+  step 1 us: error of I2t +0.00 %, arc energy -0.02 %, current at melting +0.00 % got 0.000207385, expected           0 (+- 0.002)  OK
+  step 1 us: melts and opens within two steps of the exact instants; the arc is on its law OK
+  step 10 us: error of I2t +0.62 %, arc energy +0.10 %, current at melting +0.25 % got  0.00620034, expected           0 (+- 0.015)  OK
+  step 10 us: melts and opens within two steps of the exact instants; the arc is on its law OK
+  step 50 us: error of I2t +2.88 %, arc energy +0.38 %, current at melting +1.15 % got   0.0287987, expected           0 (+- 0.08)  OK
+  step 50 us: melts and opens within two steps of the exact instants; the arc is on its law OK
+E. reference values of test_fuse.m (exact solution)
+  slow: melts in the third half-wave                                 OK
+    ref.short = struct('tm', 0.0018871119, 'im', 67078.312, 'tc', 0.0061670846, 'Wpulse', 11002863, 'Warc', 8375645.9, 'E_arc', 354442.48, 'vpk', 2056.7078);
+  test_fuse.m has the values of the case short                       OK
+    ref.hot   = struct('tm', 0.0017073295, 'im', 59949.988, 'tc', 0.0059033964, 'Wpulse', 8221312, 'Warc', 6319966, 'E_arc', 304254.3, 'vpk', 2055.995);
+  test_fuse.m has the values of the case hot                         OK
+    ref.diode = struct('tm', 0.0018925113, 'im', 66950.848, 'tc', 0.006137209, 'Wpulse', 10809600, 'Warc', 8179789.9, 'E_arc', 348358.81, 'vpk', 2056.6951);
+  test_fuse.m has the values of the case diode                       OK
+    ref.slow  = struct('tm', 0.024997067, 'im', 29173.637, 'tc', 0.027238545, 'Wpulse', 2774981.9, 'Warc', 698545.92, 'E_arc', 71301.683, 'vpk', 2052.9174);
+  test_fuse.m has the values of the case slow                        OK
+    ref.rated = struct('w', 0.0079648772, 'Wpulse', 32396.465);
+  test_fuse.m has the values of the case rated                       OK
+    ref.curve = struct('t1', 0.0015673551, 't2', 0.022507815, 't3', 1.0132797, 't4', 101.53721);
+  test_fuse.m has the values of the case curve                       OK
+F. library ../fuse_lib.slx
+  the library is there (ssc_build fuse, in MATLAB, writes it)        OK
+  one block, Fuse (time-current curve and arc)                       OK
+  ports: p on the left, M on top, n on the right                     OK
+  description: the header of the file                                OK
+  8 parameters with defaults and units, 9 variables                  OK
+40 checks, 0 failed
+ALL CHECKS PASSED

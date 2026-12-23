@@ -129,8 +129,7 @@ function [nfail, res] = test_fuse(tol, h, lib)
             nfail = nfail + chk('I2t of the arc, M(6) [A^2*s]', r.M(end, 6), x.Warc, tol*x.Warc);
             nfail = nfail + chk('energy of the arc, M(7) [J]', r.M(end, 7), x.E_arc, tol*x.E_arc);
             nfail = nfail + chk('state at the end (2 = open)', r.st(end), 2, 0);
-            nfail = nfail + chk('current of the open fuse, largest [A]', max(abs(r.i(r.st == 2))), 0, ...
-                2.5e-3 + 1e3*h/1e-6);
+            nfail = nfail + chk('current of the open fuse, largest [A]', max(abs(r.i(r.st == 2))), 0, 2.5e-3);
             if ~c.diode
                 e = sqrt(2)*c.Vac*sin(2*pi*50*r.t(end) + c.angle*pi/180);
                 nfail = nfail + chk('voltage at the end = source [V]', r.v(end), e, 1);
