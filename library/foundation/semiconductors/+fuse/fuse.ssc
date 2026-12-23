@@ -1,0 +1,226 @@
+% MIT License
+%
+% Copyright (c) 2026 Davide Bagnara
+%
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+%
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+%
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component fuse
+% Fuse (time-current curve and arc) : 1.5
+% Two-terminal model of a fuse for the protection of semiconductors. The
+% current heats the element until it melts; then the fuse holds the arc
+% voltage against the current until the current is zero; then it stays open.
+% Symmetric: the same behaviour for both directions. The parameters come from
+% the datasheet with the function fuse_fit.m.
+%
+% Intact    v = R*i
+%   The heating of the element is the sum of nc first-order cells driven by
+%   the square of the current,
+%     tau_k*der(x_k) = a_k*(i/In)^2 - x_k,     w = x_1 + ... + x_nc,
+%   and the fuse melts when w = 1. A constant current I melts it after the
+%   time t given by
+%     (I/In)^2 * sum(a_k*(1 - exp(-t/tau_k))) = 1.
+%   At the two ends of this curve:
+%     short pulse, no heat lost   pre-arcing I2t = In^2/sum(a_k/tau_k)
+%     very long time              smallest melting current = In/sqrt(sum(a_k))
+%   The cells are fitted on the time-current curve of the datasheet from 40 ms
+%   on. For the short circuits cleared in the first half-wave they are fitted
+%   on the method of the guides of the manufacturers: the fuse melts when the
+%   RMS value of the current from the start of the fault meets the curve. This
+%   is the safe side to protect a semiconductor. A constant current that melts
+%   the fuse in less than 40 ms does it later than on the curve, up to 30 % in
+%   current; fuse_fit.m has the other choice, the whole curve.
+%   I0 is the load carried for a long time before the start of the run: it
+%   sets the initial heating, w = sum(a_k)*(I0/In)^2. With I0 = 0 the fuse
+%   is cold, as in the curve of the datasheet.
+%
+% Arcing    i = Goff*v + i_arc(v)
+%   i_arc is zero inside -U_arc ... U_arc and has the slope 1/R_arc outside:
+%   while the current flows the fuse holds the voltage U_arc against it,
+%     L*di/dt = u(t) - R_circuit*i - U_arc,
+%   so that the arcing time, the I2t and the energy of the arc come from the
+%   circuit. The voltage of a real arc is not constant and grows with the
+%   working voltage: U_arc is the level that gives the total (clearing) I2t
+%   of the datasheet at the working voltage (fuse_fit.m). As a first guess
+%   take 0.85 times the peak arc voltage of the datasheet at that voltage:
+%   the total I2t is right at the rated voltage, up to 25 % too high at half
+%   of it.
+%
+% Open      i = Goff*v
+%   From the instant at which the arc has no more current, for good.
+%
+% Ports: p (left), n (right); M measurements (top), dimensionless SI values:
+%   M(1)  state: 0 intact, 1 arcing, 2 open
+%   M(2)  current p -> n [A]
+%   M(3)  voltage p - n [V]
+%   M(4)  heating of the element, w: the fuse melts at 1
+%   M(5)  I2t of the last current pulse [A^2*s]. The count starts again each
+%         time the current goes above 10 % of In in either direction: it is
+%         the I2t of the half-wave, the same that a thyristor in series
+%         carries, and after the opening it stays at the I2t let through
+%   M(6)  the part of it with the arc [A^2*s]; M(5) - M(6) is the pre-arcing
+%         part
+%   M(7)  energy of the arc [J]
+% In the Simscape log also i_arc, the current of the arc (zero outside the
+% arcing), its power p_arc, the cells x and i2t, the integral of i^2 from the
+% start of the run.
+%
+% Not modelled: the rise of R while the element heats up (R is the value at
+% the rated current), the build-up of the arc voltage (here a step), a fuse
+% used above its voltage or its breaking capacity (the block always clears
+% once the voltage of the circuit goes below U_arc), the wear of the element
+% under load cycles, the tolerance of the time-current curve.
+%
+% Defaults: Eaton Bussmann 170M7532 (aR, 1800 A, 1250 V). R from its 280 W at
+% the rated current; a and tau from its time-current curve, up to 1000 s, and
+% from its pre-arcing I2t, 1.7e6 A^2*s, within 2 % of the current; U_arc for
+% its total I2t, 11e6 A^2*s at 1250 V, power factor 0.15, up to 100 kA. The
+% peak let-through current is then up to 10 % below the curve of the
+% datasheet, which gives the largest values. For another working voltage or
+% another fuse run fuse_fit.m.
+
+  nodes
+    p = foundation.electrical.electrical; % p:left
+    n = foundation.electrical.electrical; % n:right
+  end
+
+  % measurements, see the header
+  outputs
+    M = {zeros(7, 1), '1'}; % M:top
+  end
+
+  parameters
+    % --- ratings ---
+    In    = {1800,    'A'    }; % Rated current I_n (RMS)
+    R     = {86.4e-6, 'Ohm'  }; % Resistance: power loss at I_n over I_n^2
+    % --- melting ---
+    a     = {[4.644e-5 1.376e-3 6.684e-3 1.351e-3 6.075e-3 2.592e-2 0.2202], '1'}; % Heating of the cells at I_n in steady state [a1 ... an] (the fuse melts at 1)
+    tau   = {[1e-4 1.308e-3 1.71e-2 0.2236 2.924 38.24 500],                   's'}; % Time constants of the cells [tau1 ... taun]
+    I0    = {0,       'A'    }; % Load before the start of the run, I_0 (RMS)
+    % --- arc and open fuse ---
+    U_arc = {2050,    'V'    }; % Arc voltage U_arc, at the working voltage
+    R_arc = {1e-4,    'Ohm'  }; % Slope resistance of the arc
+    Goff  = {1e-6,    '1/Ohm'}; % Conductance of the open fuse
+  end
+
+  parameters (Access = private)
+    nc = numel(tau);  % Number of cells
+    Ip = 0.1*In;      % Current above which a pulse is counted in M(5)
+  end
+
+  variables
+    i     = {0, 'A'};  % Current p -> n
+    v     = {0, 'V'};  % Voltage p - n
+    i_arc = {0, 'A'};  % Current of the arc
+    w     = {0, '1'};  % Heating of the element, M(4)
+    st    = {0, '1'};  % State code, M(1)
+    i2t   = {value = {0, 'A^2*s'}, priority = priority.high}; % Integral of i^2 from the start of the run
+    i2t_a = {value = {0, 'A^2*s'}, priority = priority.high}; % Integral of i^2 during the arc
+    E_arc = {value = {0, 'J'},     priority = priority.high}; % Energy of the arc
+  end
+
+  variables (ExternalAccess = observe)
+    x = {zeros(1, nc), '1'};  % Heating of the cells (set I0, not this)
+  end
+
+  variables (Event = true)
+    i2t_0 = {0, 'A^2*s'};  % i2t at the start of the last current pulse
+  end
+
+  intermediates (ExternalAccess = observe)
+    p_arc = v*i_arc;  % Power of the arc
+  end
+
+  branches
+    i : p.i -> n.i;
+  end
+
+  equations
+    assert(In > 0 && R > 0, 'The rated current In and the resistance R must be positive')
+    assert(numel(a) == nc, 'a and tau must have the same number of cells')
+    assert(all(a >= 0) && all(tau > 0), 'The cells need a not negative and tau positive')
+    assert(I0 >= 0 && sum(a)*(I0/In)^2 < 1, 'I0 must not be negative nor melt the fuse: sum(a)*(I0/In)^2 must be less than 1')
+    assert(U_arc > 0 && R_arc > 0, 'The arc voltage U_arc and the slope resistance R_arc must be positive')
+    assert(Goff > 0, 'The conductance Goff of the open fuse must be positive')
+
+    v == p.v - n.v;
+    tau.*x.der == a*(i/In)^2 - x;
+    w == sum(x);
+    der(i2t)   == i*i;
+    der(i2t_a) == i_arc*i_arc;
+    der(E_arc) == p_arc;
+    M == [st; i/{1, 'A'}; v/{1, 'V'}; w; (i2t - i2t_0)/{1, 'A^2*s'}; i2t_a/{1, 'A^2*s'}; E_arc/{1, 'J'}];
+  end
+
+  equations (Initial = true)
+    x == a*(I0/In)^2;
+  end
+
+  events
+    when edge(i > Ip)
+      i2t_0 = i2t;            % a pulse p -> n starts
+    elsewhen edge(i < -Ip)
+      i2t_0 = i2t;            % a pulse n -> p starts
+    end
+  end
+
+  modecharts (ExternalAccess = observe)
+    sm = modechart
+      modes
+        mode INTACT
+          equations
+            v     == R*i;
+            i_arc == {0, 'A'};
+            st    == 0;
+          end
+        end
+        mode ARCING          % melted: the arc holds U_arc against the current
+          equations
+            i     == Goff*v + i_arc;
+            % zero inside -U_arc ... U_arc, slope 1/R_arc outside (odd function of v)
+            i_arc == (max(v - U_arc, {0, 'V'}) + min(v + U_arc, {0, 'V'}))/R_arc;
+            st    == 1;
+          end
+        end
+        mode OPEN            % the arc is out: open for good
+          equations
+            i     == Goff*v;
+            i_arc == {0, 'A'};
+            st    == 2;
+          end
+        end
+      end
+      transitions
+        INTACT -> ARCING : w >= 1;
+        % the arc has no more current: only the leakage below U_arc is left. Written on the current, which
+        % does not jump when the fuse melts, and not on the voltage, which does
+        ARCING -> OPEN   : abs(i) < Goff*U_arc;
+      end
+    end
+  end
+
+  annotations
+    p : Side = left;
+    n : Side = right;
+    M : Side = top;
+    UILayout = [UIGroup("Ratings", In, R)
+                UIGroup("Melting", a, tau, I0)
+                UIGroup("Arc and open fuse", U_arc, R_arc, Goff)];
+  end
+
+end
