@@ -100,6 +100,19 @@ with thermal ports** (losses and temperatures, no transient).
   their defaults, variables); `test_sscb.m` runs the block alone and the bench, with and without
   the protections, in Simscape, also with the fixed-step local solver and with the blocks taken
   from `sscb_lib.slx`. Defaults: 2 kV / 3000 A, crest at 3.6 kV.
+- **`fuse`** — Fuse for the protection of semiconductors: it melts, then holds the arc voltage
+  against the current until the current is zero, then stays open. The heating of the element is a
+  sum of first-order cells driven by the square of the current. `fuse_fit.m` finds the cells and the
+  arc voltage from the datasheet: time-current curve, pre-arcing I²t, total I²t at the working
+  voltage. A short circuit cleared in the first half-wave melts the fuse as with the method of the
+  guides of the manufacturers, where the RMS value of the current from the start of the fault meets
+  the time-current curve. The output `M` gives the state, current, voltage and heating, the I²t of
+  the last half-wave, to be compared with that of the thyristor in series, and the energy of the
+  arc. `check_fuse.py` reads the equations from the file, checks them against the datasheet and
+  against the exact solution of the circuit, and checks that `fuse_lib.slx` is the library built
+  from the file; `test_fuse.m` runs the same cases in Simscape, also with the fixed-step local
+  solver and with the block taken from `fuse_lib.slx`. Defaults: Eaton Bussmann 170M7532 (aR,
+  1800 A, 1250 V).
 
 ## `pwr_electronics`
 
