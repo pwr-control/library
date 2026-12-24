@@ -67,7 +67,9 @@ tau_c·d(mO2)/dt        = i/(4F) − mO2
   through zero below it. It has no singular point: the model also runs at no load and with a current forced
   backwards, where the voltage rises steeply above the no-load value (a stack takes almost no reverse
   current). The internal current `i_n` (hydrogen that crosses the membrane) sets the voltage at no load,
-  which is far below `e`.
+  which is far below `e`. In the component the function is evaluated on a positive argument, as
+  `−A·asinh(−x)` when `x` is negative: on a large negative argument `asinh` loses digits and the solver does
+  not converge with a reverse current.
 - **Concentration.** `−B·ln(c)`, where `c = pO2*/pO2 − i_f/i_lim` is the oxygen at the catalyst over its value
   at rest: it falls with the current, and it is zero at the limiting current `i_lim`. When the oxygen pressure
   dips after a load step the limiting current falls with it. Below `c` = 0.02 the logarithm continues as a
@@ -172,7 +174,9 @@ the values of the example scaled to the largest current. Change them afterwards.
 ## How to use it
 
 1. Put `library/masked_models/pem_fuel_cell` on the MATLAB path (`addpath(genpath(...))` of the library adds
-   it) and build the Simscape library once: `ssc_build pemfc_stack` in `library/foundation/electrochemical`.
+   it). The Simscape library `pemfc_stack_lib.slx` and the block are in the repository, built with R2026b (an
+   earlier release does not open them); with a later release build the Simscape library again if the block
+   does not compile: `ssc_build pemfc_stack` in `library/foundation/electrochemical`.
 2. Make the struct: `p = pem_fuel_cell_param_example()` or `p = pem_fuel_cell_fit(i, u, Ncells, ...)`, and
    look at its curve with `pem_fuel_cell_curve`.
 3. Drop the block into the model, set its mask parameter to the struct, connect `fc+` and `fc-`.
@@ -195,9 +199,9 @@ terminals the stack starts at its no-load voltage, with a current source at its 
   blocking diode or the converter in the model as in the plant.
 - **Ageing.** One struct is one state of health: for beginning and end of life use two structs, each from
   its own curve.
-- **Solver.** The equations are smooth; the block works with the variable-step solvers and with the
-  fixed-step local solver of a switching model (Backward Euler). The fastest time constant is the double
-  layer under load (about 1 ms with the example).
+- **Solver.** The equations are smooth, and the fastest time constant is the double layer under load (about
+  1 ms with the example). The test bench runs with a variable-step solver (`ode23t`). In a switching model
+  with the fixed-step local solver (Backward Euler) the step of the converter is far shorter than that.
 
 ## Coming from the previous version of `pemfc_stack`
 
@@ -231,6 +235,28 @@ three cases against `pem_fuel_cell_curve` and against the closed forms above:
 Below 20 A the ramp of the first case is faster than the double layer of an unloaded stack (0.75 s), so the
 comparison starts there. In the step the voltage goes from 308.6 V to 292.4 V at the edge, to about 273 V
 within 5 ms, down to 264.8 V after 0.1 s (the oxygen dip) and back to 273.3 V.
+
+Results with MATLAB R2026b (Simscape 26.2), 2026-12-24: the three cases pass, 17 checks of 17, with no solver
+warning; the function takes about 30 s with the construction of the bench.
+
+| Quantity | Equations | Simscape |
+|---|---|---|
+| polarization: largest distance from the curve, 20 to 500 A | about 0.05 V | 0.047 V |
+| polarization: the same up to 650 A | about 0.34 V | 0.340 V |
+| step: voltage before the step | 308.63 V | 308.63 V |
+| step: just after the edge | 292.4 V | 292.36 V |
+| step: 5 ms later | 272.9 V | 272.94 V |
+| step: lowest voltage | 264.8 V after 0.10 s | 264.76 V after 0.099 s |
+| step: at the end | 273.33 V | 273.33 V |
+| step: dip of the hydrogen pressure | 0.1479 bar | 0.1479 bar |
+| step: dip of the oxygen pressure | 0.0680 bar | 0.0680 bar |
+| reverse: no load | 391.23 V | 391.23 V |
+| reverse: at −5 A | 595.45 V | 595.45 V |
+
+"Equations" are the same equations integrated outside Simscape. The distance from the curve in the first case
+is the ramp itself (2 A/s), which the gas supply and the double layer follow with their delays. With a
+constant 300 A from time zero the run starts at 273.33 V, 1.5 bar and 0.3 bar and stays there: the start is
+at steady state.
 
 ## Changing the block
 
