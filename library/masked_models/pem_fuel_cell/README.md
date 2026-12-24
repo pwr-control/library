@@ -180,7 +180,9 @@ the values of the example scaled to the largest current. Change them afterwards.
 2. Make the struct: `p = pem_fuel_cell_param_example()` or `p = pem_fuel_cell_fit(i, u, Ncells, ...)`, and
    look at its curve with `pem_fuel_cell_curve`.
 3. Drop the block into the model, set its mask parameter to the struct, connect `fc+` and `fc-`.
-4. Log `m` when the pressures, the hydrogen or the heat are of interest.
+4. Log `m` when the pressures, the hydrogen or the heat are of interest. It is an 8×1 matrix signal: a
+   To Workspace block in the array format stores it as 8×1×N, unless a Reshape block (1-D array) comes
+   before it.
 
 The run starts at steady state at the current of time zero: with an inductor at zero current on the
 terminals the stack starts at its no-load voltage, with a current source at its working point.
@@ -195,13 +197,16 @@ terminals the stack starts at its no-load voltage, with a current source at its 
   is not subtracted: the block gives the gross power of the stack.
 - **Equal cells.** One cell times `Ncells`: no weak cell, no cell reversal.
 - **Reverse current.** The model stays solvable and the voltage rises steeply, as a real stack does at
-  first; what happens next in a real stack (it must not be fed backwards) is not represented. Put the
-  blocking diode or the converter in the model as in the plant.
+  first; what happens next in a real stack (it must not be fed backwards) is not represented. A short
+  reverse pulse charges the double layer before anything else: the voltage rises by its charge over `Cdlc`.
+  Put the blocking diode or the converter in the model as in the plant.
 - **Ageing.** One struct is one state of health: for beginning and end of life use two structs, each from
   its own curve.
 - **Solver.** The equations are smooth, and the fastest time constant is the double layer under load (about
-  1 ms with the example). The test bench runs with a variable-step solver (`ode23t`). In a switching model
-  with the fixed-step local solver (Backward Euler) the step of the converter is far shorter than that.
+  1 ms with the example). The test bench runs with a variable-step solver (`ode23t`). The block has also
+  been run in a switching model with the fixed-step local solver (Backward Euler, step 0.5 µs, three stacks
+  on three boost legs): each stack starts at its no-load voltage with no current and, 0.35 s after the load
+  ramp, is within 1 V of its steady-state curve, with the pressures still recovering.
 
 ## Coming from the previous version of `pemfc_stack`
 
