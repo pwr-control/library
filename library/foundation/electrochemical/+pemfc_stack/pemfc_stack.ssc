@@ -125,6 +125,7 @@ component pemfc_stack
     variables (ExternalAccess = observe)
         uc = { 0, 'V' };                % Activation and concentration loss of the stack
         i_f = { 0, 'A' };               % Current of the reaction
+        vact = { 0, 'V' };              % Activation loss of one cell
         vconc = { 0, 'V' };             % Concentration loss of one cell
         pH2_star = { 1, '1' };          % Hydrogen partial pressure [bar]
         pO2_star = { 1, '1' };          % Oxygen partial pressure [bar]
@@ -161,6 +162,14 @@ component pemfc_stack
         tau_a*mH2_net.der == icell/(2*F) - mH2_net;
         tau_c*mO2_net.der == icell/(4*F) - mO2_net;
 
+        % Activation loss (one cell). asinh is odd and is evaluated on a positive argument: on a
+        % large negative one (reverse current) it loses digits and the solver does not converge
+        if i_f + i_n >= 0
+            vact == A*asinh((i_f + i_n)/(2*i_0));
+        else
+            vact == -A*asinh(-(i_f + i_n)/(2*i_0));
+        end
+
         % Concentration loss (one cell)
         if c >= c1
             vconc == -B*log(c);
@@ -169,7 +178,7 @@ component pemfc_stack
         end
 
         % Activation and concentration loss behind the double layer (stack)
-        uc == Ncells*(A*asinh((i_f + i_n)/(2*i_0)) + vconc);
+        uc == Ncells*(vact + vconc);
         icell == i_f + Cdlc*uc.der;
 
         % Stack voltage

@@ -47,7 +47,7 @@ function update_pem_fuel_cell()
         load_system(lib);
         set_param(lib, 'Lock', 'off');
     end
-    if isempty(find_system(lib, 'SearchDepth', 1, 'Name', sub))
+    if isempty(find_system(lib, 'SearchDepth', 1, 'Type', 'block', 'Name', sub))     % blocks only: the library has the same name
         add_block('built-in/SubSystem', blk, 'Position', [200 150 330 260]);
     end
 
@@ -66,8 +66,10 @@ function update_pem_fuel_cell()
     meas = add_once(blk, 'meas', 'nesl_utility/PS-Simulink Converter', 'Position', [340 263 370 283]);
     set_param(meas, 'Unit', '1');
     mout = add_once(blk, 'm',   'built-in/Outport', 'Port', '1', 'Position', [420 266 450 280]);
-    cpp  = add_once(blk, 'fc+', 'nesl_utility/Connection Port', 'Side', 'Right', 'Port', '1', 'Position', [340 88 370 102]);
-    cpn  = add_once(blk, 'fc-', 'nesl_utility/Connection Port', 'Side', 'Right', 'Port', '2', 'Position', [340 118 370 132]);
+    cpp  = add_once(blk, 'fc+', 'nesl_utility/Connection Port', 'Side', 'Right', 'Port', '1', 'Orientation', 'left', ...
+                    'Position', [340 88 370 102]);     % orientation left: the port of the block faces the stack
+    cpn  = add_once(blk, 'fc-', 'nesl_utility/Connection Port', 'Side', 'Right', 'Port', '2', 'Orientation', 'left', ...
+                    'Position', [340 118 370 132]);
 
     % ---- lines (added only when the destination port is free)
     ph_m = get_param(meas, 'PortHandles');

@@ -159,7 +159,7 @@ function build_bench(mdl, here)
     tab  = add_block('simulink/Lookup Tables/1-D Lookup Table', [mdl '/i_of_t'], 'Position', [600 270 650 310], 'Orientation', 'left');
     set_param(tab, 'BreakpointsForDimension1', 'tb.t', 'Table', 'tb.i', 'ExtrapMethod', 'Clip');
     logm = add_block('built-in/ToWorkspace', [mdl '/m_log'], 'Position', [330 60 400 90]);
-    set_param(logm, 'VariableName', 'm_log', 'SaveFormat', 'Timeseries');
+    set_param(logm, 'VariableName', 'm_log', 'SaveFormat', 'Timeseries', 'MaxDataPoints', 'inf');   % not only the last 1000 points
 
     ph_fc  = get_param(fc,   'PortHandles');
     ph_src = get_param(src,  'PortHandles');
@@ -168,7 +168,7 @@ function build_bench(mdl, here)
     ph_cv  = get_param(conv, 'PortHandles');
     add_line(mdl, port1(clk, 'Outport'), port1(tab, 'Inport'));
     add_line(mdl, port1(tab, 'Outport'), ph_cv.Inport(1));
-    add_line(mdl, ph_fc.Outport(1), port1(logm, 'Inport'));
+    add_line(mdl, ph_fc.Outport(1), port1(logm, 'Inport'), 'autorouting', 'on');
 
     % the physical-signal input of the source is the port that accepts the line of the converter; the other two
     % are its terminals (their order only sets the sign of the current: current_sign finds it)
