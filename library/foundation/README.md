@@ -364,8 +364,18 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
 
 ## `electrochemical`
 
-- **`pemfc_stack`** — PEM fuel-cell stack: anode and cathode gas dynamics, Nernst voltage, ohmic
-  drop and an RC activation/concentration branch. Isothermal, no membrane hydration model.
+- **`pemfc_stack`** — PEM fuel-cell stack at constant temperature, `Ncells` equal cells in series:
+  reversible (Nernst) voltage from the enthalpy and the entropy of the reaction at the stack
+  temperature and at the partial pressures of hydrogen and oxygen; activation loss as
+  `A*asinh((i + i_n)/(2*i_0))` (Tafel law with exchange and internal current, defined at no load
+  and with reverse current); concentration loss with a limiting current that follows the oxygen
+  pressure; double-layer capacitance across the two; ohmic resistance; gas pressures that dip
+  after a load step (lag of the supply on the volume of the cell) and come back to their set
+  value. Starts at steady state. Outputs: the two pressures, the two net flows and `M` (8×1:
+  voltage, current, reversible voltage, losses, pressures, hydrogen consumed, heat). No thermal
+  model and no membrane hydration model. Wrapped with one parameter struct, a curve function, a
+  fit on a polarization curve and a test bench by the block
+  [`pem_fuel_cell`](../masked_models/pem_fuel_cell) of `masked_models`.
 
 ## `electronics`
 
