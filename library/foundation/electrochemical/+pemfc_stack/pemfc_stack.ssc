@@ -1,17 +1,17 @@
 % MIT License
-% 
+%
 % Copyright (c) 2025 Davide Bagnara
-% 
+%
 % Permission is hereby granted, free of charge, to any person obtaining a copy
 % of this software and associated documentation files (the "Software"), to deal
 % in the Software without restriction, including without limitation the rights
 % to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 % copies of the Software, and to permit persons to whom the Software is
 % furnished to do so, subject to the following conditions:
-% 
+%
 % The above copyright notice and this permission notice shall be included in all
 % copies or substantial portions of the Software.
-% 
+%
 % THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 % IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 % FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -22,9 +22,54 @@
 
 component pemfc_stack
 % pemfc N stack
+% PEM fuel cell stack at constant temperature, Ncells cells in series, seen
+% from its two terminals. Current positive out of u+.
+%
+% Voltage    u = Ncells*e - uc - Rohm0*i
+%   e    reversible (Nernst) voltage of one cell at the temperature T and at
+%        the partial pressures of hydrogen and oxygen, in bar:
+%          e = (DH - T*DS)/(2F) + R*T/(2F)*log(pH2* * sqrt(pO2*))
+%        DH = 285.83 kJ/mol and DS = 163.3 J/(mol K), hydrogen and oxygen to
+%        liquid water: 1.229 V at 25 degC, 1.19 V at 70 degC.
+%   uc   activation and concentration loss of the Ncells cells, behind the
+%        double layer: the current i_f of the reaction follows the terminal
+%        current through the capacitance Cdlc,
+%          Cdlc*der(uc) = i - i_f
+%          uc = Ncells*(A*asinh((i_f + i_n)/(2*i_0)) - B*log(c))
+%          c  = pO2*/pO2 - i_f/i_lim
+%        The first term is the Tafel law A*log((i_f + i_n)/i_0) for any
+%        current above i_0, and it stays defined at no load and for a
+%        reverse current. i_n is the internal current (hydrogen crossover):
+%        it sets the voltage at no load. c is the oxygen at the catalyst
+%        over its value at rest: it falls with the current (limiting current
+%        i_lim) and with the oxygen pressure. Below c = 0.02 the logarithm
+%        continues as a straight line, so that the model stays solvable past
+%        the limiting current. B = 0: no concentration loss.
+%   Rohm0  ohmic resistance of the stack: the only part of the voltage that
+%        follows the current at once, and what a converter sees at its
+%        ripple frequency.
+%
+% Gas pressures (one cell, x = H2 with z = 2 and volume Va, x = O2 with
+% z = 4 and volume Vc)
+%          p0*V/(R*T)*der(px*) = mx - i/(z*F) + p0*V/(R*T)*(px - px*)/tau_p
+%          tau*der(mx) = i/(z*F) - mx
+%   The supply follows the consumption with the lag tau (tau_a, tau_c) and
+%   brings the pressure back to its set value (pH2, pO2) with the time
+%   constant tau_p (tau_pa, tau_pc). After a step of the current the
+%   pressures dip and come back; at steady state they are at the set values
+%   for any load. Without the last term (tau_p very long) a pressure never
+%   comes back. Large volumes: the pressures do not move.
+%
+% The run starts at steady state for the current that the circuit gives at
+% t = 0. Steady-state curve and parameters from a polarization curve:
+% pem_fuel_cell_curve.m, pem_fuel_cell_fit.m (masked_models/pem_fuel_cell).
+%
+% Outputs: pH2*, pO2* [bar], mH2net, mO2net [mol/s] of one cell, and M [8x1],
+% numbers in the units given: stack voltage [V], current [A], Ncells*e [V],
+% uc [V], pH2* [bar], pO2* [bar], hydrogen consumed by the stack [g/s], heat
+% released in the stack [W] (product water liquid).
 
-
-    nodes  
+    nodes
         u_p = foundation.electrical.electrical; % u+:right
         u_n = foundation.electrical.electrical; % u-:right
     end
@@ -34,34 +79,66 @@ component pemfc_stack
         pO2_out = { 0, '1' }; % pO2*:right
         mH2_net_out = { 0, 'mol/s' }; % mH2net:right
         mO2_net_out = { 0, 'mol/s' }; % mO2net:right
+        M = { zeros(8, 1), '1' }; % M:right
     end
+
     parameters
-        F = {96487, 'A*s/mol'};         % F
-        R = {8.314, 'J/K/mol'};         % R
-        T = {298, 'K'};                 % T
-        DGibbs = {285800, 'J/mol'};     % DGibbs_H2O(l)
-        n = {2, '1'};                   % n of electron
-        Va = {8e-6, 'm^3'};             % anode volume
-        Vc = {8e-6, 'm^3'};             % cathode volume
-        tau_a = {1, 's'};               % anode time costant
-        tau_c = {1, 's'};               % cathode time costant
-        p0 = {1e5, 'Pa'};               % standard reference pressure
-        Ncells = {328, '1'};            % Numbers of Cells
-        Rohm0 = {0.42, 'Ohm'};           % Rohm0
-        Ract = {0.42, 'Ohm'};            % Ract
-        Rconc = {0.42, 'Ohm'};           % Rconc
-        Cdlc = {2, 'F'};                % Double layer capacitance
+        % --- stack and operating point ---
+        Ncells = {400, '1'};            % Number of cells in series
+        T = {343.15, 'K'};              % Stack temperature
+        pH2 = {1.5, '1'};               % Hydrogen partial pressure at the anode catalyst [bar]
+        pO2 = {0.3, '1'};               % Oxygen partial pressure at the cathode catalyst [bar]
+        % --- polarization curve ---
+        A = {0.03, 'V'};                % Tafel slope of one cell (natural logarithm)
+        i_0 = {2.2e-4, 'A'};            % Exchange current
+        i_n = {0.24, 'A'};              % Internal current (hydrogen crossover)
+        Rohm0 = {0.08, 'Ohm'};          % Ohmic resistance of the stack
+        B = {0.03, 'V'};                % Concentration loss of one cell (0: none)
+        i_lim = {600, 'A'};             % Limiting current at the oxygen pressure pO2
+        % --- double layer ---
+        Cdlc = {0.015, 'F'};            % Double-layer capacitance of the stack (cells in series)
+        % --- gas supply (one cell) ---
+        Va = {5e-6, 'm^3'};             % Anode volume
+        Vc = {8e-6, 'm^3'};             % Cathode volume
+        tau_a = {0.05, 's'};            % Lag of the hydrogen flow on the current
+        tau_c = {0.1, 's'};             % Lag of the air flow on the current
+        tau_pa = {0.1, 's'};            % Recovery time of the anode pressure
+        tau_pc = {0.1, 's'};            % Recovery time of the cathode pressure
+    end
+
+    parameters (Access = private)
+        F = {96485.33212, 'A*s/mol'};   % Faraday constant
+        R = {8.314462618, 'J/K/mol'};   % Gas constant
+        p0 = {1e5, 'Pa'};               % Standard pressure (1 bar), unit of pH2* and pO2*
+        DH = {285.83e3, 'J/mol'};       % Enthalpy of H2 + 1/2 O2 -> H2O (liquid)
+        DS = {163.30, 'J/K/mol'};       % Entropy lost by the same reaction
+        MH2 = {2.01588e-3, 'kg/mol'};   % Molar mass of hydrogen
+        c1 = 0.02;                      % Oxygen at the catalyst below which the concentration loss is a straight line
+        p_eps = 1e-3;                   % Width of the smooth lower limit of the pressures in the logarithm
     end
 
     variables
-        e = { 0, 'V' };
-        u = { 0, 'V' };
-        uc = { 0, 'V' };
-        icell = { 0, 'A' };
-        pH2_star = { value = { 8 , '1' }, priority = priority.high };
-        pO2_star = { value = { 8 , '1' }, priority = priority.high };
-        mH2_net = { 0, 'mol/s' };
-        mO2_net = { 0, 'mol/s' };
+        u = { 0, 'V' };                 % Stack voltage
+        icell = { 0, 'A' };             % Stack current, out of u+
+    end
+
+    variables (ExternalAccess = observe)
+        uc = { 0, 'V' };                % Activation and concentration loss of the stack
+        i_f = { 0, 'A' };               % Current of the reaction
+        vconc = { 0, 'V' };             % Concentration loss of one cell
+        pH2_star = { 1, '1' };          % Hydrogen partial pressure [bar]
+        pO2_star = { 1, '1' };          % Oxygen partial pressure [bar]
+        mH2_net = { 0, 'mol/s' };       % Net hydrogen flow into the anode of one cell
+        mO2_net = { 0, 'mol/s' };       % Net oxygen flow into the cathode of one cell
+    end
+
+    intermediates (ExternalAccess = observe)
+        pH2_pos = (pH2_star + sqrt(pH2_star^2 + p_eps^2))/2;                % max(pH2*, 0), smooth
+        pO2_pos = (pO2_star + sqrt(pO2_star^2 + p_eps^2))/2;                % max(pO2*, 0), smooth
+        e = (DH - T*DS)/(2*F) + R*T/(2*F)*log(pH2_pos*sqrt(pO2_pos));       % Reversible voltage of one cell
+        c = pO2_pos/pO2 - i_f/i_lim;                                        % Oxygen at the catalyst over its value at rest
+        mH2 = Ncells*(i_f + i_n)/(2*F)*MH2;                                 % Hydrogen consumed by the stack
+        q = Ncells*DH/(2*F)*(i_f + i_n) - u*icell;                          % Heat released in the stack
     end
 
     branches
@@ -69,28 +146,58 @@ component pemfc_stack
     end
 
     equations
+        assert(Ncells >= 1, 'Ncells must be at least 1')
+        assert(T > 0 && pH2 > 0 && pO2 > 0, 'The temperature T and the pressures pH2 and pO2 must be positive')
+        assert(A > 0 && i_0 > 0 && i_n >= 0, 'A and i_0 must be positive, i_n not negative')
+        assert(Rohm0 >= 0 && B >= 0 && i_lim > 0, 'Rohm0 and B must not be negative, i_lim must be positive')
+        assert(Cdlc > 0 && Va > 0 && Vc > 0, 'Cdlc and the volumes Va and Vc must be positive')
+        assert(tau_a > 0 && tau_c > 0 && tau_pa > 0 && tau_pc > 0, 'The time constants must be positive')
+
         u == u_p.v - u_n.v;
 
-        % Transport (single cell)
-        Va/(R*T)*p0*pH2_star.der == mH2_net - icell/(2*F);
-        Vc/(R*T)*p0*pO2_star.der == mO2_net - icell/(4*F);
+        % Gas pressures and supply (one cell)
+        p0*Va/(R*T)*pH2_star.der == mH2_net - icell/(2*F) + p0*Va/(R*T)*(pH2 - pH2_star)/tau_pa;
+        p0*Vc/(R*T)*pO2_star.der == mO2_net - icell/(4*F) + p0*Vc/(R*T)*(pO2 - pO2_star)/tau_pc;
         tau_a*mH2_net.der == icell/(2*F) - mH2_net;
         tau_c*mO2_net.der == icell/(4*F) - mO2_net;
-        
-        % Nernst (single cell)
-        e == DGibbs/(n*F) + R*T/(n*F)*log(pH2_star*(pO2_star)^0.5);
-        
-        % Additional voltage drops (whole cells)
-        uc == (icell - Cdlc * uc.der)*(Ract+Rconc)
-        
-        % PEMFC output voltage (whole cells)
-        u == Ncells*e - icell*Rohm0 - uc;
-                
-        % Ouputs
+
+        % Concentration loss (one cell)
+        if c >= c1
+            vconc == -B*log(c);
+        else
+            vconc == B*(-log(c1) + (c1 - c)/c1);
+        end
+
+        % Activation and concentration loss behind the double layer (stack)
+        uc == Ncells*(A*asinh((i_f + i_n)/(2*i_0)) + vconc);
+        icell == i_f + Cdlc*uc.der;
+
+        % Stack voltage
+        u == Ncells*e - uc - Rohm0*icell;
+
+        % Outputs
         pH2_out == pH2_star;
         pO2_out == pO2_star;
-        mH2_net == mH2_net_out;
-        mO2_net == mO2_net_out;
+        mH2_net_out == mH2_net;
+        mO2_net_out == mO2_net;
+        M == [u/{1, 'V'}; icell/{1, 'A'}; Ncells*e/{1, 'V'}; uc/{1, 'V'}; pH2_star; pO2_star; ...
+              mH2/{1e-3, 'kg/s'}; q/{1, 'W'}];
+    end
+
+    % steady state at the current of t = 0
+    equations (Initial = true)
+        pH2_star == pH2;
+        pO2_star == pO2;
+        mH2_net == icell/(2*F);
+        mO2_net == icell/(4*F);
+        i_f == icell;
+    end
+
+    annotations
+        UILayout = [UIGroup("Stack", Ncells, T, pH2, pO2)
+                    UIGroup("Polarization curve", A, i_0, i_n, Rohm0, B, i_lim)
+                    UIGroup("Double layer", Cdlc)
+                    UIGroup("Gas supply", Va, Vc, tau_a, tau_c, tau_pa, tau_pc)];
     end
 
 end

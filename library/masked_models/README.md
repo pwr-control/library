@@ -209,6 +209,28 @@ block name, mask and output bus and far fewer non-virtual blocks, see
   analytical OCV curve and a Kalman SOC estimator; the mask exposes the OCV coefficients, the RC
   branch, the hysteresis, the initial SOC and the Kalman covariances.
 
+## `pem_fuel_cell`
+
+- `pem_fuel_cell.slx` — block `pem_fuel_cell`: a PEM fuel cell stack seen from its two terminals
+  (`fc+`, `fc-`), built on the Simscape component `pemfc_stack.pemfc_stack` of
+  [`../foundation/electrochemical`](../foundation/electrochemical). Reversible voltage at the stack
+  temperature and gas pressures, activation, concentration and ohmic losses, double layer, dip and
+  recovery of the gas pressures after a load step; constant temperature. Mask parameter `p`, one
+  struct (`pem_fuel_cell/pem_fuel_cell_param_example.m`: a generic stack of 400 cells, 100 kW
+  class; `pem_fuel_cell/pem_fuel_cell_fit.m` makes it from the points of a polarization curve,
+  `pem_fuel_cell/pem_fuel_cell_curve.m` gives the steady-state curve of a struct). Output `m`
+  (8×1: voltage, current, reversible voltage, losses, pressures, hydrogen consumed, heat; indices
+  in `pem_fuel_cell/pem_fuel_cell_m_index.m`). Model, parameters, limits and test bench in
+  [`pem_fuel_cell/README.md`](pem_fuel_cell/README.md); `pem_fuel_cell/update_pem_fuel_cell.m`
+  builds the library once `pemfc_stack_lib.slx` has been built:
+
+  ```matlab
+  cd library/foundation/electrochemical
+  ssc_build pemfc_stack
+  cd ../../masked_models/pem_fuel_cell
+  update_pem_fuel_cell
+  ```
+
 ## `mechanical_components`
 
 - `simple_flexible_shaft.slx` — two-inertia torsional shaft wrapping the `flexshaft` component.
