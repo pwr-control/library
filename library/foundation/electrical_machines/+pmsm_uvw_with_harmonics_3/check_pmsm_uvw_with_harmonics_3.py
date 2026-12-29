@@ -35,7 +35,7 @@ PORTS_RIGHT = ['S', 'id_out', 'iq_out', 'ud_out', 'uq_out', 'ed_out', 'eq_out', 
                'psi_r_u_out', 'psi_r_v_out', 'psi_r_w_out', 'psi_r_d_out', 'psi_r_q_out', 'psi_r_alpha_out',
                'psi_r_beta_out', 'tau_out', 'omega_out', 'omega_m_out', 'theta_out', 'pin_out', 'pout_out']
 
-STATES = ['omega', 'theta', 'iu', 'iv', 'iw']
+STATES = ['omega', 'theta', 'iu', 'iv']                      # with an initial target; iw follows in a star
 STATE = ['iu', 'iv', 'iw', 'd_iu', 'd_iv', 'd_iw', 'omega', 'd_omega', 'theta', 'psi_m']
 EYE, ONE = np.eye(3).tolist(), np.ones(3)
 
@@ -238,6 +238,12 @@ def matlab(text, name):
     return np.array(re.findall(r'[-+\d.e]+', body), float)
 
 
+def targets(c, label, states, others=()):
+    """Without targets on the states Simscape can start the machine with any currents that satisfy the equations; with
+    priority low the machine starts well, but states of other components that have no target can start anywhere"""
+    check(label, sorted((n, *p) for n, p in c.priority.items()), sorted([(n, 'high', 0.0) for n in states] + list(others)), None)
+
+
 def structure(c, left, right, states=STATES):
     check('ports on the left', c.ports('left'), left, None)
     check('ports on the right', c.ports('right'), right, None)
@@ -246,9 +252,7 @@ def structure(c, left, right, states=STATES):
     differentiated = {n for a, b in c.equations for n in _names(a) | _names(b) if n.startswith('d_') and n[2:] in variables}
     with_der = [1 for a, b in c.equations if any(n in differentiated for n in _names(a) | _names(b))]
     check('equations with der() = differentiated variables', len(with_der), len(differentiated), None)
-    # without targets on the states Simscape can start the machine with any currents that satisfy the equations
-    check('states with an initial target: zero, low priority', [(n, *c.priority.get(n, ())) for n in states],
-          [(n, 'low', 0.0) for n in states], None)
+    targets(c, 'initial targets: the states, zero with high priority', states)
 
 
 # --------------------------------------------------------------------------------------------- independent reference

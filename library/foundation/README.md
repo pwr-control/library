@@ -243,12 +243,11 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   `pm_addunit`.
 
   All these motors were checked in December 2026 and corrected where needed. Ports, parameters, default values and
-  block names are the same, so the models keep their links. With nothing set in the block they all start from rest,
-  without currents and without rotor flux. What changed:
+  block names are the same, so the models keep their links. What changed:
 
   | component | before | now |
   |---|---|---|
-  | PMSM in the phases, all five | flux linkages of the magnets integrated from the back-EMF, right only if the initial values were set by hand | computed from the angle; do not set `psi_r_u`, `psi_r_v`, `psi_r_w` in the block any more (*) |
+  | PMSM in the phases, all five | flux linkages of the magnets integrated from the back-EMF, right only if the initial values were set by hand | computed from the angle; they are not among the initial targets any more, and values saved in a model are ignored |
   | | quadratic friction that pushed when the motor turned backwards; `pout` taken before friction and inertia; `Lmu` missing in the stator flux linkages | it brakes in both directions; power at the shaft; `Lmu` included |
   | the four with harmonics | harmonics in the voltages but not in the torque | torque ripple, and electrical and mechanical power balance |
   | `pmsm_uvw_with_harmonics_3` | 3rd harmonic shifted by 120° between the phases: false currents in a star without neutral | equal in the three phases (zero sequence) |
@@ -260,7 +259,13 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   | `im_uvw` | leakage inductances 2/3 of the parameters; rotor quantities d, q turned by the angle of the rotor; phase flux linkages with the wrong sign at the outputs | same results as `im_uvw_2` |
   | `im_uvw_2` | equations right | only the initial values |
 
-  (*) If they are set with priority High to values that do not match the angle, Simscape gives two warnings and goes on.
+  Initial values: with nothing set in the block the motors start from rest, without currents and without rotor flux.
+  Speed, angle, currents of the phases u and v and rotor flux are targets with priority High, so they must agree with
+  the rest of the model: if the shaft already turns at the start, write its speed in the motor too, and if the neutral
+  is connected set the current of the phase w as well. If they do not agree, Simscape gives two warnings ("First solve
+  for initial conditions failed to converge", "Unable to satisfy all initial conditions") and the whole model can start
+  from wrong values. Priority Low is not a way out: the motor starts well, but states of other components that have no
+  target can start anywhere, without a warning (the DC link of the `pmsm_inverter` bench at -9e12 V instead of 1070 V).
 
   `check_motors.py` and `+pmsm_uvw_with_harmonics_3/check_pmsm_uvw_with_harmonics_3.py` (python3 + numpy, outputs in
   the `_output.txt` files next to them) read the equations from the `.ssc` and compare them with independent models:

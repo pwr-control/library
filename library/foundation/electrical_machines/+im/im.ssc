@@ -28,9 +28,12 @@ component im
 % ports. States: stator currents, rotor flux linkages (psi_alpha, psi_beta) and
 % electrical speed. No friction. The same motor in the three phases is im_uvw.
 %
-% Initial values: with nothing set in the block the motor starts from rest, without
-% currents and without flux (targets with low priority). To start with the rotor
-% flux, set psi_a and psi_b with priority High.
+% Initial values: with nothing set in the block the motor starts from rest,
+% without currents and without flux. To start from another point set omega
+% (electrical), ia, ib, psi_a and psi_b. These targets have priority High, so
+% they must agree with the rest of the model: if the shaft already turns at the
+% start, write its speed in omega. If they do not agree, Simscape gives two
+% warnings and can start from wrong values.
 %
 % With a fixed step (local solver, backward Euler) the quantities that turn in these
 % axes are damped a little: after a direct start at 60 Hz the rotor flux is 0.3 %
@@ -65,13 +68,13 @@ component im
     end
 
     variables
-        omega = { value = { 0, 'rad/s' }, priority = priority.low };    % omega (electrical)
-        ia = { value = { 0, 'A' }, priority = priority.low };           % i alpha
+        omega = { value = { 0, 'rad/s' }, priority = priority.high };   % omega (electrical)
+        ia = { value = { 0, 'A' }, priority = priority.high };          % i alpha
         ua = { 0, 'V' };                                                % u alpha
-        psi_a = { value = { 0, 'V*s' }, priority = priority.low };      % psi alpha
-        ib = { value = { 0, 'A' }, priority = priority.low };           % i beta
+        psi_a = { value = { 0, 'V*s' }, priority = priority.high };     % psi alpha
+        ib = { value = { 0, 'A' }, priority = priority.high };          % i beta
         ub = { 0, 'V' };                                                % u beta 
-        psi_b = { value = { 0, 'V*s' }, priority = priority.low };      % psi beta
+        psi_b = { value = { 0, 'V*s' }, priority = priority.high };     % psi beta
         tau = { 0, 'N*m' };                                             % Torque (load)
     end
 

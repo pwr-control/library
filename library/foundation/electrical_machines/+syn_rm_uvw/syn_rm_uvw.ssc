@@ -54,9 +54,12 @@ component syn_rm_uvw
 % University). Lmu and J are assumed, the friction is zero.
 %
 % Initial values: with nothing set in the block the motor starts from rest and
-% without currents (targets with low priority). To start from another point set
-% omega, theta, iu and iv with priority High, iw too if the neutral is connected.
-% The flux linkages follow from the currents: do not set them.
+% without currents. To start from another point set omega (electrical), theta, iu
+% and iv (iw too if the neutral is connected). These targets have priority High,
+% so they must agree with the rest of the model: if the shaft already turns at
+% the start, write its speed in omega. If they do not agree, Simscape gives two
+% warnings and can start from wrong values. The flux linkages follow from the
+% currents: do not set them.
 %
 % Not in the model: iron losses, slot harmonics (no torque ripple), residual
 % magnetism (without current there is no voltage at the terminals).
@@ -122,11 +125,11 @@ component syn_rm_uvw
     end
 
     variables
-        omega = { value = { 0, 'rad/s' }, priority = priority.low };  % omega
-        theta = { value = { 0, 'rad' }, priority = priority.low };    % theta
-        iu = { value = { 0, 'A' }, priority = priority.low };         % iu
-        iv = { value = { 0, 'A' }, priority = priority.low };         % iv
-        iw = { value = { 0, 'A' }, priority = priority.low };         % iw
+        omega = { value = { 0, 'rad/s' }, priority = priority.high }; % omega
+        theta = { value = { 0, 'rad' }, priority = priority.high };   % theta
+        iu = { value = { 0, 'A' }, priority = priority.high };        % iu
+        iv = { value = { 0, 'A' }, priority = priority.high };        % iv
+        iw = { 0, 'A' };                                              % iw
         id = { 0, 'A' };                     % id
         iq = { 0, 'A' };                     % iq
         uu = { 0, 'V' };                     % uu

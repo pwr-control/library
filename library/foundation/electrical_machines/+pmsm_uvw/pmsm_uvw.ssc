@@ -33,9 +33,12 @@ component pmsm_uvw
 % in the model.
 %
 % Initial values: with nothing set in the block the motor starts from rest and
-% without currents (targets with low priority). To start from another point set
-% omega, theta, iu and iv with priority High, iw too if the neutral is connected.
-% The flux linkages psi_r are computed from theta and psi_m: do not set them.
+% without currents. To start from another point set omega (electrical), theta, iu
+% and iv (iw too if the neutral is connected). These targets have priority High,
+% so they must agree with the rest of the model: if the shaft already turns at
+% the start, write its speed in omega. If they do not agree, Simscape gives two
+% warnings and can start from wrong values. The flux linkages follow from theta,
+% psi_m and the currents: they cannot be set.
 
     nodes
         uu_p = foundation.electrical.electrical;            % _uu+_:left
@@ -84,11 +87,11 @@ component pmsm_uvw
     end
 
     variables
-        omega = { value = { 0, 'rad/s' }, priority = priority.low };  % omega
-        theta = { value = { 0, 'rad' }, priority = priority.low };    % theta
-        iu = { value = { 0, 'A' }, priority = priority.low };         % iu
-        iv = { value = { 0, 'A' }, priority = priority.low };         % iv
-        iw = { value = { 0, 'A' }, priority = priority.low };         % iw
+        omega = { value = { 0, 'rad/s' }, priority = priority.high }; % omega
+        theta = { value = { 0, 'rad' }, priority = priority.high };   % theta
+        iu = { value = { 0, 'A' }, priority = priority.high };        % iu
+        iv = { value = { 0, 'A' }, priority = priority.high };        % iv
+        iw = { 0, 'A' };                                              % iw
         id = { 0, 'A' };                     % id
         iq = { 0, 'A' };                     % iq
         uv = { 0, 'V' };                     % uv
@@ -97,22 +100,25 @@ component pmsm_uvw
         ud = { 0, 'V' };                     % ud
         uq = { 0, 'V' };                     % uq      
         
-        psi_r_u = { 0, 'V*s'};               % psi_r_u
-        psi_r_v = { 0, 'V*s' };             % psi_r_v
-        psi_r_w = { 0, 'V*s' };             % psi_r_w
-
-        psi_s_d = { 0.0 , 'V*s' };             % psi_s_d
-        psi_s_q = { 0.0, 'V*s' };              % psi_s_q
-        psi_r_d = { 0.0 , 'V*s' };             % psi_r_d
-        psi_r_q = { 0.0, 'V*s' };              % psi_r_q
-        
-        psi_r_alpha = { 0.0 , 'V*s' };         % psi_r_alpha
-        psi_r_beta = { 0.0, 'V*s' };           % psi_r_beta
-        psi_s_alpha = { 0.0 , 'V*s' };         % psi_s_alpha
-        psi_s_beta = { 0.0, 'V*s' };           % psi_s_beta
-
         tau_l = { 0, 'N*m' };                % Load
         tau_m = { 0, 'N*m' };                % Electromagnetic torque
+    end
+
+    intermediates (ExternalAccess = observe)
+        % Flux linkages: they follow from theta, psi_m and the currents. As intermediates they are in the
+        % simulation log but not among the initial targets of the block, where a value that does not match
+        % the angle would be in conflict with the others; targets on them saved in older models are ignored.
+        psi_r_u = psi_m * cos(theta);    % psi_r_u
+        psi_r_v = psi_m * cos(theta - 2*pi/3);    % psi_r_v
+        psi_r_w = psi_m * cos(theta + 2*pi/3);    % psi_r_w
+        psi_r_d = 2/3*(psi_r_u*cos(theta) + psi_r_v*cos(theta-2*pi/3) + psi_r_w*cos(theta+2*pi/3));    % psi_r_d
+        psi_r_q = -2/3*(psi_r_u*sin(theta) + psi_r_v*sin(theta-2*pi/3) + psi_r_w*sin(theta+2*pi/3));    % psi_r_q
+        psi_r_alpha = psi_r_d*cos(theta) - psi_r_q*sin(theta);    % psi_r_alpha
+        psi_r_beta = psi_r_d*sin(theta) + psi_r_q*cos(theta);    % psi_r_beta
+        psi_s_d = psi_r_d + (Lmu + 3/2*(La - Lb))*id;    % psi_s_d
+        psi_s_q = psi_r_q + (Lmu + 3/2*(La + Lb))*iq;    % psi_s_q
+        psi_s_alpha = psi_s_d*cos(theta) - psi_s_q*sin(theta);    % psi_s_alpha
+        psi_s_beta = psi_s_d*sin(theta) + psi_s_q*cos(theta);    % psi_s_beta
     end
 
     branches
@@ -156,28 +162,12 @@ component pmsm_uvw
                 - (Lmu+La-Lb*cos(2*(theta+2*pi/3))) * iw.der - (-1/2*La-Lb*cos(2*(theta+pi/3))) * iu.der - ...
                 (-1/2*La-Lb*cos(2*(theta+pi))) * iv.der - ew == 0;
 
-            psi_r_u == psi_m * cos(theta);
-            psi_r_v == psi_m * cos(theta - 2*pi/3);
-            psi_r_w == psi_m * cos(theta + 2*pi/3);
-            
 %             ud == Ld*id.der + Rs*id - omega*psi_r_q;
 %             uq == Lq*iq.der + Rs*iq + omega*psi_r_d;
 %             uu + uv + uw == 0;
 
-            psi_r_d == 2/3*(psi_r_u*cos(theta) + psi_r_v*cos(theta-2*pi/3) + psi_r_w*cos(theta+2*pi/3));
-            psi_r_q == -2/3*(psi_r_u*sin(theta) + psi_r_v*sin(theta-2*pi/3) + psi_r_w*sin(theta+2*pi/3));
-        
-            psi_r_alpha == psi_r_d*cos(theta) - psi_r_q*sin(theta);
-            psi_r_beta == psi_r_d*sin(theta) + psi_r_q*cos(theta);
-
-            psi_s_alpha == psi_s_d*cos(theta) - psi_s_q*sin(theta);
-            psi_s_beta == psi_s_d*sin(theta) + psi_s_q*cos(theta);
-
             ud == 2/3*(uu*cos(theta) + uv*cos(theta-2*pi/3) + uw*cos(theta+2*pi/3));
             uq == -2/3*(uu*sin(theta) + uv*sin(theta-2*pi/3) + uw*sin(theta+2*pi/3));
-            
-            psi_s_q == psi_r_q + Lq*iq;
-            psi_s_d == psi_r_d + Ld*id;
             
             id == 2/3 * (iu*cos(theta) + iv*cos(theta-2*pi/3) + iw*cos(theta+2*pi/3));
             iq == -2/3 * (iu*sin(theta) + iv*sin(theta-2*pi/3) + iw*sin(theta+2*pi/3));

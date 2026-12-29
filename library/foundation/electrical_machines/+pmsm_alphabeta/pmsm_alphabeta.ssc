@@ -32,9 +32,11 @@ component pmsm_alphabeta
 % with the rotor.
 %
 % Initial values: with nothing set in the block the motor starts from rest and
-% without currents (targets with low priority). To start from another point set
-% omega_m, theta, ialpha and ibeta with priority High. The flux linkages of the
-% magnets are computed from theta: do not set them.
+% without currents. To start from another point set omega_m, theta, ialpha and
+% ibeta. These targets have priority High, so they must agree with the rest of
+% the model: if the shaft already turns at the start, write its speed in omega_m.
+% If they do not agree, Simscape gives two warnings and can start from wrong
+% values. The flux linkages of the magnets follow from theta: they cannot be set.
 
     nodes
         u_alpha_p = foundation.electrical.electrical; % _u_alpha+_:left
@@ -69,20 +71,23 @@ component pmsm_alphabeta
     variables
         omega = { 0, 'rad/s' };                     % omega elec
         omega_m = { value = { 0, 'rad/s' }, ...
-            priority = priority.low };              % omega mech
+            priority = priority.high };             % omega mech
         theta = { value = { 0, 'rad' }, ...
-            priority = priority.low };              % theta elec
+            priority = priority.high };             % theta elec
         ialpha = { value = { 0, 'A' }, ...
-            priority = priority.low };              % i alpha
+            priority = priority.high };             % i alpha
         ualpha = { 0, 'V' };                        % u alpha
-        psi_alpha = { 0, 'V*s' };                   % psi alpha
-        psi_beta = { 0, 'V*s' };                    % psi beta
         ibeta = { value = { 0, 'A' }, ...
-            priority = priority.low };              % i beta
+            priority = priority.high };             % i beta
         ubeta = { 0, 'V' };                         % u beta 
         tau_load = { 0, 'N*m' };                    % torque
     end
 
+    intermediates (ExternalAccess = observe)
+        % flux linkages of the magnets: in the simulation log, not among the initial targets
+        psi_alpha = psi_m * cos(theta);             % psi alpha
+        psi_beta = psi_m * sin(theta);              % psi beta
+    end
 
     branches
         ialpha : u_alpha_p.i -> u_alpha_n.i;
@@ -113,8 +118,6 @@ component pmsm_alphabeta
                 + omega*2*L2*(cos(2*theta)*ialpha + sin(2*theta)*ibeta) - omega * psi_alpha == 0;
             
             theta.der == omega;
-            psi_alpha == psi_m * cos(theta);
-            psi_beta == psi_m * sin(theta);
             
             % stator flux linkages x currents: torque of the magnets and of the saliency
             torque_e_out == 3/2*pp*((Lalpha*ialpha + Lalphabeta*ibeta + psi_alpha)*ibeta ...

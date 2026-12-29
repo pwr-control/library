@@ -29,10 +29,13 @@ component im_uvw
 % frequency); d and q are the axes of the rotor, d on its phase u, for the stator
 % quantities too. im_uvw_2 has the same equations and more outputs.
 %
-% Initial values: with nothing set in the block the motor starts from rest, without
-% currents and without flux (targets with low priority). To start from another
-% point set omega_m, theta_m, isu, isv, isw, psi_r_u, psi_r_v, psi_r_w with
-% priority High.
+% Initial values: with nothing set in the block the motor starts from rest,
+% without currents and without flux. To start from another point set omega_m
+% (electrical), theta_m, isu, isv (isw too if the neutral is connected), psi_r_u,
+% psi_r_v, psi_r_w. These targets have priority High, so they must agree with the
+% rest of the model: if the shaft already turns at the start, write its speed in
+% omega_m. If they do not agree, Simscape gives two warnings and can start from
+% wrong values.
 
     nodes
         S = foundation.mechanical.rotational.rotational; % S:right
@@ -90,10 +93,10 @@ component im_uvw
     end
 
     variables
-        omega_m = { value = { 0, 'rad/s' }, priority = priority.low }; % Rotor speed (electrical)
-        isu = { value = { 0, 'A' }, priority = priority.low };         % isu
-        isv = { value = { 0, 'A' }, priority = priority.low };         % isv
-        isw = { value = { 0, 'A' }, priority = priority.low };         % isw
+        omega_m = { value = { 0, 'rad/s' }, priority = priority.high }; % Rotor speed (electrical)
+        isu = { value = { 0, 'A' }, priority = priority.high };        % isu
+        isv = { value = { 0, 'A' }, priority = priority.high };        % isv
+        isw = { 0, 'A' };                                              % isw
         ird = { 0, 'A' };                       % ird
         irq = { 0, 'A' };                       % irq
         isd = { 0, 'A' };                       % isd
@@ -104,16 +107,16 @@ component im_uvw
         psi_s_u = { 0, 'V*s' };                 % psi_s_u
         psi_s_v = { 0, 'V*s' };                 % psi_s_v
         psi_s_w = { 0, 'V*s' };                 % psi_s_w
-        psi_r_u = { value = { 0, 'V*s' }, priority = priority.low };   % psi_r_u
-        psi_r_v = { value = { 0, 'V*s' }, priority = priority.low };   % psi_r_v
-        psi_r_w = { value = { 0, 'V*s' }, priority = priority.low };   % psi_r_w
+        psi_r_u = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_u
+        psi_r_v = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_v
+        psi_r_w = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_w
         psi_r_d = { 0, 'V*s' };                 % psi_r_d
         psi_r_q = { 0, 'V*s' };                 % psi_r_q
         psi_s_d = { 0, 'V*s' };                 % psi_s_d
         psi_s_q = { 0, 'V*s' };                 % psi_s_q
         tau_m = { 0, 'N*m' };                   % Torque electromagnetic
         tau_l = { 0, 'N*m' };                   % Torque load
-        theta_m = { value = { 0, 'rad' }, priority = priority.low };   % Rotor position (electrical)
+        theta_m = { value = { 0, 'rad' }, priority = priority.high };  % Rotor position (electrical)
     end
 
     intermediates

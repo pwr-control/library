@@ -1,9 +1,9 @@
 A. structure
    ports on the left                                                      7 names in the expected order                              OK
    ports on the right                                                     23 names in the expected order                             OK
-   number of equations = variables + outputs                              got 47, expected 47                                        OK
+   number of equations = variables + outputs                              got 36, expected 36                                        OK
    equations with der() = differentiated variables                        got 5, expected 5                                          OK
-   states with an initial target: zero, low priority                      5 names in the expected order                              OK
+   initial targets: the states, zero with high priority                   4 names in the expected order                              OK
 B. equations at random points, against flux linkages and co-energy
    no harmonics
    300 random points: phase voltages [V]                                  largest difference 2.6e-10 on values up to 732             OK

@@ -40,9 +40,9 @@ PHASES = ['isu', 'isv', 'isw', 'psi_r_u', 'psi_r_v', 'psi_r_w', 'uu', 'uv', 'uw'
 KNOWN = {'pmsm_alphabeta': ['ialpha', 'ibeta', 'd_ialpha', 'd_ibeta', 'omega_m', 'd_omega_m', 'theta'],
          'pmsm_dq2': ['id', 'iq', 'd_id', 'd_iq', 'phi_d', 'phi_q', 'D_w', 'C_w', 'd_omega_shaft'],
          'im': ['ia', 'ib', 'psi_a', 'psi_b', 'd_ia', 'd_ib', 'omega', 'd_omega'], 'im_uvw': PHASES, 'im_uvw_2': PHASES}
-TARGETS = {'pmsm_alphabeta': ['omega_m', 'theta', 'ialpha', 'ibeta'], 'pmsm_dq2': ['omega_shaft', 'id', 'iq'],
-           'im': ['omega', 'ia', 'ib', 'psi_a', 'psi_b'], 'im_uvw': PHASES[:6] + ['omega_m', 'theta_m'],
-           'im_uvw_2': PHASES[:6] + ['omega_m', 'theta_m']}
+TARGETS = {'pmsm_alphabeta': ['omega_m', 'theta', 'ialpha', 'ibeta'], 'pmsm_dq2': ['id', 'iq', 'phi_q'],
+           'im': ['omega', 'ia', 'ib', 'psi_a', 'psi_b'],
+           **dict.fromkeys(['im_uvw', 'im_uvw_2'], ['omega_m', 'theta_m', 'isu', 'isv', 'psi_r_u', 'psi_r_v', 'psi_r_w'])}
 # harmonics of the magnet flux linkage: order, parameter, sign
 HARMONICS = {'pmsm_uvw': [], 'pmsm_spatial_harmonics_uvw': [(5, 'h5', 1), (7, 'h7', -1)],
              'pmsm_uvw_with_harmonics': [(5, 'h5', 1), (7, 'h7', -1)],
@@ -82,9 +82,8 @@ def structure(name):
                       if n.startswith('d_') and n[2:] in variables}
     check(f'{name}: equations with der() = derivatives',
           sum(1 for a, b in c.equations if differentiated & (pm._names(a) | pm._names(b))), len(differentiated), None)
-    states = TARGETS.get(name, pm.STATES)
-    check(f'{name}: initial targets, zero with low priority', [(n, *c.priority.get(n, ())) for n in states],
-          [(n, 'low', 0.0) for n in states], None)
+    pm.targets(c, f'{name}: initial targets, zero with high priority', TARGETS.get(name, pm.STATES),
+               [('phi_d', 'high', None)] if name == 'pmsm_dq2' else [])            # None: the value is a parameter
     left, right, names, built = built_library(name)
     check(f'{name}: ports of the library, left', left, c.ports('left'), None)
     check(f'{name}: ports of the library, right', right, c.ports('right'), None)

@@ -75,11 +75,11 @@ component pmsm_dq2
     
     variables(Access=private)
         omega_m = { 0, 'rad/s' };       % speed of the shaft seen from the case
-        omega_shaft = { value = { 0, 'rad/s' }, priority = priority.low };
+        omega_shaft = { 0, 'rad/s' };   % no initial target: the speed comes from what is on the shaft D
         tau_load = { 0, 'N*m' };        % torque that enters from the shaft
         tau_case = { 0, 'N*m' };        % torque that enters from the case
-        id = { value = { 0, 'A' }, priority = priority.low };
-        iq = { value = { 0, 'A' }, priority = priority.low };
+        id = { value = { 0, 'A' }, priority = priority.high };
+        iq = { value = { 0, 'A' }, priority = priority.high };
         phi_d = {value = phi_m, priority = priority.high}; % MUST be set with high priority
         phi_q = {value = { 0 , 'V*s' }, priority = priority.high}; % MUST be set with high priority
     end
