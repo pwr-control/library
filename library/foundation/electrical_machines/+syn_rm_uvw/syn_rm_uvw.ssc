@@ -53,6 +53,11 @@ component syn_rm_uvw
 % current; coefficients of the open source simulator motulator (Aalto
 % University). Lmu and J are assumed, the friction is zero.
 %
+% Initial values: with nothing set in the block the motor starts from rest and
+% without currents (targets with low priority). To start from another point set
+% omega, theta, iu and iv with priority High, iw too if the neutral is connected.
+% The flux linkages follow from the currents: do not set them.
+%
 % Not in the model: iron losses, slot harmonics (no torque ripple), residual
 % magnetism (without current there is no voltage at the terminals).
 
@@ -117,11 +122,11 @@ component syn_rm_uvw
     end
 
     variables
-        omega = { 0, 'rad/s' };              % omega 
-        theta = { 0, 'rad' };                % theta 
-        iu = { 0, 'A' };                     % iu
-        iv = { 0, 'A' };                     % iv
-        iw = { 0, 'A' };                     % iw
+        omega = { value = { 0, 'rad/s' }, priority = priority.low };  % omega
+        theta = { value = { 0, 'rad' }, priority = priority.low };    % theta
+        iu = { value = { 0, 'A' }, priority = priority.low };         % iu
+        iv = { value = { 0, 'A' }, priority = priority.low };         % iv
+        iw = { value = { 0, 'A' }, priority = priority.low };         % iw
         id = { 0, 'A' };                     % id
         iq = { 0, 'A' };                     % iq
         uu = { 0, 'V' };                     % uu

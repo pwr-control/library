@@ -9,7 +9,7 @@ phase as a function of the angle, the same for the other two phases 120 degrees 
 derivative of the flux linkages along the motion, the torque is the derivative of the co-energy.
 
   A. structure: ports in the order of the built library, equations = variables + outputs, equations with der() =
-     differentiated variables (the Simscape rule);
+     differentiated variables (the Simscape rule), initial targets of the states;
   B. 300 random points (currents and their derivatives, speed, angle, harmonics): voltages, torque, flux linkages,
      dq quantities, powers;
   C. runs in time: star without neutral, sinusoidal supply at constant speed: no 3rd harmonic current, 5th, 7th and
@@ -34,6 +34,7 @@ PORTS_RIGHT = ['S', 'id_out', 'iq_out', 'ud_out', 'uq_out', 'ed_out', 'eq_out', 
                'psi_r_u_out', 'psi_r_v_out', 'psi_r_w_out', 'psi_r_d_out', 'psi_r_q_out', 'psi_r_alpha_out',
                'psi_r_beta_out', 'tau_out', 'omega_out', 'omega_m_out', 'theta_out', 'pin_out', 'pout_out']
 
+STATES = ['omega', 'theta', 'iu', 'iv', 'iw']
 STATE = ['iu', 'iv', 'iw', 'd_iu', 'd_iv', 'd_iw', 'omega', 'd_omega', 'theta', 'psi_m']
 EYE, ONE = np.eye(3).tolist(), np.ones(3)
 
@@ -83,7 +84,7 @@ class Component:
         raw = open(path, encoding='utf8').read().replace('\r', '')
         self.sides = {n: side for n, side in re.findall(r'^\s*(\w+)\s*=[^%\n]*%[^\n]*:(left|right)\s*$', raw, re.M)}
         text = re.sub(r'\.\.\.[^\n]*\n', ' ', re.sub(r'%[^\n]*', '', raw))
-        self.members, self.units, self.values, self.lets, self.equations = {}, {}, {}, [], []
+        self.members, self.units, self.values, self.priority, self.lets, self.equations = {}, {}, {}, {}, [], []
         for kind, body in re.findall(r'^    (nodes|inputs|outputs|parameters|variables|intermediates|branches|equations)'
                                      r'(?:\([^)]*\))?\n(.*?)^    end', text, re.M | re.S):
             if kind == 'equations':
@@ -97,8 +98,10 @@ class Component:
                 continue
             self.members.setdefault(kind, []).extend(i[0].strip() for i in items)
             for n, e in (i for i in items if len(i) == 2 and '{' in i[1]):
-                value, unit = re.search(r"\{\s*(.*?)\s*,\s*'(.*?)'\s*\}", e).groups()
+                value, unit = re.search(r"\{\s*([^{}]*?)\s*,\s*'(.*?)'\s*\}", e).groups()
                 self.units[n.strip()], self.values[n.strip()] = unit, value
+                if 'priority.' in e:
+                    self.priority[n.strip()] = re.search(r'priority\.(\w+)', e).group(1), float(value)
         self.lets = [(a.strip(), _python(b)) for a, b in self.lets]
         self.equations = [(_python(a), _python(b)) for a, b in self.equations]
         self.p = {n: float(eval(_python(self.values[n]))) for n in self.members['parameters']}   # units of the file
@@ -236,6 +239,9 @@ def structure(c, left, right):
     differentiated = {n for a, b in c.equations for n in _names(a) | _names(b) if n.startswith('d_') and n[2:] in variables}
     with_der = [1 for a, b in c.equations if any(n in differentiated for n in _names(a) | _names(b))]
     check('equations with der() = differentiated variables', len(with_der), len(differentiated), None)
+    # without targets on the states Simscape can start the machine with any currents that satisfy the equations
+    check('states with an initial target: zero, low priority', [(n, *c.priority.get(n, ())) for n in STATES],
+          [(n, 'low', 0.0) for n in STATES], None)
 
 
 # --------------------------------------------------------------------------------------------- independent reference

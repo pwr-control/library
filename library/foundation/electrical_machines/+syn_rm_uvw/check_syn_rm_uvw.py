@@ -12,7 +12,7 @@ Motor of the default parameters: 6.7 kW, 370 V, 15.5 A, 105.8 Hz, 4 poles, 20.1 
 doi 10.1109/ICElMach.2012.6349997), coefficients published with the simulator motulator (Aalto University).
 
   A. structure: the ports are those of the PMSM without the input psi_m, equations = variables + outputs, equations
-     with der() = differentiated variables (the Simscape rule);
+     with der() = differentiated variables (the Simscape rule), initial targets of the states;
   B. 300 random points, currents up to twice the rated value: voltages, torque, flux linkages, incremental inductances,
      powers, with and without saturation; without saturation the motor is the PMSM without magnets, with -Lb;
   C. rated point: default parameters against the published coefficients and the name plate;

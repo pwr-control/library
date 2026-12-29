@@ -3,6 +3,7 @@ A. structure
    ports on the right                                                     23 names in the expected order                             OK
    number of equations = variables + outputs                              got 47, expected 47                                        OK
    equations with der() = differentiated variables                        got 5, expected 5                                          OK
+   states with an initial target: zero, low priority                      5 names in the expected order                              OK
 B. equations at random points, against flux linkages and co-energy
    no harmonics
    300 random points: phase voltages [V]                                  largest difference 2.6e-10 on values up to 732             OK
@@ -39,4 +40,4 @@ D. reference values of the Simscape test: PMSM with harmonics from zero currents
    torque [Nm]    13.8961       0.8659        1.5494
    values written in test_syn_rm_uvw.m                                    largest difference 4.5e-05 on values up to 24.1            OK
 
-30 checks, all passed
+31 checks, all passed

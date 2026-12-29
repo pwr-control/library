@@ -8,22 +8,25 @@ function nfail = test_syn_rm_uvw(tol, h)
 %                                             this library. Default tolerance 2e-2: at 1e-5 s the step makes an error of
 %                                             1.0 % on the motor on the line and of 1.6 % on id of the PMSM
 %
-%   A model is built in memory with Simscape Component blocks on the source files, so no ssc_build is needed: four
+%   A model is built in memory with Simscape Component blocks on the source files, so no ssc_build is needed: six
 %   machines, each on its own three-phase source, with the other ends of the windings in a star that is not connected.
 %
 %     motor    syn_rm_uvw with its default parameters (saturation) on a line of 300 V (peak, per phase), 105.8 Hz. It
 %              starts at the synchronous speed in the steady state with 8 Nm; the damper on the shaft takes 14 Nm and
 %              the rotor swings. id, iq, torque and speed at seven instants against check_syn_rm_uvw.py, part E, and
 %              the power at the shaft against the one of the damper;
-%     linear   syn_rm_uvw without saturation, constant speed, from zero currents;
+%     linear   syn_rm_uvw without saturation, constant speed;
 %     twin     pmsm_uvw_with_harmonics_3 without magnets and with -Lb, same source: the same machine as linear;
 %     pmsm     pmsm_uvw_with_harmonics_3 with harmonics of 6, 4, 2 and 1 % (3rd, 5th, 7th and 11th), constant speed, 12
-%              periods of 10 ms from zero currents. In the last period: mean value and harmonics 6 and 12 of id, iq and
-%              torque against check_pmsm_uvw_with_harmonics_3.py, part D; no 3rd harmonic of the current; mean flux
-%              linkage of the magnets on the d axis equal to psi_m, with no initial value set.
+%              periods of 10 ms. In the last period: mean value and harmonics 6 and 12 of id, iq and torque against
+%              check_pmsm_uvw_with_harmonics_3.py, part D; no 3rd harmonic of the current; mean flux linkage of the
+%              magnets on the d axis equal to psi_m;
+%     rest, rest_pmsm   the two components with their default parameters and no initial value set in the block.
 %
-%   Constant speed: inertia of 1e6 kg m2 and nothing on the shaft. One line per check is printed; the function returns
-%   the number of failed checks. The two Python scripts check that the numbers written here are those they compute.
+%   In linear, twin and pmsm only the speed and the angle are set, not the currents: like rest and rest_pmsm they must
+%   start without currents, from the targets written in the components. Constant speed: inertia of 1e6 kg m2 and nothing
+%   on the shaft. One line per check is printed; the function returns the number of failed checks. The two Python
+%   scripts check that the numbers written here are those they compute.
 
     if nargin < 2 || isempty(h)
         h = 0;                                                          % 0: variable step
@@ -63,18 +66,18 @@ function nfail = test_syn_rm_uvw(tol, h)
     synrm = 'syn_rm_uvw.syn_rm_uvw';
     pmsm = 'pmsm_uvw_with_harmonics_3.pmsm_uvw_with_harmonics_3';
     turning = @(f) {'omega', 2*pi*f, 'theta', 0};
-    still = {'iu', 0, 'iv', 0};
     a = deg2rad([0 -120]);                                              % start: iu and iv, with theta = 0
     add_machine(mdl, 'motor', synrm, 40, {}, [turning(f_line), {'iu', START(1)*cos(a(1)) - START(2)*sin(a(1)), ...
         'iv', START(1)*cos(a(2)) - START(2)*sin(a(2))}], [u_line, START(3), f_line], damper, [], h);
     linear = {'Lmu', 2e-3, 'La', 20e-3, 'Lb', 10e-3, 'Rs', 0.5, 'J', 1e6, 'b', 0, 'b_square', 0, 'number_poles', 4};
-    add_machine(mdl, 'linear', synrm, 640, [linear, {'en_sat', 0}], [turning(f_pmsm), still], [100, 95, f_pmsm], ...
-        0, [], h);
+    add_machine(mdl, 'linear', synrm, 640, [linear, {'en_sat', 0}], turning(f_pmsm), [100, 95, f_pmsm], 0, [], h);
     linear{6} = -linear{6};                                             % d axis of the PMSM: the smaller inductance
-    add_machine(mdl, 'twin', pmsm, 1240, linear, [turning(f_pmsm), still], [100, 95, f_pmsm], 0, 0, h);
+    add_machine(mdl, 'twin', pmsm, 1240, linear, turning(f_pmsm), [100, 95, f_pmsm], 0, 0, h);
     add_machine(mdl, 'pmsm', pmsm, 1840, {'number_poles', 8, 'Lmu', 2e-4, 'La', 1e-3, 'Lb', 2e-4, 'Rs', 0.05, ...
-        'J', 1e6, 'b', 0, 'b_square', 0, 'h3', 6, 'h5', 4, 'h7', 2, 'h11', 1}, [turning(f_pmsm), still], ...
+        'J', 1e6, 'b', 0, 'b_square', 0, 'h3', 6, 'h5', 4, 'h7', 2, 'h11', 1}, turning(f_pmsm), ...
         [hypot(ud, uq), rad2deg(atan2(uq, ud)), f_pmsm], 0, psi_m, h);
+    add_machine(mdl, 'rest', synrm, 2440, {}, {}, [50, 90, 50], 0, [], h);
+    add_machine(mdl, 'rest_pmsm', pmsm, 3040, {}, {}, [5, 90, 50], 0, psi_m, h);
 
     set_param(mdl, 'StopTime', num2str(periods/f_pmsm, 17), 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', ...
         'SimscapeLogLimitData', 'off');
@@ -92,6 +95,15 @@ function nfail = test_syn_rm_uvw(tol, h)
         numel(log.motor.omega.series.time), version);
 
     nfail = 0;
+    names = {'linear', 'twin', 'pmsm', 'rest', 'rest_pmsm'};
+    for k = 1:numel(names)
+        m = log.(names{k});
+        nfail = nfail + chk(sprintf('start with no value set for the currents, %s: currents at t = 0 [A]', names{k}), ...
+            [at(m.iu, 'A', 0), at(m.iv, 'A', 0), at(m.iw, 'A', 0)], 0, 1e-3);
+    end
+    nfail = nfail + chk('start with nothing set, rest and rest_pmsm: speed at t = 0 [rad/s]', ...
+        [at(log.rest.omega, 'rad/s', 0), at(log.rest_pmsm.omega, 'rad/s', 0)], 0, 1e-3);
+
     t = 1e-3*SWING(:, 1);
     names = {'id', 'iq', 'tau_m', 'omega'};
     units = {'A', 'A', 'N*m', 'rad/s'};

@@ -37,9 +37,13 @@ component pmsm_uvw_with_harmonics_3
 %
 % The back-emf is omega*d(psi_r)/d(theta) and the torque of the magnets is
 % pp*sum(i*d(psi_r)/d(theta)): the harmonics give the torque ripple too, and
-% electrical and mechanical power balance. The flux linkages psi_r are computed
-% from theta and psi_m, no initial value to set. psi_m can change during the run,
+% electrical and mechanical power balance. psi_m can change during the run,
 % slowly: the voltage of its derivative is not in the model.
+%
+% Initial values: with nothing set in the block the motor starts from rest and
+% without currents (targets with low priority). To start from another point set
+% omega, theta, iu and iv with priority High, iw too if the neutral is connected.
+% The flux linkages psi_r are computed from theta and psi_m: do not set them.
 
     nodes
         uu_p = foundation.electrical.electrical;            % uu+:left
@@ -104,11 +108,11 @@ component pmsm_uvw_with_harmonics_3
     end
 
     variables
-        omega = { 0, 'rad/s' };              % omega 
-        theta = { 0, 'rad' };                % theta 
-        iu = { 0, 'A' };                     % iu
-        iv = { 0, 'A' };                     % iv
-        iw = { 0, 'A' };                     % iw
+        omega = { value = { 0, 'rad/s' }, priority = priority.low };  % omega
+        theta = { value = { 0, 'rad' }, priority = priority.low };    % theta
+        iu = { value = { 0, 'A' }, priority = priority.low };         % iu
+        iv = { value = { 0, 'A' }, priority = priority.low };         % iv
+        iw = { value = { 0, 'A' }, priority = priority.low };         % iw
         id = { 0, 'A' };                     % id
         iq = { 0, 'A' };                     % iq
         uv = { 0, 'V' };                     % uv
