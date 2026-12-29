@@ -237,16 +237,23 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   **`pmsm_uvw_with_harmonics_2`**, **`pmsm_uvw_with_harmonics_3`** — the same machine with spatial
   harmonics in the magnet flux: 5th and 7th, 5th and 7th with αβ outputs and a position-sensor
   `angle_error`, 5th and 11th, and 3rd/5th/7th/11th respectively.
-  `pmsm_uvw_with_harmonics_3` was checked and corrected in December 2026, with the same ports, parameters
-  and block name. The 3rd harmonic is equal in the three phases (zero sequence: no current in a star without
-  neutral; before, in one example, 6 % of it gave a false current of 15 % of the fundamental). The harmonics are in
-  the torque too, so the ripple is there and electrical and mechanical power balance. The flux linkages of
-  the magnets come from the angle, not from the integral of the back-EMF: no initial values to set. `ed`,
-  `eq` are the Park transform of the back-EMFs of the phases. `Lmu` is in the stator flux linkages, the
-  quadratic friction brakes in both directions, `pout` is the power at the shaft. The other PMSM components
-  still have the first form of these equations. `check_pmsm_uvw_with_harmonics_3.py` (python3 + numpy, about
-  10 s, output in `check_pmsm_uvw_with_harmonics_3_output.txt`) reads the equations from the `.ssc` and
-  compares them with an independent model at random points, with closed forms and with energy balances.
+  `pmsm_uvw_with_harmonics_3` was checked and corrected in December 2026; ports, parameters and block name are
+  the same, the other PMSM components still have the first form of the equations. What changed:
+  - the 3rd harmonic is equal in the three phases (zero sequence), so it drives no current in a star without
+    neutral; before, in one example, 6 % of it gave a false current of 15 % of the fundamental;
+  - the torque has the harmonics too: the ripple is there, and electrical and mechanical power balance;
+  - the flux linkages of the magnets come from the angle, not from the integral of the back-EMF. Do not set
+    `psi_r_u`, `psi_r_v`, `psi_r_w` in the block any more: if they are set with priority High to values that do
+    not match the angle, Simscape gives two warnings and goes on. With nothing set in the block the machine
+    starts from rest without currents;
+  - `ed`, `eq` are the Park transform of the back-EMFs of the phases, `Lmu` is in the stator flux linkages, the
+    quadratic friction brakes in both directions, `pout` is the power at the shaft.
+
+  The harmonics are in `percent`, a unit that the setup files of the library register with `pm_addunit`.
+  `check_pmsm_uvw_with_harmonics_3.py` (python3 + numpy, about 10 s, output in
+  `check_pmsm_uvw_with_harmonics_3_output.txt`) reads the equations from the `.ssc` and compares them with an
+  independent model at random points, with closed forms and with energy balances. The test in Simscape is
+  `test_syn_rm_uvw.m`, of the next component.
 - **`syn_rm_uvw`** — Synchronous reluctance motor in the three phases, the twin of
   `pmsm_uvw_with_harmonics_3` without magnets: same ports in the same order, without the input `psi_m`, and
   with the stator flux linkages `psi_s` as outputs in the place of `psi_r`. The d axis is the axis with the
@@ -259,9 +266,11 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   losses, no slot harmonics. `check_syn_rm_uvw.py` (python3 + numpy, about 10 s, output in
   `check_syn_rm_uvw_output.txt`) reads the equations from the `.ssc` and compares voltages, torque, flux
   linkages and incremental inductances with an independent model, the default motor with its name plate, and
-  runs in time with the equations in dq. `test_syn_rm_uvw.m` runs both blocks in Simscape against the values of
-  the two Python scripts. Note on these motors in
-  [`documentation/synrm`](../documentation/synrm).
+  runs in time with the equations in dq. `syn_rm_uvw.test_syn_rm_uvw` runs both components in Simscape against
+  the values of the two Python scripts, with a variable step or, with `test_syn_rm_uvw([], 1e-5)`, with the
+  fixed-step local solver of the benches. In MATLAB R2026b all 20 checks pass in both ways: currents, torque and
+  speed agree within 1e-5 with the variable step and within 2 % with steps of 10 µs, the error of backward Euler.
+  Note on these motors in [`documentation/synrm`](../documentation/synrm).
 - **`pmsm_dq_controller`** — Per-unit field-oriented controller for the PMSM models: speed and
   current PIs, MTPA reference for salient machines, cross-coupling and back-EMF feedforward,
   anti-windup on the torque limit and a field-weakening PI on the voltage magnitude.
