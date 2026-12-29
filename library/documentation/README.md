@@ -181,6 +181,19 @@ relations and the behaviour in symmetrical components under unbalanced two-phase
 documents the equations, per-unit parameterization and sign conventions of the component.
 Contains `ssc/scott_t.ssc`.
 
+## Electrical machines
+
+### `synrm`
+*The synchronous reluctance motor (SynRM): principle, induced voltage and control compared with the PMSM*
+(Rev. 00, December 2026), in simple English. How a rotor of laminations and air barriers gives torque without
+magnets; the dq model and how its axes differ from those of the PMSM; the voltage induced with and without
+current; what changes in the vector control (current references, inductances that saturate, position estimate
+without a sensor); power factor and current of the inverter; comparison with induction motor, PMSM and SynRM
+with ferrites. Goes with the block `syn_rm_uvw` of `foundation/electrical_machines`, whose default values are
+the measured 6.7 kW motor of the note. Numbers and figure data from `py/synrm_measured.py` and
+`py/synrm_fem.py` (2-D finite elements). Master copy, with the Italian version, in
+`research/electrical_machines/synrm/` of repositories-documentation.
+
 ## Loads and thermal
 
 ### `clamp_heatsink_thermal`
