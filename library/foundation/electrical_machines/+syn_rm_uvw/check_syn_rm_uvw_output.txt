@@ -1,0 +1,55 @@
+A. structure
+   ports on the left                                                      6 names in the expected order                              OK
+   ports on the right                                                     23 names in the expected order                             OK
+   number of equations = variables + outputs                              got 43, expected 43                                        OK
+   equations with der() = differentiated variables                        got 5, expected 5                                          OK
+   initial targets: the states, zero with high priority                   4 names in the expected order                              OK
+B. equations at random points, against flux linkages and co-energy
+   with saturation
+   300 random points: phase voltages [V]                                  largest difference 2.4e-05 on values up to 2.14e+03        OK
+   300 random points: torque [Nm]                                         largest difference 4.2e-08 on values up to 63.8            OK
+   300 random points: currents and voltages dq [A, V]                     largest difference 2.7e-05 on values up to 2.36e+03        OK
+   300 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 1.2e-12 on values up to 0.666           OK
+   300 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 894             OK
+   300 random points: power in and power at the shaft [W]                 largest difference 0.00015 on values up to 3.07e+04        OK
+   300 random points: outputs of the flux linkages [Vs]                   largest difference 1.2e-12 on values up to 0.666           OK
+   300 random points: voltages of the rotation ed, eq [V]                 largest difference 6.6e-10 on values up to 555             OK
+   300 random points: incremental inductances [mH]                        largest difference 2e-09 on values up to 57.5              OK
+   without saturation
+   300 random points: phase voltages [V]                                  largest difference 1.5e-09 on values up to 3.43e+03        OK
+   300 random points: torque [Nm]                                         largest difference 1.5e-08 on values up to 151             OK
+   300 random points: currents and voltages dq [A, V]                     largest difference 1.4e-09 on values up to 3.4e+03         OK
+   300 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 2.2e-15 on values up to 2.55            OK
+   300 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 894             OK
+   300 random points: power in and power at the shaft [W]                 largest difference 5.4e-06 on values up to 1.73e+05        OK
+   300 random points: outputs of the flux linkages [Vs]                   largest difference 2.2e-15 on values up to 2.55            OK
+   300 random points: voltages of the rotation ed, eq [V]                 largest difference 1.6e-12 on values up to 1.92e+03        OK
+   300 random points: incremental inductances [mH]                        largest difference 4.3e-10 on values up to 57.5            OK
+   without saturation = PMSM without magnets and with -Lb, 13 outputs     largest difference 1.7e-09 on values up to 2.02e+05        OK
+C. rated point: rated current at the angle of maximum torque, 105.8 Hz
+   default parameters against the published coefficients: T [Nm]          got 20.2859, expected 20.2858                              OK
+   default parameters against the published coefficients: U [V]           got 379.874, expected 379.862                              OK
+   default parameters against the published coefficients: PF [-]          got 0.69931, expected 0.699329                             OK
+   default parameters against the published coefficients: angle [deg]     got 57.5188, expected 57.5181                              OK
+   torque against the name plate, 20.1 Nm                                 got 20.2859, expected 20.1                                 OK
+   line voltage against the name plate, 370 V                             got 379.874, expected 370                                  OK
+   the block at the rated point: torque [Nm]                              got 20.2859, expected 20.2859                              OK
+   no current: voltage at the terminals of the turning motor [V]          largest difference 2.6e-15 on values up to 0               OK
+D. runs in time
+   constant speed, 100 ms from zero currents: id and iq against dq [A]    largest difference 0.00034 on values up to 34.8            OK
+   free shaft, 50 ms: energy in = copper + friction + shaft + stored [J]  got 307.485, expected 307.485                              OK
+E. reference values of the Simscape test: default motor on the line, swing after a step of the load
+   step of the integration: 20 us against 10 us                           largest difference 1.8e-08 on values up to 661             OK
+   start: id 10.883796 A, iq 7.520729 A, angle of the voltage 96.579951 deg
+      t [ms]      id [A]      iq [A]  torque [Nm]   speed [rad/s]
+           5     10.8855      8.1839       8.7238        660.9555
+          10     10.8678     10.1847      10.8910        658.1611
+          20     10.8561     16.3976      17.4732        658.5397
+          30     10.8735     19.2895      20.4420        666.0569
+          40     10.8889     14.7804      15.8071        672.1077
+          50     10.8892      8.9243       9.5313        669.8325
+          60     10.8854      7.7558       8.2570        662.3037
+   values written in test_syn_rm_uvw.m: start                             largest difference 4.2e-09 on values up to 96.6            OK
+   values written in test_syn_rm_uvw.m: swing                             largest difference 5e-05 on values up to 672               OK
+
+37 checks, all passed

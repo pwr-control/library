@@ -8,7 +8,8 @@
 %                     encoder below 3 deg; machine torque = torque reference within 0.03 pu; torque
 %                     reference = torque curve at 1 pu within 0.05 pu; DC-link voltage within 5 %
 %   torque steps      at the end of each step (last 20 ms): machine torque = reference within 0.03 pu
-%   all               current vector below p.ctrl.i_lim + 0.1 pu after the start (t > t_enable + 20 ms)
+%   all               current vector below p.ctrl.i_lim + 0.1 pu after the start (t > t_enable + 20 ms);
+%                     DC-link voltage at t = 0 within 5 % of the source (initial values found by Simscape)
 %
 % Requirements on the MATLAB path: library/masked_models/pmsm_inverter (with private/ and test/),
 % library/masked_models/electrical_machines (permanent_magnet_synchronous_machine.slx) and the compiled
@@ -75,6 +76,7 @@ for c = 1:numel(cases)
     end
     chk(end+1, :) = {'largest current after the start [pu]', max(i_mach(tm > p_inv.ctrl.t_enable + 0.02)), ...
                      p_inv.ctrl.i_lim + 0.1};
+    chk(end+1, :) = {'DC-link voltage error at t = 0 [pu]', abs(vdc(1) - tb.Vdc/p_inv.hw.udc_nom), 0.05};
     pass = all(cellfun(@(v, lim) isfinite(v) && v <= lim, chk(:, 2), chk(:, 3)));
     res(c) = struct('name', cases{c}, 'checks', {chk}, 'pass', pass, 't_run', t_run);
     for r = 1:size(chk, 1)

@@ -1,0 +1,43 @@
+A. structure
+   ports on the left                                                      7 names in the expected order                              OK
+   ports on the right                                                     23 names in the expected order                             OK
+   number of equations = variables + outputs                              got 36, expected 36                                        OK
+   equations with der() = differentiated variables                        got 5, expected 5                                          OK
+   initial targets: the states, zero with high priority                   4 names in the expected order                              OK
+B. equations at random points, against flux linkages and co-energy
+   no harmonics
+   300 random points: phase voltages [V]                                  largest difference 2.6e-10 on values up to 732             OK
+   300 random points: torque [Nm]                                         largest difference 3.8e-08 on values up to 395             OK
+   300 random points: currents and voltages dq [A, V]                     largest difference 2.5e-10 on values up to 695             OK
+   300 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 5e-16 on values up to 0.633             OK
+   300 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   300 random points: power in and power at the shaft [W]                 largest difference 2.8e-06 on values up to 1.2e+06         OK
+   300 random points: magnet flux linkages u, v, w, d, q [Vs]             largest difference 2.8e-17 on values up to 0.1             OK
+   300 random points: back-emf d and q [V]                                largest difference 1.6e-08 on values up to 90              OK
+   harmonics 3, 5, 7, 11 of 6, 4, 2, 1 %
+   300 random points: phase voltages [V]                                  largest difference 3.6e-09 on values up to 720             OK
+   300 random points: torque [Nm]                                         largest difference 6.9e-08 on values up to 336             OK
+   300 random points: currents and voltages dq [A, V]                     largest difference 3.5e-09 on values up to 697             OK
+   300 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 5e-16 on values up to 0.633             OK
+   300 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   300 random points: power in and power at the shaft [W]                 largest difference 1.4e-05 on values up to 1.2e+06         OK
+   300 random points: magnet flux linkages u, v, w, d, q [Vs]             largest difference 5.6e-17 on values up to 0.113           OK
+   300 random points: back-emf d and q [V]                                largest difference 2.2e-08 on values up to 98.5            OK
+C. runs in time
+   star without neutral: 3rd harmonic current [A]                         got 4.9381e-11, expected 0                                 OK
+   star without neutral: harmonic 5 of the current [A]                    got 2.35284, expected 2.35284                              OK
+   star without neutral: harmonic 7 of the current [A]                    got 1.17644, expected 1.17644                              OK
+   star without neutral: harmonic 11 of the current [A]                   got 0.58823, expected 0.58823                              OK
+   star with neutral: 3rd harmonic current [A]                            got 29.7396, expected 29.7396                              OK
+   mean power in - copper losses = mean torque x speed [W]                got 2603.94, expected 2603.94                              OK
+   free shaft, 40 ms: energy in = copper + friction + shaft + stored [J]  got 1.0974, expected 1.0974                                OK
+   quadratic friction alone, 1 s from 300 rad/s [rad/s]                   got 171.429, expected 171.429                              OK
+   quadratic friction alone, 1 s from -300 rad/s [rad/s]                  got -171.429, expected -171.429                            OK
+D. reference values of the Simscape test: PMSM with harmonics from zero currents, last of 12 periods
+                    mean   harmonic 6   harmonic 12
+   id [A]          6.7256       4.2826        0.7136
+   iq [A]         24.1424       0.9877        0.4940
+   torque [Nm]    13.8961       0.8659        1.5494
+   values written in test_syn_rm_uvw.m                                    largest difference 4.5e-05 on values up to 24.1            OK
+
+31 checks, all passed

@@ -1,0 +1,282 @@
+% MIT License
+% 
+% Copyright (c) 2026 Davide Bagnara
+% 
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+% 
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+% 
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component syn_rm_uvw
+% syn rm uvw
+%
+% Synchronous reluctance motor written in the phases u, v, w (r, s, t), like
+% pmsm_uvw_with_harmonics_3 but without magnets. Same ports in the same order,
+% without the input psi_m; the outputs psi_r (magnets) are here psi_s (stator).
+%
+% Axes. theta = 0 puts the d axis on phase u. The d axis is the axis of the iron,
+% with the largest inductance, as usual for these motors: Ld > Lq, and the torque
+% is positive with id and iq of the same sign. In the PMSM blocks the d axis is
+% the axis of the magnets and Ld < Lq: this is why Lb has the opposite sign here.
+%   Ld = Lmu + 3/2*(La + Lb)      La = (Ld + Lq - 2*Lmu)/3
+%   Lq = Lmu + 3/2*(La - Lb)      Lb = (Ld - Lq)/3
+%   tau_m = 3/2*pp*(psi_s_d*iq - psi_s_q*id),  pp = number_poles/2
+% Lmu is also the inductance for a current in the neutral (zero sequence).
+%
+% Saturation. en_sat = 0: constant inductances. en_sat = 1: La and Lb are the
+% values at low current, and the magnetic characteristic is
+%   id = psi_s_d/Ld*(1 + (|psi_s_d|/psi_d_sat)^n_d) + a_dq/2*|psi_s_d|*psi_s_d*psi_s_q^2
+%   iq = psi_s_q/Lq*(1 + (|psi_s_q|/psi_q_sat)^n_q) + a_dq/3*|psi_s_d|^3*psi_s_q
+% psi_d_sat is the flux linkage with Ld at half of its value at low current
+% (without iq), psi_q_sat the same for Lq (without id); a_dq is the cross
+% saturation. id and iq come from one energy function: the power balance is
+% exact. Form of the characteristic: Z. Qu, T. Tuovinen, M. Hinkkanen, ICEM 2012,
+% doi 10.1109/ICElMach.2012.6349997. The voltage equations use the incremental
+% inductances Ld_inc, Lq_inc and Ldq_inc, those seen by the current loops: they
+% are in the simulation log.
+%
+% Default parameters: motor of 6.7 kW, 370 V, 15.5 A, 105.8 Hz, 4 poles, 20.1 Nm,
+% measured in the same paper up to 0.7 (id) and 1.4 (iq) times the rated peak
+% current; coefficients of the open source simulator motulator (Aalto
+% University). Lmu and J are assumed, the friction is zero.
+%
+% Initial values: with nothing set in the block the motor starts from rest and
+% without currents. To start from another point set omega (electrical), theta, iu
+% and iv (iw too if the neutral is connected). These targets have priority High,
+% so they must agree with the rest of the model: if the shaft already turns at
+% the start, write its speed in omega. If they do not agree, Simscape gives two
+% warnings and can start from wrong values. The flux linkages follow from the
+% currents: do not set them.
+%
+% Not in the model: iron losses, slot harmonics (no torque ripple), residual
+% magnetism (without current there is no voltage at the terminals).
+
+    nodes
+        uu_p = foundation.electrical.electrical;            % uu+:left
+        uv_p = foundation.electrical.electrical;            % uv+:left
+        uw_p = foundation.electrical.electrical;            % uw+:left
+        
+        uu_n = foundation.electrical.electrical;            % uu-:left
+        uv_n = foundation.electrical.electrical;            % uv-:left
+        uw_n = foundation.electrical.electrical;            % uw-:left
+        S = foundation.mechanical.rotational.rotational;    % S:right
+    end
+    outputs
+        id_out = { 0, 'A' };                    % id:right
+        iq_out = { 0, 'A' };                    % iq:right
+        
+        ud_out = { 0, 'V' };                    % ud:right
+        uq_out = { 0, 'V' };                    % uq:right
+        
+        ed_out = { 0, 'V' };                    % ed(rotation):right
+        eq_out = { 0, 'V' };                    % eq(rotation):right
+        
+        iu_out = { 0, 'A' };                    % iu:right
+        iv_out = { 0, 'A' };                    % iv:right
+        iw_out = { 0, 'A' };                    % iw:right
+        
+        psi_s_u_out = { 0, 'V*s' };             % psi_s_u:right
+        psi_s_v_out = { 0, 'V*s' };             % psi_s_v:right
+        psi_s_w_out = { 0, 'V*s' };             % psi_s_w:right
+
+        psi_s_d_out = { 0, 'V*s' };             % psi_s_d:right
+        psi_s_q_out = { 0, 'V*s' };             % psi_s_q:right
+        
+        psi_s_alpha_out = { 0, 'V*s' };         % psi_s_alpha:right
+        psi_s_beta_out = { 0, 'V*s' };          % psi_s_beta:right
+        
+        tau_out = { 0, 'N*m' };                 % torque:right
+        omega_out = { 0, 'rad/s' };             % omega(elec):right
+        omega_m_out = { 0, 'rpm' };             % omega(mech):right
+        theta_out = { 0, 'rad' };               % phase(elec):right
+        pin_out = { 0, 'kW' };                  % pwr_in(elec):right
+        pout_out = { 0, 'kW' };                 % pwr_out(shaft):right
+    end
+
+    parameters
+        number_poles = {4, '1'};            % number_poles
+        Lmu = {3e-3, 'H'};                  % Lmu
+        La = {23.56e-3, 'H'};               % La (at low current)
+        Lb = {12.76e-3, 'H'};               % Lb (at low current)
+        Rs = {0.54,'Ohm'};                  % Rs
+        J = { 0.015, 'kg*m^2'};             % J
+        b = { 0, 'N*m/(rad/s)'};            % b
+        b_square = { 0, 'N*m/(rad/s)^2'};   % b_square
+        en_sat = {1, '1'};                  % Enable Saturation (0, 1)
+        psi_d_sat = {0.5417, 'V*s'};        % psi_d_sat (flux linkage with Ld halved)
+        n_d = {5, '1'};                     % n_d (exponent, d axis)
+        psi_q_sat = {0.07918, 'V*s'};       % psi_q_sat (flux linkage with Lq halved)
+        n_q = {1, '1'};                     % n_q (exponent, q axis)
+        a_dq = {1120, 'A/(V*s)^4'};         % a_dq (cross saturation)
+        angle_error = { 0.0, 'rad'};        % angle_error
+    end
+
+    variables
+        omega = { value = { 0, 'rad/s' }, priority = priority.high }; % omega
+        theta = { value = { 0, 'rad' }, priority = priority.high };   % theta
+        iu = { value = { 0, 'A' }, priority = priority.high };        % iu
+        iv = { value = { 0, 'A' }, priority = priority.high };        % iv
+        iw = { 0, 'A' };                                              % iw
+        id = { 0, 'A' };                     % id
+        iq = { 0, 'A' };                     % iq
+        uu = { 0, 'V' };                     % uu
+        uv = { 0, 'V' };                     % uv
+        uw = { 0, 'V' };                     % uw
+        ud = { 0, 'V' };                     % ud
+        uq = { 0, 'V' };                     % uq      
+        
+        psi_s_u = { 0, 'V*s'};               % psi_s_u
+        psi_s_v = { 0, 'V*s' };              % psi_s_v
+        psi_s_w = { 0, 'V*s' };              % psi_s_w
+
+        psi_s_d = { 0, 'V*s' };              % psi_s_d
+        psi_s_q = { 0, 'V*s' };              % psi_s_q
+        
+        psi_s_alpha = { 0, 'V*s' };          % psi_s_alpha
+        psi_s_beta = { 0, 'V*s' };           % psi_s_beta
+
+        tau_l = { 0, 'N*m' };                % Load
+        tau_m = { 0, 'N*m' };                % Electromagnetic torque
+    end
+
+    branches
+        iu : uu_p.i -> uu_n.i;
+        iv : uv_p.i -> uv_n.i;        
+        iw : uw_p.i -> uw_n.i;
+        tau_l : S.t ->*; 
+    end
+
+    intermediates(ExternalAccess=observe)
+        Ld = Lmu + 3/2*(La+Lb);                                 % Ld at low current
+        Lq = Lmu + 3/2*(La-Lb);                                 % Lq at low current
+        
+        % saturation of the axes and cross saturation (zero with en_sat = 0)
+        sat_d = en_sat*(abs(psi_s_d)/psi_d_sat)^n_d;            % Saturation of the d axis
+        sat_q = en_sat*(abs(psi_s_q)/psi_q_sat)^n_q;            % Saturation of the q axis
+        a_c = en_sat*a_dq;                                      % Cross saturation
+        
+        % derivatives of the currents with respect to the flux linkages
+        g_dd = (1 + (n_d+1)*sat_d)/Ld + a_c*abs(psi_s_d)*psi_s_q^2;     % d(id)/d(psi_s_d)
+        g_qq = (1 + (n_q+1)*sat_q)/Lq + a_c/3*abs(psi_s_d)^3;           % d(iq)/d(psi_s_q)
+        g_dq = a_c*psi_s_d*abs(psi_s_d)*psi_s_q;                        % d(id)/d(psi_s_q)
+        
+        % incremental inductances of the axes: inverse of the matrix of the derivatives
+        Ld_inc = g_qq/(g_dd*g_qq - g_dq^2);                     % Incremental inductance, d axis
+        Lq_inc = g_dd/(g_dd*g_qq - g_dq^2);                     % Incremental inductance, q axis
+        Ldq_inc = -g_dq/(g_dd*g_qq - g_dq^2);                   % Incremental inductance, between the axes
+        
+        % the same for the phases (without saturation: La, Lb and zero)
+        La_inc = (Ld_inc + Lq_inc - 2*Lmu)/3;                   % La, incremental
+        Lb_inc = (Ld_inc - Lq_inc)/3;                           % Lb, incremental
+        Lc_inc = 2/3*Ldq_inc;                                   % Lc, incremental (cross saturation)
+    end
+
+    equations
+        assert(Lmu > 0, 'Lmu must be positive')
+        assert(Lb > 0, 'Lb must be positive: the d axis is the axis with the largest inductance')
+        assert(La >= Lb, 'La must not be smaller than Lb')
+        assert(psi_d_sat > 0 && psi_q_sat > 0, 'psi_d_sat and psi_q_sat must be positive')
+        assert(n_d >= 1 && n_q >= 1, 'n_d and n_q must be 1 or more')
+        assert(a_dq >= 0, 'a_dq must not be negative')
+        let
+            pp = number_poles/2;
+
+            % derivative of the flux linkages with respect to theta, with the currents of the
+            % phases constant: omega times this is the voltage induced by the rotation
+            dpsi_d = Ld_inc*iq - Ldq_inc*id - psi_s_q;
+            dpsi_q = Ldq_inc*iq - Lq_inc*id + psi_s_d;
+            dpsi_s_u = dpsi_d*cos(theta) - dpsi_q*sin(theta);
+            dpsi_s_v = dpsi_d*cos(theta-2*pi/3) - dpsi_q*sin(theta-2*pi/3);
+            dpsi_s_w = dpsi_d*cos(theta+2*pi/3) - dpsi_q*sin(theta+2*pi/3);
+        in   
+            uu == uu_p.v - uu_n.v;
+            uv == uv_p.v - uv_n.v;
+            uw == uw_p.v - uw_n.v;
+
+            omega == pp*S.w;
+            
+            % without saturation:
+            % dpsi_s_u = -2*Lb*(sin(2*theta)*iu + sin(2*(theta-pi/3))*iv + sin(2*(theta+pi/3))*iw)
+            uu - Rs * iu - omega*dpsi_s_u ...
+                - (Lmu+La_inc+Lb_inc*cos(2*theta)-Lc_inc*sin(2*theta)) * iu.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta-pi/3))-Lc_inc*sin(2*(theta-pi/3))) * iv.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta+pi/3))-Lc_inc*sin(2*(theta+pi/3))) * iw.der == 0;
+            uv - Rs * iv - omega*dpsi_s_v ...
+                - (Lmu+La_inc+Lb_inc*cos(2*(theta-2*pi/3))-Lc_inc*sin(2*(theta-2*pi/3))) * iv.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta+pi))-Lc_inc*sin(2*(theta+pi))) * iw.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta-pi/3))-Lc_inc*sin(2*(theta-pi/3))) * iu.der == 0;
+            uw - Rs * iw - omega*dpsi_s_w ...
+                - (Lmu+La_inc+Lb_inc*cos(2*(theta+2*pi/3))-Lc_inc*sin(2*(theta+2*pi/3))) * iw.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta+pi/3))-Lc_inc*sin(2*(theta+pi/3))) * iu.der ...
+                - (-1/2*La_inc+Lb_inc*cos(2*(theta+pi))-Lc_inc*sin(2*(theta+pi))) * iv.der == 0;
+
+            % currents of the axes: from the phases, and from the flux linkages
+            id == 2/3 * (iu*cos(theta) + iv*cos(theta-2*pi/3) + iw*cos(theta+2*pi/3));
+            iq == -2/3 * (iu*sin(theta) + iv*sin(theta-2*pi/3) + iw*sin(theta+2*pi/3));
+            id == psi_s_d*((1 + sat_d)/Ld + a_c/2*abs(psi_s_d)*psi_s_q^2);
+            iq == psi_s_q*((1 + sat_q)/Lq + a_c/3*abs(psi_s_d)^3);
+
+            psi_s_u == psi_s_d*cos(theta) - psi_s_q*sin(theta) + Lmu*(iu+iv+iw)/3;
+            psi_s_v == psi_s_d*cos(theta-2*pi/3) - psi_s_q*sin(theta-2*pi/3) + Lmu*(iu+iv+iw)/3;
+            psi_s_w == psi_s_d*cos(theta+2*pi/3) - psi_s_q*sin(theta+2*pi/3) + Lmu*(iu+iv+iw)/3;
+
+            psi_s_alpha == psi_s_d*cos(theta) - psi_s_q*sin(theta);
+            psi_s_beta == psi_s_d*sin(theta) + psi_s_q*cos(theta);
+
+            ud == 2/3*(uu*cos(theta) + uv*cos(theta-2*pi/3) + uw*cos(theta+2*pi/3));
+            uq == -2/3*(uu*sin(theta) + uv*sin(theta-2*pi/3) + uw*sin(theta+2*pi/3));
+            
+            % tau_m == 3/2 * pp * (psi_s_d * iq - psi_s_q * id);
+            tau_m == pp/sqrt(3) * (psi_s_u*(iv-iw) + psi_s_v*(iw-iu) + psi_s_w*(iu-iv));
+            
+            J*omega.der == pp*tau_m - b*omega - b_square/pp*omega*abs(omega) + pp*tau_l;
+            theta.der == omega;
+    
+            id_out == id;
+            iq_out == iq;
+            
+            ud_out == ud;
+            uq_out == uq;
+            
+            ed_out == -psi_s_q*omega;
+            eq_out == psi_s_d*omega;
+            
+            iu_out == iu;
+            iv_out == iv;
+            iw_out == iw;
+            
+            psi_s_u_out == psi_s_u;
+            psi_s_v_out == psi_s_v;
+            psi_s_w_out == psi_s_w;
+            
+            psi_s_d_out == psi_s_d;
+            psi_s_q_out == psi_s_q;
+            
+            psi_s_alpha_out == psi_s_alpha;
+            psi_s_beta_out == psi_s_beta;
+            
+            tau_out == tau_m;
+            theta_out == mod(theta+angle_error+3*pi, 2*pi) - pi;
+            
+            omega_out == omega;
+            omega_m_out == omega/pp;
+            
+            pin_out == uv*iv + uw*iw + uu*iu;
+            pout_out == -tau_l*S.w;
+
+        end
+    end
+end

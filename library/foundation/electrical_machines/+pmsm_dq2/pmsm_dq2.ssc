@@ -24,6 +24,11 @@ component pmsm_dq2
 % pmsm_dq2
 % 
 % Outputs Voltage and Current are in PEAK
+%
+% PMSM in the rotor axes d, q, driven by the voltages ud, uq as signals: no
+% electrical ports. C is the case of the motor and D the shaft: the torque that
+% turns the shaft pushes the case in the opposite direction. ig and vg are the
+% rms values of current and voltage of a phase.
     
     inputs
         ud = { 0, 'V' }; % __ud__ :left
@@ -52,9 +57,9 @@ component pmsm_dq2
     end
 
     parameters 
-        emf_nom = {326.0, 'V'}          % Nominal No-load Voltage (PHASE PEAK)
-        i_nom = {650,'A'};              % Nominal Current (PHASE PEAK)
-        omega_nom = {157,'rad/s'};      % Nominal Mechanical Speed
+        emf_nom = {326.0, 'V'};         % Nominal No-load Voltage (PHASE PEAK) (not used)
+        i_nom = {650,'A'};              % Nominal Current (PHASE PEAK) (not used)
+        omega_nom = {157,'rad/s'};      % Nominal Mechanical Speed (not used)
         poles = {8,'1'};                % Number of Poles
         Rs = {0.0075,'Ohm'};             % Phase Resistance
         Ld = {0.00175, 'H'};             % Ld - Inductance
@@ -69,16 +74,19 @@ component pmsm_dq2
     end
     
     variables(Access=private)
-        omega_m = { 0, 'rad/s' };   
-        tau_load = { 0, 'N*m' };     
-        id = { 0, 'A' }; 
-        iq = { 0, 'A' };         
+        omega_m = { 0, 'rad/s' };       % speed of the shaft seen from the case
+        omega_shaft = { 0, 'rad/s' };   % no initial target: the speed comes from what is on the shaft D
+        tau_load = { 0, 'N*m' };        % torque that enters from the shaft
+        tau_case = { 0, 'N*m' };        % torque that enters from the case
+        id = { value = { 0, 'A' }, priority = priority.high };
+        iq = { value = { 0, 'A' }, priority = priority.high };
         phi_d = {value = phi_m, priority = priority.high}; % MUST be set with high priority
         phi_q = {value = { 0 , 'V*s' }, priority = priority.high}; % MUST be set with high priority
     end
 
     branches
         tau_load : D.t ->*; 
+        tau_case : C.t ->*; 
     end
     equations
         let
@@ -86,13 +94,15 @@ component pmsm_dq2
         in
      
             omega_m == D.w - C.w;
+            omega_shaft == D.w;
                       
             ud - Rs * id - Ld * id.der + cp * omega_m * Lq * iq + cp * omega_m * phi_q == 0;
             uq - Rs * iq - Lq * iq.der - cp * omega_m * Ld * id - cp * omega_m * phi_d == 0;
             phi_d.der == 0;
             phi_q.der == 0;
             tau_m == 3/2 * cp * (phi_ref * phi_m * iq + (Ld - Lq) * id * iq);
-            J*omega_m.der == tau_m + tau_load - b*omega_m;;
+            J*omega_shaft.der == tau_m + tau_load - b*omega_m;
+            tau_case == tau_m - b*omega_m;
 
             ig_out == sqrt(id^2+iq^2)/sqrt(2);
             id_out == id;

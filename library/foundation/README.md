@@ -222,21 +222,77 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
 
 ## `electrical_machines`
 
-- **`im`** — Induction machine in stationary αβ coordinates, current/rotor-flux state form.
+- **`im`** — Induction machine in stationary αβ coordinates, current/rotor-flux state form, no friction. With a
+  fixed step prefer the next two: here the rotor flux turns with the supply and backward Euler damps it a little.
 - **`im_uvw`** — Induction machine in full three-phase representation with a wide output set
   (phase and dq currents, stator and rotor flux linkages, torque, electrical speed and position).
-- **`im_uvw_2`** — `im_uvw` extended with slip-frame quantities, αβ fluxes and an internal PLL
-  giving stator pulsation, stator phase and slip phase.
-- **`pmsm_alphabeta`** — PMSM in stationary αβ coordinates with saliency and rotating magnet flux
-  states.
+- **`im_uvw_2`** — `im_uvw` extended with αβ quantities and with the axes x, y of the rotor flux; stator phase and
+  slip phase come from the angle of the flux linkages.
+- **`pmsm_alphabeta`** — PMSM in stationary αβ coordinates, with inductances that turn with the rotor
+  (saliency): `Ld = 3/2·(Ls − Lb)`, `Lq = 3/2·(Ls + Lb)`.
 - **`pmsm_dq2`** — PMSM in rotor dq coordinates driven by `ud`/`uq` physical signals (no electrical
-  nodes), salient-pole torque, peak-value convention.
+  nodes), salient-pole torque, peak-value convention; port C is the case of the motor and takes the reaction torque.
 - **`pmsm_uvw`** — PMSM in three-phase representation with position-dependent self and mutual
   inductances and explicit motional terms; linear, quadratic friction and inertia on the shaft.
 - **`pmsm_spatial_harmonics_uvw`**, **`pmsm_uvw_with_harmonics`**,
   **`pmsm_uvw_with_harmonics_2`**, **`pmsm_uvw_with_harmonics_3`** — the same machine with spatial
   harmonics in the magnet flux: 5th and 7th, 5th and 7th with αβ outputs and a position-sensor
-  `angle_error`, 5th and 11th, and 3rd/5th/7th/11th respectively.
+  `angle_error`, 5th and 11th, and 3rd/5th/7th/11th respectively. The 7th and the 11th have a minus sign in the first
+  three and a plus sign in `pmsm_uvw_with_harmonics_3`: `cos θ + h5·cos 5θ − h7·cos 7θ` against
+  `cos θ + … + h7·cos 7θ`. The harmonics are in `percent`, a unit that the setup files of the library register with
+  `pm_addunit`.
+
+  All these motors were checked in December 2026 and corrected where needed. Ports, parameters, default values and
+  block names are the same, so the models keep their links. What changed:
+
+  | component | before | now |
+  |---|---|---|
+  | PMSM in the phases, all five | flux linkages of the magnets integrated from the back-EMF, right only if the initial values were set by hand | computed from the angle; they are not among the initial targets any more, and values saved in a model are ignored |
+  | | quadratic friction that pushed when the motor turned backwards; `pout` taken before friction and inertia; `Lmu` missing in the stator flux linkages | it brakes in both directions; power at the shaft; `Lmu` included |
+  | the four with harmonics | harmonics in the voltages but not in the torque | torque ripple, and electrical and mechanical power balance |
+  | `pmsm_uvw_with_harmonics_3` | 3rd harmonic shifted by 120° between the phases: false currents in a star without neutral | equal in the three phases (zero sequence) |
+  | `pmsm_uvw_with_harmonics_2` | 11th harmonic that turned in the wrong direction | negative sequence |
+  | `pmsm_uvw` | `theta_out` 180° off | the angle of the rotor, as in the others |
+  | `pmsm_alphabeta` | currents with the sign opposite to the voltages at the ports; saliency fixed to the stator, no reluctance torque; friction on the electrical speed | a motor at its ports; saliency that turns with the rotor, and its torque; friction on the speed of the shaft |
+  | `pmsm_dq2` | no torque on the case C | reaction torque; nothing changes if C is fixed |
+  | `im` | inertia of the rotor counted `cp` times; hidden rotor flux of 1 Vs at the start | right acceleration; the flux starts from zero and can be set |
+  | `im_uvw` | leakage inductances 2/3 of the parameters; rotor quantities d, q turned by the angle of the rotor; phase flux linkages with the wrong sign at the outputs | same results as `im_uvw_2` |
+  | `im_uvw_2` | equations right | only the initial values |
+
+  Initial values: with nothing set in the block the motors start from rest, without currents and without rotor flux.
+  Speed, angle, currents of the phases u and v and rotor flux are targets with priority High, so they must agree with
+  the rest of the model: if the shaft already turns at the start, write its speed in the motor too, and if the neutral
+  is connected set the current of the phase w as well. If they do not agree, Simscape gives two warnings ("First solve
+  for initial conditions failed to converge", "Unable to satisfy all initial conditions") and the whole model can start
+  from wrong values. Priority Low is not a way out: the motor starts well, but states of other components that have no
+  target can start anywhere, without a warning (the DC link of the `pmsm_inverter` bench at -9e12 V instead of 1070 V).
+
+  `check_motors.py` and `+pmsm_uvw_with_harmonics_3/check_pmsm_uvw_with_harmonics_3.py` (python3 + numpy, outputs in
+  the `_output.txt` files next to them) read the equations from the `.ssc` and compare them with independent models:
+  random points, closed forms, energy balances, runs in time, the direct start of a 3 hp induction motor against its
+  equivalent circuit. `check_motors.py` also compares ports, parameters and variables with the built libraries.
+  `test_motors` runs the same cases in Simscape, with a variable step or, with `test_motors([], 1e-5)`, with the
+  fixed-step local solver of the benches; `test_motors([], 0, 'library')` uses the built libraries. In MATLAB R2026b all
+  35 checks pass in both ways, from the source files and from the built libraries, within 0.1 % with the variable step
+  and within 3 % with steps of 10 µs, where the difference is the error of backward Euler.
+  `pmsm_uvw_with_harmonics_3` has its test together with the next component.
+- **`syn_rm_uvw`** — Synchronous reluctance motor in the three phases, the twin of
+  `pmsm_uvw_with_harmonics_3` without magnets: same ports in the same order, without the input `psi_m`, and
+  with the stator flux linkages `psi_s` as outputs in the place of `psi_r`. The d axis is the axis with the
+  largest inductance, `Ld = Lmu + 3/2·(La + Lb)` and `Lq = Lmu + 3/2·(La − Lb)`, the usual choice for these
+  motors and the opposite of the PMSM blocks. `en_sat = 1` adds the saturation of the two axes and the cross
+  saturation, with an explicit characteristic from the literature (current from flux linkage, five
+  parameters) that comes from one energy function; the voltage equations use the incremental inductances,
+  which are in the simulation log. `en_sat = 0` gives constant inductances: then the block is the PMSM block
+  with `psi_m = 0` and `−Lb`. Default parameters: a 6.7 kW motor measured at Aalto University. No iron
+  losses, no slot harmonics. `check_syn_rm_uvw.py` (python3 + numpy, about 10 s, output in
+  `check_syn_rm_uvw_output.txt`) reads the equations from the `.ssc` and compares voltages, torque, flux
+  linkages and incremental inductances with an independent model, the default motor with its name plate, and
+  runs in time with the equations in dq. `syn_rm_uvw.test_syn_rm_uvw` runs both components in Simscape against
+  the values of the two Python scripts, with a variable step or, with `test_syn_rm_uvw([], 1e-5)`, with the
+  fixed-step local solver of the benches. In MATLAB R2026b all 20 checks pass in both ways: currents, torque and
+  speed agree within 1e-5 with the variable step and within 2 % with steps of 10 µs, the error of backward Euler.
+  Note on these motors in [`documentation/synrm`](../documentation/synrm).
 - **`pmsm_dq_controller`** — Per-unit field-oriented controller for the PMSM models: speed and
   current PIs, MTPA reference for salient machines, cross-coupling and back-EMF feedforward,
   anti-windup on the torque limit and a field-weakening PI on the voltage magnitude.

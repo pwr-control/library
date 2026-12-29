@@ -22,7 +22,20 @@
 
 component im_uvw_2
 % im in three phase representation
-
+%
+% Induction motor in the phases u, v, w (r, s, t). Ls, Lr are the inductances of
+% the equivalent circuit in dq: leakage Ls - Lm and Lr - Lm, magnetising inductance
+% Lm. The rotor quantities iru ... psi_r_w are in the phases of the rotor (slip
+% frequency). Axes: alpha, beta of the stator; d, q of the rotor, d on its phase u;
+% x, y of the rotor flux.
+%
+% Initial values: with nothing set in the block the motor starts from rest,
+% without currents and without flux. To start from another point set omega_m
+% (electrical), theta_m, isu, isv (isw too if the neutral is connected), psi_r_u,
+% psi_r_v, psi_r_w. These targets have priority High, so they must agree with the
+% rest of the model: if the shaft already turns at the start, write its speed in
+% omega_m. If they do not agree, Simscape gives two warnings and can start from
+% wrong values.
 
     nodes
         S = foundation.mechanical.rotational.rotational; % S:right
@@ -101,10 +114,10 @@ component im_uvw_2
     end
 
     variables
-        omega_m = { 0, 'rad/s' };               % rotor speed (electrical)
-        isu = { 0, 'A' };                       % isu
-        isv = { 0, 'A' };                       % isv
-        isw = { 0, 'A' };                       % isw
+        omega_m = { value = { 0, 'rad/s' }, priority = priority.high }; % rotor speed (electrical)
+        isu = { value = { 0, 'A' }, priority = priority.high };        % isu
+        isv = { value = { 0, 'A' }, priority = priority.high };        % isv
+        isw = { 0, 'A' };                                              % isw
         ird = { 0, 'A' };                       % ird
         irq = { 0, 'A' };                       % irq
         isd = { 0, 'A' };                       % isd
@@ -119,9 +132,9 @@ component im_uvw_2
         psi_s_u = { 0, 'V*s' };                 % psi_s_u
         psi_s_v = { 0, 'V*s' };                 % psi_s_v
         psi_s_w = { 0, 'V*s' };                 % psi_s_w
-        psi_r_u = { 0, 'V*s' };                 % psi_r_u
-        psi_r_v = { 0, 'V*s' };                 % psi_r_v
-        psi_r_w = { 0, 'V*s' };                 % psi_r_w
+        psi_r_u = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_u
+        psi_r_v = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_v
+        psi_r_w = { value = { 0, 'V*s' }, priority = priority.high };  % psi_r_w
         psi_r_d = { 0, 'V*s' };                 % psi_r_d
         psi_r_q = { 0, 'V*s' };                 % psi_r_q
         psi_s_d = { 0, 'V*s' };                 % psi_s_d
@@ -132,7 +145,7 @@ component im_uvw_2
         psi_s_y = { 0, 'V*s' };                 % psi_s_y
         tau_m = { 0, 'N*m' };                   % torque electromagnetic
         tau_l = { 0, 'N*m' };                   % torque load
-        theta_m = { 0, 'rad' };                 % rotor phase (electrical)
+        theta_m = { value = { 0, 'rad' }, priority = priority.high };  % rotor phase (electrical)
         theta_slip = { 0, 'rad' };              % rotor flux angle in the rotor frame (electrical)
         theta_s = { 0, 'rad' };                 % rotor flux angle in the stator frame (electrical)
     end
@@ -178,7 +191,7 @@ component im_uvw_2
             uv == uv_p.v - uv_n.v;
             uw == uw_p.v - uw_n.v;
 
-            omega_m == pp*S.w % rotor speed electrical
+            omega_m == pp*S.w; % rotor speed electrical
 
             uu == Rs*isu + psi_s_u.der;
             uv == Rs*isv + psi_s_v.der;

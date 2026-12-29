@@ -22,6 +22,21 @@
 
 component pmsm_alphabeta
 % pmsm alpha beta
+%
+% PMSM in the stationary axes alpha, beta, amplitude-invariant transformation:
+% the power of the motor is 3/2 of the power at the two electrical ports. theta = 0
+% puts the d axis (the magnets) on alpha.
+%   Ld = 3/2*(Ls - Lb),  Lq = 3/2*(Ls + Lb)
+% Ls and Lb are La and Lb of the components in the phases u, v, w (without Lmu). With
+% Lb different from zero the inductances of the two axes, and the mutual one, turn
+% with the rotor.
+%
+% Initial values: with nothing set in the block the motor starts from rest and
+% without currents. To start from another point set omega_m, theta, ialpha and
+% ibeta. These targets have priority High, so they must agree with the rest of
+% the model: if the shaft already turns at the start, write its speed in omega_m.
+% If they do not agree, Simscape gives two warnings and can start from wrong
+% values. The flux linkages of the magnets follow from theta: they cannot be set.
 
     nodes
         u_alpha_p = foundation.electrical.electrical; % _u_alpha+_:left
@@ -46,8 +61,8 @@ component pmsm_alphabeta
     parameters
         number_poles = {4, '1'};        % number poles
         psi_m = {2.2, 'V*s'};           % psiM
-        Ls = {100e-6, 'H'};             % Ls
-        Lb = {10e-6, 'H'};              % Lb
+        Ls = {100e-6, 'H'};             % Ls (mean value of the phase inductance)
+        Lb = {10e-6, 'H'};              % Lb (part that changes with the angle: saliency)
         Rs = {11e-3,'Ohm'};             % Rs
         J = { 7, 'kg*m^2' };            % J
         b = { 0.1, 'N*m/(rad/s)' };     % b
@@ -55,43 +70,59 @@ component pmsm_alphabeta
 
     variables
         omega = { 0, 'rad/s' };                     % omega elec
-        omega_m = { 0, 'rad/s' };                   % omega mech
-        ialpha = { 0, 'A' };                        % i alpha
+        omega_m = { value = { 0, 'rad/s' }, ...
+            priority = priority.high };             % omega mech
+        theta = { value = { 0, 'rad' }, ...
+            priority = priority.high };             % theta elec
+        ialpha = { value = { 0, 'A' }, ...
+            priority = priority.high };             % i alpha
         ualpha = { 0, 'V' };                        % u alpha
-        psi_alpha = {value = psi_m, ...
-            priority = priority.high};              % psi alpha
-        psi_beta = { value = { 0.0 , 'V*s' }, ...
-            priority = priority.high};              % psi beta
-        ibeta = { 0, 'A' };                         % i beta
+        ibeta = { value = { 0, 'A' }, ...
+            priority = priority.high };             % i beta
         ubeta = { 0, 'V' };                         % u beta 
         tau_load = { 0, 'N*m' };                    % torque
     end
 
+    intermediates (ExternalAccess = observe)
+        % flux linkages of the magnets: in the simulation log, not among the initial targets
+        psi_alpha = psi_m * cos(theta);             % psi alpha
+        psi_beta = psi_m * sin(theta);              % psi beta
+    end
 
     branches
-        ialpha : u_alpha_n.i -> u_alpha_p.i;
-        ibeta : u_beta_n.i -> u_beta_p.i;
+        ialpha : u_alpha_p.i -> u_alpha_n.i;
+        ibeta : u_beta_p.i -> u_beta_n.i;
         tau_load : s.t ->*; 
     end
 
     equations
         let
-            Lalpha = 3/2*(Ls + Lb);
-            Lbeta = 3/2*(Ls - Lb);
+            pp = number_poles/2;
+            L0 = 3/2*Ls;                            % (Ld + Lq)/2
+            L2 = 3/2*Lb;                            % (Lq - Ld)/2
+
+            % inductances of the axes alpha, beta
+            Lalpha = L0 - L2*cos(2*theta);
+            Lbeta = L0 + L2*cos(2*theta);
+            Lalphabeta = -L2*sin(2*theta);
         in
             ualpha == u_alpha_p.v - u_alpha_n.v;
             ubeta == u_beta_p.v - u_beta_n.v;
-            omega == number_poles/2 * s.w;
+            omega == pp * s.w;
             omega_m == s.w;
     
-            ualpha - Rs * ialpha - Lalpha * ialpha.der + omega * psi_beta == 0;
-            ubeta - Rs * ibeta - Lbeta * ibeta.der - omega * psi_alpha == 0;
+            % the terms with omega*2*L2 are the derivative of the inductances, times the currents
+            ualpha - Rs * ialpha - Lalpha * ialpha.der - Lalphabeta * ibeta.der ...
+                - omega*2*L2*(sin(2*theta)*ialpha - cos(2*theta)*ibeta) + omega * psi_beta == 0;
+            ubeta - Rs * ibeta - Lalphabeta * ialpha.der - Lbeta * ibeta.der ...
+                + omega*2*L2*(cos(2*theta)*ialpha + sin(2*theta)*ibeta) - omega * psi_alpha == 0;
             
-            psi_alpha.der == - omega * psi_beta;
-            psi_beta.der ==  omega * psi_alpha;
+            theta.der == omega;
             
-            torque_e_out == 3/2*number_poles/2*(psi_alpha * ibeta - psi_beta * ialpha);
-            J*omega_m.der == torque_e_out - b*omega + tau_load;
+            % stator flux linkages x currents: torque of the magnets and of the saliency
+            torque_e_out == 3/2*pp*((Lalpha*ialpha + Lalphabeta*ibeta + psi_alpha)*ibeta ...
+                - (Lalphabeta*ialpha + Lbeta*ibeta + psi_beta)*ialpha);
+            J*omega_m.der == torque_e_out - b*omega_m + tau_load;
             
             i_alpha_out == ialpha;
             i_beta_out == ibeta;
