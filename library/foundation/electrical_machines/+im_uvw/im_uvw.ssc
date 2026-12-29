@@ -94,9 +94,6 @@ component im_uvw
         isu = { value = { 0, 'A' }, priority = priority.low };         % isu
         isv = { value = { 0, 'A' }, priority = priority.low };         % isv
         isw = { value = { 0, 'A' }, priority = priority.low };         % isw
-        iru = { 0, 'A' };                       % iru
-        irv = { 0, 'A' };                       % irv
-        irw = { 0, 'A' };                       % irw
         ird = { 0, 'A' };                       % ird
         irq = { 0, 'A' };                       % irq
         isd = { 0, 'A' };                       % isd
@@ -119,6 +116,20 @@ component im_uvw
         theta_m = { value = { 0, 'rad' }, priority = priority.low };   % Rotor position (electrical)
     end
 
+    intermediates
+        % Rotor currents from the rotor fluxes (the states) and the stator currents. The rotor flux
+        % linkages are psi_r = (Lr*I - Lm/3*ones(3))*ir + mut_r, with mut_r the part linked by the
+        % stator current, so ir = (psi_r - mut_r)/Lr + Lm/(Lr - Lm)*psi_r_0/Lr (Sherman-Morrison;
+        % psi_r_0 is the zero sequence of psi_r, the stator-linked terms have none).
+        mut_r_u = 2/3*Lm*(isu*cos(theta_m) + isv*cos(theta_m - 2*pi/3) + isw*cos(theta_m + 2*pi/3));
+        mut_r_v = 2/3*Lm*(isu*cos(theta_m + 2*pi/3) + isv*cos(theta_m) + isw*cos(theta_m - 2*pi/3));
+        mut_r_w = 2/3*Lm*(isu*cos(theta_m - 2*pi/3) + isv*cos(theta_m + 2*pi/3) + isw*cos(theta_m));
+        psi_r_0 = (psi_r_u + psi_r_v + psi_r_w)/3;
+        iru = (psi_r_u - mut_r_u + Lm/(Lr - Lm)*psi_r_0)/Lr;    % iru
+        irv = (psi_r_v - mut_r_v + Lm/(Lr - Lm)*psi_r_0)/Lr;    % irv
+        irw = (psi_r_w - mut_r_w + Lm/(Lr - Lm)*psi_r_0)/Lr;    % irw
+    end
+
     branches
         isu : uu_p.i -> uu_n.i;
         isv : uv_p.i -> uv_n.i;
@@ -129,11 +140,7 @@ component im_uvw
     equations
         assert(Lr > Lm, 'Lr must be larger than Lm: the rotor leakage Lr - Lm is inverted to get the rotor currents from the rotor fluxes')
         let
-            % part of the rotor flux linkages that comes from the stator currents
-            mut_r_u = 2/3*Lm*(isu*cos(theta_m) + isv*cos(theta_m - 2*pi/3) + isw*cos(theta_m + 2*pi/3));
-            mut_r_v = 2/3*Lm*(isu*cos(theta_m + 2*pi/3) + isv*cos(theta_m) + isw*cos(theta_m - 2*pi/3));
-            mut_r_w = 2/3*Lm*(isu*cos(theta_m - 2*pi/3) + isv*cos(theta_m + 2*pi/3) + isw*cos(theta_m));
-            psi_r_0 = (psi_r_u + psi_r_v + psi_r_w)/3;      % zero sequence
+
         in
             uu == uu_p.v - uu_n.v;
             uv == uv_p.v - uv_n.v;
@@ -147,16 +154,11 @@ component im_uvw
         
             % Rotor: the flux linkages psi_r are the states and the rotor currents follow from them. The
             % other way round (currents as states) the fixed-step solver, backward Euler, makes an error
-            % of 9 % on flux and slip at 1 us: see im_uvw_2.
+            % of 9 % on flux and slip at 1 us: see im_uvw_2. The currents must be intermediates for this:
+            % with iru, irv, irw as variables Simscape takes them as states, whatever the equations look like.
             psi_r_u.der == -Rr*iru;
             psi_r_v.der == -Rr*irv;
             psi_r_w.der == -Rr*irw;
-
-            % psi_r_u == (Lr - Lm)*iru + 2/3*Lm*(iru - 0.5*irv - 0.5*irw) + mut_r_u, and the same for v
-            % and w, solved for the currents
-            iru == (psi_r_u - mut_r_u + Lm/(Lr - Lm)*psi_r_0)/Lr;
-            irv == (psi_r_v - mut_r_v + Lm/(Lr - Lm)*psi_r_0)/Lr;
-            irw == (psi_r_w - mut_r_w + Lm/(Lr - Lm)*psi_r_0)/Lr;
 
             % the factor 2/3 belongs to the magnetising part only, not to the leakage Ls - Lm
             psi_s_u == (Ls - Lm)*isu + 2/3*Lm*(isu - 0.5*isv - 0.5*isw + ...
