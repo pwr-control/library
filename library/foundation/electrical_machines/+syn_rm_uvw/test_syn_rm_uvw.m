@@ -52,6 +52,7 @@ function nfail = test_syn_rm_uvw(tol, h)
     f_pmsm = 100;  ud = -30;  uq = 70;  psi_m = 0.1;                    % Hz, V, V, V s
     periods = 12;
 
+    percent_unit();
     mdl = 'test_syn_rm_uvw_mdl';
     if bdIsLoaded(mdl)
         close_system(mdl, 0);
@@ -88,14 +89,14 @@ function nfail = test_syn_rm_uvw(tol, h)
     out = sim(mdl, 'ReturnWorkspaceOutputs', 'on');
     log = out.simlog;
     fprintf('\ntest_syn_rm_uvw: %s, %d ms, %d steps (MATLAB %s)\n', how, round(1e3*periods/f_pmsm), ...
-        numel(log.motor.id.series.time), version);
+        numel(log.motor.omega.series.time), version);
 
     nfail = 0;
     t = 1e-3*SWING(:, 1);
     names = {'id', 'iq', 'tau_m', 'omega'};
     units = {'A', 'A', 'N*m', 'rad/s'};
     for k = 1:4
-        y = at(log.motor.(names{k}), units{k}, t);
+        y = at(logged(log.motor, names{k}), units{k}, t);
         nfail = nfail + chk(sprintf('syn_rm_uvw on the line: %s at seven instants [%s]', names{k}, units{k}), ...
             y, SWING(:, k + 1), tol*max(abs(SWING(:, k + 1))));
     end
@@ -117,7 +118,7 @@ function nfail = test_syn_rm_uvw(tol, h)
     names = {'id', 'iq', 'tau_m'};
     units = {'A', 'A', 'N*m'};
     for k = 1:3
-        y = at(log.pmsm.(names{k}), units{k}, t);
+        y = at(logged(log.pmsm, names{k}), units{k}, t);
         nfail = nfail + chk(sprintf('PMSM with harmonics: %s, mean value, harmonics 6 and 12 [%s]', names{k}, ...
             units{k}), [mean(y), abs(harmonic(y, 6)), abs(harmonic(y, 12))], HARMONICS(k, :), tol*max(HARMONICS(k, :)));
     end
@@ -135,6 +136,18 @@ function nfail = test_syn_rm_uvw(tol, h)
 end
 
 % ================================================================================================ model
+function percent_unit()
+%PERCENT_UNIT  Register the custom Simscape unit 'percent' (h3 ... h11 of the PMSM), as init_environment.m of the
+%library: it lasts for the MATLAB session, and an error says so if it is already there.
+    try
+        pm_addunit('percent', 0.01, '1');
+    catch ME
+        if ~contains(ME.message, 'percent')
+            rethrow(ME);
+        end
+    end
+end
+
 function add_machine(mdl, name, component, y0, parameters, start, source, damper, psi_m, h)
 %ADD_MACHINE  Machine on a three-phase source (amplitude [V], angle at t = 0 [deg], frequency [Hz]), isolated star.
     blk = add_component(mdl, name, component, [400 y0 540 y0 + 460]);
@@ -224,6 +237,15 @@ function h = pconn(blk)
 end
 
 % ============================================================================================= helpers
+function node = logged(machine, name)
+%LOGGED  Node of a variable in the Simscape log, where id is a reserved word: the variable id is logged as id0, and
+%MATLAB says so with a warning for each machine.
+    if strcmp(name, 'id')
+        name = 'id0';
+    end
+    node = machine.(name);
+end
+
 function y = at(node, unit, tt)
 %AT  Logged quantity at the instants tt.
     [t, k] = unique(node.series.time, 'last');                          % a variable-step log can repeat a time at events
