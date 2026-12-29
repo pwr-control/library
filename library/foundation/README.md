@@ -237,6 +237,31 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   **`pmsm_uvw_with_harmonics_2`**, **`pmsm_uvw_with_harmonics_3`** — the same machine with spatial
   harmonics in the magnet flux: 5th and 7th, 5th and 7th with αβ outputs and a position-sensor
   `angle_error`, 5th and 11th, and 3rd/5th/7th/11th respectively.
+  `pmsm_uvw_with_harmonics_3` was checked and corrected in December 2026, with the same ports, parameters
+  and block name. The 3rd harmonic is equal in the three phases (zero sequence: no current in a star without
+  neutral; before, in one example, 6 % of it gave a false current of 15 % of the fundamental). The harmonics are in
+  the torque too, so the ripple is there and electrical and mechanical power balance. The flux linkages of
+  the magnets come from the angle, not from the integral of the back-EMF: no initial values to set. `ed`,
+  `eq` are the Park transform of the back-EMFs of the phases. `Lmu` is in the stator flux linkages, the
+  quadratic friction brakes in both directions, `pout` is the power at the shaft. The other PMSM components
+  still have the first form of these equations. `check_pmsm_uvw_with_harmonics_3.py` (python3 + numpy, about
+  10 s, output in `check_pmsm_uvw_with_harmonics_3_output.txt`) reads the equations from the `.ssc` and
+  compares them with an independent model at random points, with closed forms and with energy balances.
+- **`syn_rm_uvw`** — Synchronous reluctance motor in the three phases, the twin of
+  `pmsm_uvw_with_harmonics_3` without magnets: same ports in the same order, without the input `psi_m`, and
+  with the stator flux linkages `psi_s` as outputs in the place of `psi_r`. The d axis is the axis with the
+  largest inductance, `Ld = Lmu + 3/2·(La + Lb)` and `Lq = Lmu + 3/2·(La − Lb)`, the usual choice for these
+  motors and the opposite of the PMSM blocks. `en_sat = 1` adds the saturation of the two axes and the cross
+  saturation, with an explicit characteristic from the literature (current from flux linkage, five
+  parameters) that comes from one energy function; the voltage equations use the incremental inductances,
+  which are in the simulation log. `en_sat = 0` gives constant inductances: then the block is the PMSM block
+  with `psi_m = 0` and `−Lb`. Default parameters: a 6.7 kW motor measured at Aalto University. No iron
+  losses, no slot harmonics. `check_syn_rm_uvw.py` (python3 + numpy, about 10 s, output in
+  `check_syn_rm_uvw_output.txt`) reads the equations from the `.ssc` and compares voltages, torque, flux
+  linkages and incremental inductances with an independent model, the default motor with its name plate, and
+  runs in time with the equations in dq. `test_syn_rm_uvw.m` runs both blocks in Simscape against the values of
+  the two Python scripts. Note on these motors in
+  [`documentation/synrm`](../documentation/synrm).
 - **`pmsm_dq_controller`** — Per-unit field-oriented controller for the PMSM models: speed and
   current PIs, MTPA reference for salient machines, cross-coupling and back-EMF feedforward,
   anti-windup on the torque limit and a field-weakening PI on the voltage magnitude.
