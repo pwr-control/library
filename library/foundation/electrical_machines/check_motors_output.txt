@@ -1,0 +1,184 @@
+A. structure
+   pmsm_uvw: equations = variables + outputs                              got 33, expected 33                                        OK
+   pmsm_uvw: equations with der() = derivatives                           got 5, expected 5                                          OK
+   pmsm_uvw: initial targets, zero with high priority                     4 names in the expected order                              OK
+   pmsm_uvw: ports of the library, left                                   7 names in the expected order                              OK
+   pmsm_uvw: ports of the library, right                                  20 names in the expected order                             OK
+   pmsm_uvw: names of the parameters and variables                        got ([], []), expected ([], [])                            OK
+   pmsm_spatial_harmonics_uvw: equations = variables + outputs            got 33, expected 33                                        OK
+   pmsm_spatial_harmonics_uvw: equations with der() = derivatives         got 5, expected 5                                          OK
+   pmsm_spatial_harmonics_uvw: initial targets, zero with high priority   4 names in the expected order                              OK
+   pmsm_spatial_harmonics_uvw: ports of the library, left                 7 names in the expected order                              OK
+   pmsm_spatial_harmonics_uvw: ports of the library, right                20 names in the expected order                             OK
+   pmsm_spatial_harmonics_uvw: names of the parameters and variables      got ([], []), expected ([], [])                            OK
+   pmsm_uvw_with_harmonics: equations = variables + outputs               got 40, expected 40                                        OK
+   pmsm_uvw_with_harmonics: equations with der() = derivatives            got 5, expected 5                                          OK
+   pmsm_uvw_with_harmonics: initial targets, zero with high priority      4 names in the expected order                              OK
+   pmsm_uvw_with_harmonics: ports of the library, left                    7 names in the expected order                              OK
+   pmsm_uvw_with_harmonics: ports of the library, right                   25 names in the expected order                             OK
+   pmsm_uvw_with_harmonics: names of the parameters and variables         got ([], []), expected ([], [])                            OK
+   pmsm_uvw_with_harmonics_2: equations = variables + outputs             got 36, expected 36                                        OK
+   pmsm_uvw_with_harmonics_2: equations with der() = derivatives          got 5, expected 5                                          OK
+   pmsm_uvw_with_harmonics_2: initial targets, zero with high priority    4 names in the expected order                              OK
+   pmsm_uvw_with_harmonics_2: ports of the library, left                  7 names in the expected order                              OK
+   pmsm_uvw_with_harmonics_2: ports of the library, right                 23 names in the expected order                             OK
+   pmsm_uvw_with_harmonics_2: names of the parameters and variables       got ([], []), expected ([], [])                            OK
+   pmsm_alphabeta: equations = variables + outputs                        got 17, expected 17                                        OK
+   pmsm_alphabeta: equations with der() = derivatives                     got 4, expected 4                                          OK
+   pmsm_alphabeta: initial targets, zero with high priority               4 names in the expected order                              OK
+   pmsm_alphabeta: ports of the library, left                             4 names in the expected order                              OK
+   pmsm_alphabeta: ports of the library, right                            10 names in the expected order                             OK
+   pmsm_alphabeta: names of the parameters and variables                  got ([], []), expected ([], [])                            OK
+   pmsm_dq2: equations = variables + outputs                              got 21, expected 21                                        OK
+   pmsm_dq2: equations with der() = derivatives                           got 5, expected 5                                          OK
+   pmsm_dq2: initial targets, zero with high priority                     4 names in the expected order                              OK
+   pmsm_dq2: ports of the library, left                                   3 names in the expected order                              OK
+   pmsm_dq2: ports of the library, right                                  14 names in the expected order                             OK
+   pmsm_dq2: names of the parameters and variables                        got ([], []), expected ([], [])                            OK
+   im: equations = variables + outputs                                    got 14, expected 14                                        OK
+   im: equations with der() = derivatives                                 got 5, expected 5                                          OK
+   im: initial targets, zero with high priority                           5 names in the expected order                              OK
+   im: ports of the library, left                                         4 names in the expected order                              OK
+   im: ports of the library, right                                        7 names in the expected order                              OK
+   im: names of the parameters and variables                              got ([], []), expected ([], [])                            OK
+   im_uvw: equations = variables + outputs                                got 47, expected 47                                        OK
+   im_uvw: equations with der() = derivatives                             got 8, expected 8                                          OK
+   im_uvw: initial targets, zero with high priority                       7 names in the expected order                              OK
+   im_uvw: ports of the library, left                                     6 names in the expected order                              OK
+   im_uvw: ports of the library, right                                    24 names in the expected order                             OK
+   im_uvw: names of the parameters and variables                          got ([], []), expected ([], [])                            OK
+   im_uvw_2: equations = variables + outputs                              got 83, expected 83                                        OK
+   im_uvw_2: equations with der() = derivatives                           got 8, expected 8                                          OK
+   im_uvw_2: initial targets, zero with high priority                     7 names in the expected order                              OK
+   im_uvw_2: ports of the library, left                                   6 names in the expected order                              OK
+   im_uvw_2: ports of the library, right                                  42 names in the expected order                             OK
+   im_uvw_2: names of the parameters and variables                        got ([], []), expected ([], [])                            OK
+   permanent_magnet_synchronous_machine: initial values                   2 names in the expected order                              OK
+   permanent_magnet_synchronous_machine: parameters not set               0 names in the expected order                              OK
+   induction_machine: initial values                                      0 names in the expected order                              OK
+   induction_machine: parameters not set                                  0 names in the expected order                              OK
+B. PMSM at 200 random points
+   pmsm_uvw (sinusoidal)
+   200 random points: phase voltages [V]                                  largest difference 2.6e-10 on values up to 732             OK
+   200 random points: torque [Nm]                                         largest difference 3.8e-08 on values up to 365             OK
+   200 random points: currents and voltages dq [A, V]                     largest difference 2.5e-10 on values up to 695             OK
+   200 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 5e-16 on values up to 0.627             OK
+   200 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   200 random points: power in and power at the shaft [W]                 largest difference 2.8e-06 on values up to 1.2e+06         OK
+   200 random points: magnet flux linkages in all the axes [Vs]           largest difference 4.2e-17 on values up to 0.1             OK
+   200 random points: back-emf d and q [V]                                largest difference 1.6e-08 on values up to 90              OK
+   200 random points: currents at the outputs [A]                         largest difference 0 on values up to 300                   OK
+   pmsm_spatial_harmonics_uvw h5 = 4 %, h7 = 1 %
+   200 random points: phase voltages [V]                                  largest difference 5.9e-10 on values up to 718             OK
+   200 random points: torque [Nm]                                         largest difference 4.7e-08 on values up to 379             OK
+   200 random points: currents and voltages dq [A, V]                     largest difference 5.7e-10 on values up to 691             OK
+   200 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 5.6e-16 on values up to 0.629           OK
+   200 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   200 random points: power in and power at the shaft [W]                 largest difference 6.5e-06 on values up to 1.21e+06        OK
+   200 random points: magnet flux linkages in all the axes [Vs]           largest difference 4.2e-17 on values up to 0.103           OK
+   200 random points: back-emf d and q [V]                                largest difference 1.7e-08 on values up to 113             OK
+   200 random points: currents at the outputs [A]                         largest difference 0 on values up to 300                   OK
+   pmsm_uvw_with_harmonics h5 = 4 %, h7 = 1 %
+   200 random points: phase voltages [V]                                  largest difference 5.9e-10 on values up to 718             OK
+   200 random points: torque [Nm]                                         largest difference 4.7e-08 on values up to 379             OK
+   200 random points: currents and voltages dq [A, V]                     largest difference 5.7e-10 on values up to 691             OK
+   200 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 5.6e-16 on values up to 0.629           OK
+   200 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   200 random points: power in and power at the shaft [W]                 largest difference 6.5e-06 on values up to 1.21e+06        OK
+   200 random points: magnet flux linkages in all the axes [Vs]           largest difference 4.2e-17 on values up to 0.103           OK
+   200 random points: back-emf d and q [V]                                largest difference 1.7e-08 on values up to 113             OK
+   200 random points: currents at the outputs [A]                         largest difference 1.1e-13 on values up to 315             OK
+   pmsm_uvw_with_harmonics_2 h5 = 4 %, h11 = 1 %
+   200 random points: phase voltages [V]                                  largest difference 3.2e-09 on values up to 718             OK
+   200 random points: torque [Nm]                                         largest difference 7.8e-08 on values up to 348             OK
+   200 random points: currents and voltages dq [A, V]                     largest difference 3.1e-09 on values up to 685             OK
+   200 random points: stator flux linkages d, q, alpha, beta [Vs]         largest difference 6.1e-16 on values up to 0.629           OK
+   200 random points: speed [rad/s] and angle [rad]                       largest difference 1.8e-15 on values up to 900             OK
+   200 random points: power in and power at the shaft [W]                 largest difference 1.3e-05 on values up to 1.21e+06        OK
+   200 random points: magnet flux linkages in all the axes [Vs]           largest difference 5.6e-17 on values up to 0.103           OK
+   200 random points: back-emf d and q [V]                                largest difference 2.2e-08 on values up to 116             OK
+   200 random points: currents at the outputs [A]                         largest difference 0 on values up to 300                   OK
+   pmsm_alphabeta: voltages [V]                                           largest difference 1.5e-11 on values up to 715             OK
+   pmsm_alphabeta: torque [Nm]                                            largest difference 2.6e-13 on values up to 390             OK
+   pmsm_alphabeta: torque at the shaft [Nm]                               largest difference 2.3e-13 on values up to 1.68e+03        OK
+   pmsm_alphabeta: currents, speeds, magnet flux linkage, back-emf        largest difference 0 on values up to 599                   OK
+   pmsm_dq2: voltages [V]                                                 largest difference 1.7e-12 on values up to 4.4e+03         OK
+   pmsm_dq2: torque [Nm]                                                  largest difference 1.4e-12 on values up to 5.47e+03        OK
+   pmsm_dq2: torque at the shaft and at the case [Nm]                     largest difference 1.4e-12 on values up to 6.87e+03        OK
+   pmsm_dq2: other outputs                                                largest difference 1.2e-09 on values up to 3.62e+06        OK
+C. induction motors at 200 random points
+   im: voltages [V]                                                       largest difference 4.1e-11 on values up to 739             OK
+   im: derivative of the rotor flux linkages [V]                          largest difference 1.1e-13 on values up to 774             OK
+   im: torque at the shaft [Nm]                                           largest difference 7.3e-12 on values up to 1.22e+04        OK
+   im: outputs                                                            largest difference 2.3e-13 on values up to 1.22e+03        OK
+   im_uvw: derivative of the flux linkages [V]                            largest difference 2.9e-11 on values up to 599             OK
+   im_uvw: torque, and torque at the shaft [Nm]                           largest difference 1.8e-11 on values up to 6.83e+03        OK
+   im_uvw: currents u, v, w, d, q [A]                                     largest difference 3.6e-12 on values up to 1.52e+04        OK
+   im_uvw: flux linkages u, v, w, d, q [Vs]                               largest difference 4.5e-14 on values up to 2.31            OK
+   im_uvw: speed and angle                                                largest difference 1.8e-15 on values up to 400             OK
+   im_uvw_2: derivative of the flux linkages [V]                          largest difference 2.9e-11 on values up to 599             OK
+   im_uvw_2: torque, and torque at the shaft [Nm]                         largest difference 1.8e-11 on values up to 6.83e+03        OK
+   im_uvw_2: currents u, v, w, d, q [A]                                   largest difference 3.6e-12 on values up to 1.52e+04        OK
+   im_uvw_2: flux linkages u, v, w, d, q [Vs]                             largest difference 4.5e-14 on values up to 2.31            OK
+   im_uvw_2: speed and angle                                              largest difference 1.8e-15 on values up to 400             OK
+   im_uvw_2: axes of the rotor flux x, y                                  largest difference 3.1e-12 on values up to 1.16e+03        OK
+   im_uvw_2: axes of the stator alpha, beta                               largest difference 1.6e-12 on values up to 1.17e+03        OK
+   im_uvw_2: angle of the rotor flux                                      largest difference 7.5e-15 on values up to 3.14            OK
+D. runs in time
+   PMSM without harmonics, against pmsm_uvw_with_harmonics_3
+      pmsm_uvw: largest relative difference                               got 5.39123e-11, expected 0                                OK
+      pmsm_spatial_harmonics_uvw: largest relative difference             got 0, expected 0                                          OK
+      pmsm_uvw_with_harmonics: largest relative difference                got 0, expected 0                                          OK
+      pmsm_uvw_with_harmonics_2: largest relative difference              got 0, expected 0                                          OK
+      pmsm_alphabeta: largest relative difference                         got 2.62572e-11, expected 0                                OK
+      pmsm_dq2: largest relative difference                               got 2.88649e-08, expected 0                                OK
+   5th harmonic 4 %, 7th 2 %, quadratic friction, against pmsm_uvw_with_harmonics_3 with h7 = -2 %
+      pmsm_spatial_harmonics_uvw: largest relative difference             got 0, expected 0                                          OK
+      pmsm_uvw_with_harmonics: largest relative difference                got 0, expected 0                                          OK
+   5th harmonic 4 %, 11th 1 %, quadratic friction, against pmsm_uvw_with_harmonics_3 with h11 = -1 %
+      pmsm_uvw_with_harmonics_2: largest relative difference              got 0, expected 0                                          OK
+   direct start of the induction motor, against im_uvw_2
+      im: largest relative difference                                     got 2.85169e-08, expected 0                                OK
+      im_uvw: largest relative difference                                 got 7.78969e-16, expected 0                                OK
+   end of the start = equivalent circuit: current, peak [A]               got 11.2564, expected 11.2455                              OK
+   end of the start = equivalent circuit: rotor flux, peak [Vs]           got 0.451978, expected 0.452008                            OK
+   end of the start = equivalent circuit: torque [Nm]                     got 12.0879, expected 12.0747                              OK
+E. reference values of test_motors.m
+   PLAIN: t [ms]  id [A]   iq [A]   torque [Nm]  speed [rad/s]
+         2    -7.6982    10.4955     6.5882   618.1840
+         5     5.7215    18.1482    10.5151   619.3790
+        10     0.9977    11.9252     7.1123   613.4662
+        15    -0.3203    20.1889    12.1366   617.3075
+        20    -2.0874    19.0828    11.5931   626.8657
+        30     0.7636    16.2712     9.7180   641.9831
+        40     3.9151    11.6375     6.8185   629.9387
+   values written in test_motors.m, PLAIN                                 largest difference 4.8e-05 on values up to 642             OK
+   H5_H7: t [ms]  the same with the 5th harmonic 4 %, the 7th -2 %
+         2    -8.0175    12.6689     7.2069   613.6110
+         5     2.8609    18.2156     7.3583   610.3160
+        10    -1.6144    12.8966     6.4200   602.6116
+        15    -5.8525    22.7811    14.9193   610.4776
+        20    -7.7399    22.8038    16.3558   628.0140
+        30    -3.0144    17.6108     9.5145   652.0660
+        40     1.8046    12.1772     4.8840   630.1411
+   values written in test_motors.m, H5_H7                                 largest difference 4.8e-05 on values up to 652             OK
+   H5_H11: t [ms]  the same with the 5th harmonic 4 %, the 11th -1 %
+         2    -8.8564    11.0377     6.4957   613.4269
+         5     1.5718    18.9974    10.0518   609.6352
+        10    -2.6107    14.3546     7.2861   602.4196
+        15    -6.4394    23.6396    13.0290   610.2996
+        20    -7.4278    23.3009    13.9924   628.2368
+        30    -3.9721    18.7593     9.5259   651.6943
+        40     1.0362    12.7381     6.8212   629.7505
+   values written in test_motors.m, H5_H11                                largest difference 4.8e-05 on values up to 652             OK
+   START: t [ms]  iu [A]   rotor flux [Vs]   torque [Nm]  speed [rad/s]
+        10   -90.4983     0.4839   130.8752    11.0331
+        25   -53.5277     0.4213    86.0179    25.6870
+        50    66.2187     0.2987    42.4329    59.9496
+       100    51.4231     0.3898    79.6871   111.0371
+       200    51.3965     0.3328    59.7130   230.1911
+       300    28.0491     0.4134    36.7313   320.8430
+       600     8.7632     0.4520    12.0879   360.9160
+   values written in test_motors.m, START                                 largest difference 4.9e-05 on values up to 600             OK
+
+137 checks, all passed

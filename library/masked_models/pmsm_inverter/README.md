@@ -177,6 +177,10 @@ they are solved by construction:
   | `generator_ekf` | 0.17° (twin 0.12°) | 0.0000 pu | 0.0018 pu | 0.0097 pu | 0.89 pu (twin 0.88) |
   | `torque_steps_lc` | encoder | 0.0001 pu at the end of each step | | | 1.04 pu (twin 1.04) |
 
+  Run again on 2026-12-29, after the corrections of the machine model (flux of the magnets computed from the angle,
+  initial values with priority High): all checks pass, angle error 0.20° (back-EMF) and 0.12° (EKF), largest current
+  0.88, 0.89 and 1.04 pu, DC link at 1070 V at t = 0 in the three cases.
+
   The first run found two problems, both fixed: the connection ports were written in the `.slx` out of port
   order (MATLAB stopped with "Failed to copy ports for subsystem block"; the generator now writes and checks
   the port order), and the custom Simscape unit `percent` of the machine model was not registered (now done by
