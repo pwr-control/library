@@ -2,7 +2,8 @@
 """Checks of pmsm_uvw_with_harmonics_3, the PMSM written in the phases u, v, w with harmonics in the magnet flux.
 
 Pure Python (numpy only, no Simscape). The equations are not retyped: the .ssc file is read and its equations are
-evaluated as they are written. check_syn_rm_uvw.py uses the same reader for the synchronous reluctance motor.
+evaluated as they are written. check_syn_rm_uvw.py uses the same reader for the synchronous reluctance motor, and
+../check_motors.py for the other motors.
 
 The reference is an independent model of the machine: a dq0 inductance matrix, and the magnet flux linkage of ONE
 phase as a function of the angle, the same for the other two phases 120 degrees later. Voltages are the numerical
@@ -74,11 +75,13 @@ def _python(e):
 
 
 def _names(e):
-    return set(re.findall(r'[A-Za-z_]\w*', e)) - {'sin', 'cos', 'sqrt', 'abs', 'mod', 'pi'}
+    return set(re.findall(r'[A-Za-z_]\w*', e)) - {'sin', 'cos', 'sqrt', 'abs', 'mod', 'atan2', 'pi'}
 
 
 class Component:
-    """Declarations and equations of a machine component, and their evaluation"""
+    """Declarations and equations of a machine component, and their evaluation from the quantities in `state`"""
+
+    state = STATE
 
     def __init__(self, path, **parameters):
         raw = open(path, encoding='utf8').read().replace('\r', '')
@@ -86,7 +89,7 @@ class Component:
         text = re.sub(r'\.\.\.[^\n]*\n', ' ', re.sub(r'%[^\n]*', '', raw))
         self.members, self.units, self.values, self.priority, self.lets, self.equations = {}, {}, {}, {}, [], []
         for kind, body in re.findall(r'^    (nodes|inputs|outputs|parameters|variables|intermediates|branches|equations)'
-                                     r'(?:\([^)]*\))?\n(.*?)^    end', text, re.M | re.S):
+                                     r' *(?:\([^)]*\))? *\n(.*?)^    end', text, re.M | re.S):
             if kind == 'equations':
                 head, body = re.search(r'\blet\b(.*?)\bin\b(.*)\bend\b', body, re.S).groups()
                 self.lets += [s.split('=', 1) for s in head.split(';') if s.strip()]
@@ -98,10 +101,12 @@ class Component:
                 continue
             self.members.setdefault(kind, []).extend(i[0].strip() for i in items)
             for n, e in (i for i in items if len(i) == 2 and '{' in i[1]):
-                value, unit = re.search(r"\{\s*([^{}]*?)\s*,\s*'(.*?)'\s*\}", e).groups()
-                self.units[n.strip()], self.values[n.strip()] = unit, value
+                value = re.search(r"\{\s*([^{}]*?)\s*,\s*'(.*?)'\s*\}", e)    # None: the value is a parameter
+                if value:
+                    self.values[n.strip()], self.units[n.strip()] = value.groups()
                 if 'priority.' in e:
-                    self.priority[n.strip()] = re.search(r'priority\.(\w+)', e).group(1), float(value)
+                    self.priority[n.strip()] = (re.search(r'priority\.(\w+)', e).group(1),
+                                                float(value.group(1)) if value else None)
         self.lets = [(a.strip(), _python(b)) for a, b in self.lets]
         self.equations = [(_python(a), _python(b)) for a, b in self.equations]
         self.p = {n: float(eval(_python(self.values[n]))) for n in self.members['parameters']}   # units of the file
@@ -111,23 +116,23 @@ class Component:
         self._compile()
 
     def ports(self, side):
-        """ports of one side in the order of the block: conserving ports and inputs, then outputs"""
-        order = self.members['nodes'] + self.members.get('inputs', []) + self.members['outputs']
-        return [n for n in order if self.sides[n] == side]
+        """ports of one side in the order of the block, which is the order of the declarations"""
+        return [n for n, s in self.sides.items() if s == side]
 
     def _compile(self):
         """put the equations in the order of calculation and turn them into Python functions"""
         si = {n: v*UNITS.get(self.units[n], 1.0) for n, v in self.p.items()}
         self.space = {'sin': math.sin, 'cos': math.cos, 'sqrt': math.sqrt, 'abs': abs, 'pi': math.pi,
-                      'mod': lambda a, b: a % b, **si}
+                      'atan2': math.atan2, 'mod': lambda a, b: a % b, **si}
         # the voltages of the nodes and S.w are given by the circuit and by omega
-        todo = [(a, b) for a, b in self.equations if not re.search(r'_[pn]_v\b', b) and f'{a} == {b}' != 'omega == pp*S_w']
-        todo.insert(0, ('S_w', 'omega/pp'))
+        todo = [('S_w', 'omega/pp') if f'{a} == {b}' == 'omega == pp*S_w' else (a, b) for a, b in self.equations
+                if not re.search(r'_[pn]_v\b', b)]
         # two flux linkages with no equation of their own: they come from the second equation of id and of iq
-        self.implicit = [n for n in ('psi_s_d', 'psi_s_q') if n not in [a for a, _ in todo]]
+        self.implicit = [n for n in ('psi_s_d', 'psi_s_q') if n in self.members['variables'] and
+                         n not in [a for a, _ in todo]]
         magnetic = [e for k, e in enumerate(todo) if e[0] in [a for a, _ in todo[:k]] and self.implicit and e[0] != '0']
         todo = [e for e in todo if e not in magnetic] + self.lets
-        known, steps = set(si) | set(STATE) | set(self.implicit), []
+        known, steps = set(si) | set(self.state) | set(self.implicit), []
         while todo:
             for a, b in todo:
                 new = (_names(a) | _names(b)) - known
@@ -145,6 +150,8 @@ class Component:
             else:
                 raise ValueError(f'equations that cannot be put in order: {todo}')
         self.all = self._function(steps, None)
+        if self.state is not STATE:                         # the other motors: see ../check_motors.py
+            return
         self.voltage = self._function(steps, ('uu', 'uv', 'uw'))
         self.shaft = self._function(steps, ('tau_l',))
         if self.implicit:
@@ -160,7 +167,7 @@ class Component:
                 code.insert(0, '    ' + line)
                 need |= names
         out = 'locals()' if wanted is None else f'({", ".join(wanted)},)'
-        exec(f'def f({", ".join(STATE + self.implicit)}):\n' + '\n'.join(code) + f'\n    return {out}', self.space)
+        exec(f'def f({", ".join(self.state + self.implicit)}):\n' + '\n'.join(code) + f'\n    return {out}', self.space)
         return self.space['f']
 
     def _flux(self, *state):
@@ -231,7 +238,7 @@ def matlab(text, name):
     return np.array(re.findall(r'[-+\d.e]+', body), float)
 
 
-def structure(c, left, right):
+def structure(c, left, right, states=STATES):
     check('ports on the left', c.ports('left'), left, None)
     check('ports on the right', c.ports('right'), right, None)
     variables, outputs = c.members['variables'], c.members['outputs']
@@ -240,8 +247,8 @@ def structure(c, left, right):
     with_der = [1 for a, b in c.equations if any(n in differentiated for n in _names(a) | _names(b))]
     check('equations with der() = differentiated variables', len(with_der), len(differentiated), None)
     # without targets on the states Simscape can start the machine with any currents that satisfy the equations
-    check('states with an initial target: zero, low priority', [(n, *c.priority.get(n, ())) for n in STATES],
-          [(n, 'low', 0.0) for n in STATES], None)
+    check('states with an initial target: zero, low priority', [(n, *c.priority.get(n, ())) for n in states],
+          [(n, 'low', 0.0) for n in states], None)
 
 
 # --------------------------------------------------------------------------------------------- independent reference
