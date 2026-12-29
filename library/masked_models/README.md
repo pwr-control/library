@@ -142,7 +142,10 @@ output.
 
 - `induction_machine.slx` — wraps `im_uvw_2`.
 - `permanent_magnet_synchronous_machine.slx` — wraps `pmsm_uvw_with_harmonics`, with the 5th/7th
-  harmonic content, initial fluxes, speed, phase and position-sensor error in the mask.
+  harmonic of the magnet flux, initial speed and phase and position-sensor error in the mask. The
+  parameter `pp` is the number of poles, not of pole pairs. The initial fluxes `psi_r_u_init`,
+  `psi_r_v_init`, `psi_r_w_init` stay in the mask for the models that set them, but are not used any
+  more: the component computes the flux of the magnets from the angle.
 - `single_phase_transformer.slx`, `saturable_single_phase_transformer.slx` (explicit saturation
   model), `three_windings_transformer.slx`.
 - `configurable_trafo.slx` — the configurable transformer `configurable_transformer`: one or two

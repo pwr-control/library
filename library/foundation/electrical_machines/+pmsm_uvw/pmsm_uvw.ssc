@@ -22,6 +22,20 @@
 
 component pmsm_uvw
 % pmsm uvw
+%
+% PMSM written in the phases u, v, w (r, s, t). theta = 0 puts the d axis (the
+% magnets) on phase u; amplitude-invariant transformation to dq.
+%   Ld = Lmu + 3/2*(La - Lb),  Lq = Lmu + 3/2*(La + Lb)
+%
+% The flux linkage of the magnets is sinusoidal, psi_r_u = psi_m*cos(theta), and
+% the same function of theta - 2*pi/3 and theta + 2*pi/3 in the phases v and w.
+% psi_m can change during the run, slowly: the voltage of its derivative is not
+% in the model.
+%
+% Initial values: with nothing set in the block the motor starts from rest and
+% without currents (targets with low priority). To start from another point set
+% omega, theta, iu and iv with priority High, iw too if the neutral is connected.
+% The flux linkages psi_r are computed from theta and psi_m: do not set them.
 
     nodes
         uu_p = foundation.electrical.electrical;            % _uu+_:left
@@ -59,7 +73,7 @@ component pmsm_uvw
 
     parameters
         number_poles = {8, '1'};            % number_poles
-        psi_m_p = {0.0, 'V*s'};             % psi_m
+        psi_m_p = {0.0, 'V*s'};             % psi_m (not used: the flux is the input psi_m)
         Lmu = {50e-6, 'H'};                 % Lmu
         La = {1e-3, 'H'};                   % La
         Lb = {200e-6, 'H'};                 % Lb
@@ -70,11 +84,11 @@ component pmsm_uvw
     end
 
     variables
-        omega = { 0, 'rad/s' };              % omega 
-        theta = { 0, 'rad' };                % theta 
-        iu = { 0, 'A' };                     % iu
-        iv = { 0, 'A' };                     % iv
-        iw = { 0, 'A' };                     % iw
+        omega = { value = { 0, 'rad/s' }, priority = priority.low };  % omega
+        theta = { value = { 0, 'rad' }, priority = priority.low };    % theta
+        iu = { value = { 0, 'A' }, priority = priority.low };         % iu
+        iv = { value = { 0, 'A' }, priority = priority.low };         % iv
+        iw = { value = { 0, 'A' }, priority = priority.low };         % iw
         id = { 0, 'A' };                     % id
         iq = { 0, 'A' };                     % iq
         uv = { 0, 'V' };                     % uv
@@ -108,41 +122,43 @@ component pmsm_uvw
         tau_l : S.t ->*; 
     end
 
-
     equations
         let
-            Ld = 3/2*(La-Lb);
-            Lq = 3/2*(La+Lb);
+            Ld = Lmu + 3/2*(La-Lb);
+            Lq = Lmu + 3/2*(La+Lb);
+            pp = number_poles/2;
+
+            % back-emf of the phases: omega times the derivative of the magnet flux
+            % linkages with respect to theta
+            eu = -omega*psi_m * sin(theta);
+            ev = -omega*psi_m * sin(theta - 2*pi/3);
+            ew = -omega*psi_m * sin(theta + 2*pi/3);
         in   
             uu == uu_p.v - uu_n.v;
             uv == uv_p.v - uv_n.v;
             uw == uw_p.v - uw_n.v;
 
-            omega == number_poles/2*S.w;
+            omega == pp*S.w;
             
             uu - Rs * iu ...
                 - omega*2*Lb*sin(2*theta)*iu - omega*2*Lb*sin(2*(theta-pi/3))*iv...
                 - omega*2*Lb*sin(2*(theta+pi/3))*iw...
                 - (Lmu+La-Lb*cos(2*theta)) * iu.der - (-1/2*La-Lb*cos(2*(theta-pi/3))) * iv.der - ...
-                (-1/2*La-Lb*cos(2*(theta+pi/3))) * iw.der - psi_r_u.der  == 0;
+                (-1/2*La-Lb*cos(2*(theta+pi/3))) * iw.der - eu == 0;
             uv - Rs * iv ...
                 - omega*2*Lb*sin(2*(theta-pi/3))*iu - omega*2*Lb*sin(2*(theta-2*pi/3))*iv...
                 - omega*2*Lb*sin(2*(theta+pi))*iw...
                 - (Lmu+La-Lb*cos(2*(theta-2*pi/3))) * iv.der - (-1/2*La-Lb*cos(2*(theta+pi))) * iw.der - ...
-                (-1/2*La-Lb*cos(2*(theta-pi/3))) * iu.der - psi_r_v.der == 0;
+                (-1/2*La-Lb*cos(2*(theta-pi/3))) * iu.der - ev == 0;
             uw - Rs * iw ...
                 - omega*2*Lb*sin(2*(theta+pi/3))*iu - omega*2*Lb*sin(2*(theta+pi))*iv...
                 - omega*2*Lb*sin(2*(theta+2*pi/3))*iw...
                 - (Lmu+La-Lb*cos(2*(theta+2*pi/3))) * iw.der - (-1/2*La-Lb*cos(2*(theta+pi/3))) * iu.der - ...
-                (-1/2*La-Lb*cos(2*(theta+pi))) * iv.der - psi_r_w.der  == 0;
+                (-1/2*La-Lb*cos(2*(theta+pi))) * iv.der - ew == 0;
 
-            psi_r_u.der == -omega * psi_m * sin(theta);
-            psi_r_v.der == -omega * psi_m * sin(theta - 2*pi/3);
-            psi_r_w.der == -omega * psi_m * sin(theta + 2*pi/3);        
-            
-%             psi_r_u == psi_m * cos(theta);
-%             psi_r_v == psi_m * cos(theta - 2*pi/3);
-%             psi_r_w == psi_m * cos(theta + 2*pi/3);
+            psi_r_u == psi_m * cos(theta);
+            psi_r_v == psi_m * cos(theta - 2*pi/3);
+            psi_r_w == psi_m * cos(theta + 2*pi/3);
             
 %             ud == Ld*id.der + Rs*id - omega*psi_r_q;
 %             uq == Lq*iq.der + Rs*iq + omega*psi_r_d;
@@ -172,8 +188,7 @@ component pmsm_uvw
                     -iu*iw + 2*iv*iw)*sin(2*theta) + sqrt(3)/2*(iv^2 - iw^2 - 2*iu*iv + 2*iu*iw)*cos(2*theta)) ...
                     + psi_m*((iu - 0.5*iv - 0.5*iw)*sin(theta) - sqrt(3)/2*(iv-iw)*cos(theta)));
             
-            J*omega.der == number_poles/2*tau_m - b*omega - b_square/(number_poles/2)*omega^2 + ...
-                    number_poles/2*tau_l;
+            J*omega.der == pp*tau_m - b*omega - b_square/pp*omega*abs(omega) + pp*tau_l;
             theta.der == omega;
     
             id_out == id;
@@ -190,12 +205,12 @@ component pmsm_uvw
             psi_r_alpha_out == psi_r_alpha;
             psi_r_beta_out == psi_r_beta;
             tau_out == tau_m;
-            theta_out == mod(theta+2*pi,2*pi) - pi;
+            theta_out == mod(theta+3*pi, 2*pi) - pi;
             % theta_out == atan2(psi_r_beta,psi_r_alpha);
             omega_out == omega;
-            omega_m_out == omega/(number_poles/2);
+            omega_m_out == omega/pp;
             pin_out == uv*iv+uw*iw+uu*iu;
-            pout_out == (tau_m )*S.w;
+            pout_out == -tau_l*S.w;
         end
     end
 end
