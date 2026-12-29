@@ -22,7 +22,20 @@
 
 component im
 % im
-
+%
+% Induction motor in the stationary axes alpha, beta, amplitude-invariant
+% transformation: the power of the motor is 3/2 of the power at the two electrical
+% ports. States: stator currents, rotor flux linkages (psi_alpha, psi_beta) and
+% electrical speed. No friction. The same motor in the three phases is im_uvw.
+%
+% Initial values: with nothing set in the block the motor starts from rest, without
+% currents and without flux (targets with low priority). To start with the rotor
+% flux, set psi_a and psi_b with priority High.
+%
+% With a fixed step (local solver, backward Euler) the quantities that turn in these
+% axes are damped a little: after a direct start at 60 Hz the rotor flux is 0.3 %
+% too small at 10 us, 1.6 % at 50 us. In im_uvw and im_uvw_2 the rotor flux turns at
+% the slip frequency and the error is below 0.02 %.
 
     nodes
         S = foundation.mechanical.rotational.rotational; % S:right
@@ -51,15 +64,15 @@ component im
         cp = { 3, '1' };            % pole pairs
     end
 
-    variables(Access = private)
-        omega = { 0, 'rad/s' };                                         % omega 
-        ia = { 0, 'A' };                                                % i alpha
+    variables
+        omega = { value = { 0, 'rad/s' }, priority = priority.low };    % omega (electrical)
+        ia = { value = { 0, 'A' }, priority = priority.low };           % i alpha
         ua = { 0, 'V' };                                                % u alpha
-        psi_a = {value = { 1 , 'V*s' }, priority = priority.high};      % psi alpha
-        ib = { 0, 'A' };                                                % i beta
+        psi_a = { value = { 0, 'V*s' }, priority = priority.low };      % psi alpha
+        ib = { value = { 0, 'A' }, priority = priority.low };           % i beta
         ub = { 0, 'V' };                                                % u beta 
-        psi_b = { 0, 'V*s' };                                           % psi beta
-        tau = { 0, 'N*m' };                                             % Torque
+        psi_b = { value = { 0, 'V*s' }, priority = priority.low };      % psi beta
+        tau = { 0, 'N*m' };                                             % Torque (load)
     end
 
 
@@ -71,7 +84,7 @@ component im
 
     equations
         let
-            mu = 3/2*cp*Lm/J/Lr;
+            mu = 3/2*cp^2*Lm/J/Lr;      % omega is electrical: cp for the torque, cp for the speed
             alpha = Rr/Lr;
             sigma = Ls*(1-Lm^2/Lr/Ls);
             beta = Lm/sigma/Lr;
@@ -79,7 +92,7 @@ component im
         in
             ua == u_alpha_p.v - u_alpha_n.v;
             ub == u_beta_p.v - u_beta_n.v;
-            omega == cp*S.w
+            omega == cp*S.w;
 
             ia.der == -gamma*ia+ua/sigma+beta*alpha*psi_a+beta*omega*psi_b;
             ib.der == -gamma*ib+ub/sigma+beta*alpha*psi_b-beta*omega*psi_a;
@@ -87,7 +100,7 @@ component im
             psi_a.der == -alpha*psi_a-omega*psi_b+alpha*Lm*ia;
             psi_b.der == -alpha*psi_b+omega*psi_a+alpha*Lm*ib;
         
-            omega.der == mu*(psi_a*ib-psi_b*ia)+tau/J;
+            omega.der == mu*(psi_a*ib-psi_b*ia)+cp*tau/J;
 
             is_alpha == ia;
             is_beta == ib;
