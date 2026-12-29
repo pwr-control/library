@@ -1,8 +1,12 @@
-function nfail = test_syn_rm_uvw(tol)
+function nfail = test_syn_rm_uvw(tol, h)
 %TEST_SYN_RM_UVW  Simscape check of syn_rm_uvw and of pmsm_uvw_with_harmonics_3, which has the same ports.
 %
 %   nfail = syn_rm_uvw.test_syn_rm_uvw        (library on the path, any folder)
 %   nfail = syn_rm_uvw.test_syn_rm_uvw(tol)   relative tolerance, default 1e-3
+%   nfail = syn_rm_uvw.test_syn_rm_uvw([], h) the same with a fixed step h [s], for example 1e-5: Simscape local solver,
+%                                             backward Euler, fixed cost with 3 nonlinear iterations, as in the benches of
+%                                             this library. Default tolerance 2e-2: at 1e-5 s the step makes an error of
+%                                             1.0 % on the motor on the line and of 1.6 % on id of the PMSM
 %
 %   A model is built in memory with Simscape Component blocks on the source files, so no ssc_build is needed: four
 %   machines, each on its own three-phase source, with the other ends of the windings in a star that is not connected.
@@ -21,8 +25,14 @@ function nfail = test_syn_rm_uvw(tol)
 %   Constant speed: inertia of 1e6 kg m2 and nothing on the shaft. One line per check is printed; the function returns
 %   the number of failed checks. The two Python scripts check that the numbers written here are those they compute.
 
-    if nargin < 1
+    if nargin < 2 || isempty(h)
+        h = 0;                                                          % 0: variable step
+    end
+    if nargin < 1 || isempty(tol)
         tol = 1e-3;
+        if h > 0
+            tol = 2e-2;
+        end
     end
     % check_syn_rm_uvw.py, part E: id and iq at the start [A], angle of the voltage from the d axis [deg]
     START = [10.88379650, 7.52072869, 96.57995107];
@@ -55,21 +65,30 @@ function nfail = test_syn_rm_uvw(tol)
     still = {'iu', 0, 'iv', 0};
     a = deg2rad([0 -120]);                                              % start: iu and iv, with theta = 0
     add_machine(mdl, 'motor', synrm, 40, {}, [turning(f_line), {'iu', START(1)*cos(a(1)) - START(2)*sin(a(1)), ...
-        'iv', START(1)*cos(a(2)) - START(2)*sin(a(2))}], [u_line, START(3), f_line], damper, []);
+        'iv', START(1)*cos(a(2)) - START(2)*sin(a(2))}], [u_line, START(3), f_line], damper, [], h);
     linear = {'Lmu', 2e-3, 'La', 20e-3, 'Lb', 10e-3, 'Rs', 0.5, 'J', 1e6, 'b', 0, 'b_square', 0, 'number_poles', 4};
-    add_machine(mdl, 'linear', synrm, 640, [linear, {'en_sat', 0}], [turning(f_pmsm), still], [100, 95, f_pmsm], 0, []);
-    linear{6} = -linear{6};                                             % the d axis of the PMSM has the smaller inductance
-    add_machine(mdl, 'twin', pmsm, 1240, linear, [turning(f_pmsm), still], [100, 95, f_pmsm], 0, 0);
+    add_machine(mdl, 'linear', synrm, 640, [linear, {'en_sat', 0}], [turning(f_pmsm), still], [100, 95, f_pmsm], ...
+        0, [], h);
+    linear{6} = -linear{6};                                             % d axis of the PMSM: the smaller inductance
+    add_machine(mdl, 'twin', pmsm, 1240, linear, [turning(f_pmsm), still], [100, 95, f_pmsm], 0, 0, h);
     add_machine(mdl, 'pmsm', pmsm, 1840, {'number_poles', 8, 'Lmu', 2e-4, 'La', 1e-3, 'Lb', 2e-4, 'Rs', 0.05, ...
         'J', 1e6, 'b', 0, 'b_square', 0, 'h3', 6, 'h5', 4, 'h7', 2, 'h11', 1}, [turning(f_pmsm), still], ...
-        [hypot(ud, uq), rad2deg(atan2(uq, ud)), f_pmsm], 0, psi_m);
+        [hypot(ud, uq), rad2deg(atan2(uq, ud)), f_pmsm], 0, psi_m, h);
 
-    set_param(mdl, 'StopTime', num2str(periods/f_pmsm, 17), 'SolverType', 'Variable-step', 'Solver', 'daessc', ...
-        'RelTol', '1e-6', 'AbsTol', '1e-7', 'MaxStep', '2e-5', 'SimscapeLogType', 'all', ...
-        'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off');
+    set_param(mdl, 'StopTime', num2str(periods/f_pmsm, 17), 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', ...
+        'SimscapeLogLimitData', 'off');
+    if h > 0
+        set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'FixedStepDiscrete', 'FixedStep', num2str(h, 17));
+        how = sprintf('local solver, backward Euler, step %g us, 3 nonlinear iterations', 1e6*h);
+    else
+        set_param(mdl, 'SolverType', 'Variable-step', 'Solver', 'daessc', 'RelTol', '1e-6', 'AbsTol', '1e-7', ...
+            'MaxStep', '2e-5');
+        how = 'daessc, RelTol 1e-6';
+    end
     out = sim(mdl, 'ReturnWorkspaceOutputs', 'on');
     log = out.simlog;
-    fprintf('\ntest_syn_rm_uvw: %d ms, %d steps\n', round(1e3*periods/f_pmsm), numel(log.motor.id.series.time));
+    fprintf('\ntest_syn_rm_uvw: %s, %d ms, %d steps (MATLAB %s)\n', how, round(1e3*periods/f_pmsm), ...
+        numel(log.motor.id.series.time), version);
 
     nfail = 0;
     t = 1e-3*SWING(:, 1);
@@ -99,8 +118,8 @@ function nfail = test_syn_rm_uvw(tol)
     units = {'A', 'A', 'N*m'};
     for k = 1:3
         y = at(log.pmsm.(names{k}), units{k}, t);
-        nfail = nfail + chk(sprintf('PMSM with harmonics: %s, mean value, harmonics 6 and 12 [%s]', names{k}, units{k}), ...
-            [mean(y), abs(harmonic(y, 6)), abs(harmonic(y, 12))], HARMONICS(k, :), tol*max(HARMONICS(k, :)));
+        nfail = nfail + chk(sprintf('PMSM with harmonics: %s, mean value, harmonics 6 and 12 [%s]', names{k}, ...
+            units{k}), [mean(y), abs(harmonic(y, 6)), abs(harmonic(y, 12))], HARMONICS(k, :), tol*max(HARMONICS(k, :)));
     end
     y = at(log.pmsm.iu, 'A', t);
     nfail = nfail + chk('PMSM with harmonics: 3rd harmonic of the current [A]', abs(harmonic(y, 3)), 0, ...
@@ -116,7 +135,7 @@ function nfail = test_syn_rm_uvw(tol)
 end
 
 % ================================================================================================ model
-function add_machine(mdl, name, component, y0, parameters, start, source, damper, psi_m)
+function add_machine(mdl, name, component, y0, parameters, start, source, damper, psi_m, h)
 %ADD_MACHINE  Machine on a three-phase source (amplitude [V], angle at t = 0 [deg], frequency [Hz]), isolated star.
     blk = add_component(mdl, name, component, [400 y0 540 y0 + 460]);
     set_values(blk, parameters);
@@ -130,6 +149,10 @@ function add_machine(mdl, name, component, y0, parameters, start, source, damper
     gnd = add_block('fl_lib/Electrical/Electrical Elements/Electrical Reference', [mdl '/' name '_ground'], ...
         'Position', [100 y0 + 300 120 y0 + 320]);
     sc = add_block('nesl_utility/Solver Configuration', [mdl '/' name '_solver'], 'Position', [20 y0 + 240 60 y0 + 270]);
+    if h > 0
+        set_param(sc, 'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_BACKWARD_EULER_ADVANCER', ...
+            'LocalSolverSampleTime', num2str(h, 17), 'DoFixedCost', 'on', 'MaxNonlinIter', '3');
+    end
     hg = pconn(gnd);
     add_line(mdl, pconn(sc), hg, 'autorouting', 'on');
     for k = 1:3                                                         % cosine, phases u, v, w at 0, -120, 120 deg
