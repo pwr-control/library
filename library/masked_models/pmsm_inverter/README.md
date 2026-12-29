@@ -220,7 +220,8 @@ open_system('test_pmsm_inverter')                                % then press Ru
 | `generator_ekf` | L | EKF | torque curve | same | same |
 | `torque_steps_lc` | LC | encoder | torque | 0.8 pu, steps 0 → -0.5 → +0.5 → -1 pu every 0.1 s | torque = reference ± 0.03 pu at the end of each step |
 
-All cases also check the current vector (below `i_lim + 0.1` after the start).
+All cases also check the current vector (below `i_lim + 0.1` after the start) and the DC-link voltage at t = 0
+(within 5 % of the source).
 
 ## Changing the block
 
