@@ -239,7 +239,7 @@ function blk = add_component(mdl, name, component, position)
     blk = [mdl '/' name];
     add_block(library_block('nesl_utility', '^Simscape\s+Component$'), blk, 'Position', position);
     try
-        set_param(blk, 'ComponentPath', component);
+        try, set_param(blk, 'ComponentPath', component); catch, set_param(blk, 'SourceFile', component); end    % R2026b
     catch ME
         error(['test_propeller: cannot load %s (%s); put library/foundation/mechanics and electrical_machines on ' ...
             'the path'], component, ME.message);
@@ -274,7 +274,7 @@ function log = simulate(mdl, t_end, max_step, h)
         'SimscapeLogLimitData', 'off');
     if h > 0
         set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'FixedStepDiscrete', 'FixedStep', num2str(h, 17), ...
-            'SimscapeLogDecimation', num2str(max(1, round(1e-4/h))));
+            'SimscapeLogDecimation', max(1, round(1e-4/h)));
     else
         set_param(mdl, 'SolverType', 'Variable-step', 'Solver', 'daessc', 'RelTol', '1e-6', 'AbsTol', '1e-7', ...
             'MaxStep', num2str(max_step, 17));

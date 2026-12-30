@@ -4,7 +4,11 @@ A. structure
    equations = variables + outputs                                              got 7, expected 7                                    OK
    equations with a derivative                                                  1 in the expected order                              OK
    initial targets                                                              1 in the expected order                              OK
-   propeller_lib.slx is not there yet: ssc_build propeller, in MATLAB, in the folder above
+   library: name of the block                                                   got propeller, expected propeller                    OK
+   library: ports                                                               6 in the expected order                              OK
+   library: parameters, values and units                                        10 in the expected order                             OK
+   library: variables                                                           2 in the expected order                              OK
+   library: initial target of omega_m                                           got ('0', 'High'), expected ('0', 'High')            OK
 B. laws of the fans
    rated point: torque at the shaft = 22 kW/1500 rpm [Nm]                       got 140.056, expected 140.056                        OK
    rated point: power [W]                                                       got 22000, expected 22000                            OK
@@ -64,4 +68,4 @@ E. direct start of a motor of 22 kW, 4 poles, with the default fan
         2500      44.921      135.684      135.722     1476.266
    values written in test_propeller.m                                           largest difference 5e-05 on values up to 2.5e+03     OK
 
-49 checks, all passed
+54 checks, all passed
