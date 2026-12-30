@@ -1,0 +1,141 @@
+% MIT License
+% 
+% Copyright (c) 2026 Davide Bagnara
+% 
+% Permission is hereby granted, free of charge, to any person obtaining a copy
+% of this software and associated documentation files (the "Software"), to deal
+% in the Software without restriction, including without limitation the rights
+% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+% copies of the Software, and to permit persons to whom the Software is
+% furnished to do so, subject to the following conditions:
+% 
+% The above copyright notice and this permission notice shall be included in all
+% copies or substantial portions of the Software.
+% 
+% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+% SOFTWARE.
+
+component propeller
+% propeller
+%
+% Fan or propeller on the shaft of a motor: torque of the air with the square of
+% the speed (power with the cube), friction with breakaway torque, inertia,
+% density of the air, wind. S goes on the shaft of the motor, which keeps its own
+% inertia.
+%   J*omega_m.der = torque from the shaft - torque(air) - torque(friction)
+%
+% Air. The torque is k*omega_m*|omega_m|, in both directions of rotation; k comes
+% from the rated point: at n_nom, with the density rho_nom, the shaft takes P_nom,
+% friction included. 22 kW at 1500 rpm are 140 Nm, 138 of them of the air; at half
+% of the speed the shaft takes 36.5 Nm and 2.9 kW. A motor of 4 poles at 50 Hz
+% turns this fan at about 1475 rpm, because of the slip, and gives 21 kW.
+%
+% Friction. The law of the block Rotational Friction of Simscape: the motor has to
+% give tau_brk to start the fan, then the friction falls to tau_c + b*omega_m.
+% With less than tau_brk the fan does not stand still, it creeps at less than
+% w_brk (0.1 rad/s = 1 rpm): the law has no events and works with the fixed-step
+% local solver too.
+%
+% Density. Torque and power of the air grow with rho/rho_nom. With the altitude h
+% in m and the temperature T in degC
+%   rho = 101325*(1 - 2.25577e-5*h)^5.25588/(287.05*(T + 273.15))  kg/m^3
+% 1.20 at 20 degC, 1.34 at -10 degC (12 % more torque and power at the same
+% speed), 1.05 at -10 degC and 2000 m.
+%
+% Wind. n_wind is the speed at which the wind alone keeps the fan turning, with
+% its friction; negative if the fan turns backwards, 0 without wind. In the model
+% the wind is a constant torque: it starts a fan at rest only if it is larger than
+% tau_brk.
+%
+% Default parameters: a fan for a motor of 22 kW, 1500 rpm. The inertia and the
+% friction are assumptions, to be measured on the real fan:
+%   J        2 kg*m^2. Impellers of 800 to 900 mm have from 0.8 to 4.9 in the
+%            catalogues (LTG, New York Blower). To measure it, switch off the motor
+%            at n_nom: the speed is at one half after about
+%            (J + J of the motor)*w_nom^2/P_nom, with w_nom in rad/s;
+%   tau_brk  7 Nm, 5 % of the rated torque, a guess for ball bearings in the cold.
+%            A table for the choice of the motor gives 40 % for axial fans (Eaton,
+%            AP03902001E, table 3): 56 Nm, for a cautious design. To measure it,
+%            take the force at the tip of a blade that starts to turn the fan,
+%            times the radius, with the supply locked out;
+%   tau_c    2 Nm, a guess too. In the last turns before the fan stops it is the
+%            deceleration times the inertia of fan and motor.
+%
+% Initial values: with nothing set in the block the fan starts from rest. If it
+% already turns at the start, write its speed in omega_m and the same speed in the
+% motor (in im_uvw_2 it is electrical: pole pairs times this one). The target has
+% priority High, so it must agree with the rest of the model.
+%
+% Not in the model: stall and surge, a change of the blade angle or of the duct
+% (it moves the rated point), torsion of the shaft (see flexshaft).
+
+    nodes
+        S = foundation.mechanical.rotational.rotational;    % S:left
+    end
+    outputs
+        omega_m_out = { 0, 'rpm' };             % omega(mech):right
+        tau_load_out = { 0, 'N*m' };            % torque(load):right
+        tau_air_out = { 0, 'N*m' };             % torque(air):right
+        tau_fric_out = { 0, 'N*m' };            % torque(friction):right
+        pload_out = { 0, 'kW' };                % pwr(load):right
+    end
+
+    parameters
+        P_nom = { 22, 'kW' };                   % P_nom (rated power at the shaft)
+        n_nom = { 1500, 'rpm' };                % n_nom (rated speed)
+        J = { 2, 'kg*m^2' };                    % J
+        tau_brk = { 7, 'N*m' };                 % tau_brk (breakaway torque)
+        tau_c = { 2, 'N*m' };                   % tau_c (Coulomb friction)
+        b = { 0, 'N*m/(rad/s)' };               % b (viscous friction)
+        w_brk = { 0.1, 'rad/s' };               % w_brk (speed of the breakaway torque)
+        rho = { 1.2, 'kg/m^3' };                % rho (density of the air)
+        rho_nom = { 1.2, 'kg/m^3' };            % rho_nom (density at the rated point)
+        n_wind = { 0, 'rpm' };                  % n_wind (speed given by the wind alone)
+    end
+
+    variables
+        omega_m = { value = { 0, 'rad/s' }, priority = priority.high }; % speed of the shaft (mechanical)
+        tau_l = { 0, 'N*m' };                                           % torque that enters from the shaft
+    end
+
+    branches
+        tau_l : S.t ->*;
+    end
+
+    intermediates(ExternalAccess=observe)
+        w_st = sqrt(2)*w_brk;                                   % Speed of the exponential of the breakaway torque
+        w_c = w_brk/10;                                         % Speed of the Coulomb friction
+        tau_nom = P_nom/n_nom - tau_c - b*n_nom;                % Torque of the air at the rated point
+
+        tau_wind = tau_nom*rho/rho_nom*(n_wind/n_nom)*abs(n_wind/n_nom) ...
+            + tau_c*tanh(n_wind/w_c) + b*n_wind;                % Torque of the wind
+        tau_air = tau_nom*rho/rho_nom*(omega_m/n_nom)*abs(omega_m/n_nom) ...
+            - tau_wind;                                         % Torque of the air, with the wind
+        tau_fric = sqrt(2*exp(1))*(tau_brk - tau_c)*exp(-(omega_m/w_st)^2)*omega_m/w_st ...
+            + tau_c*tanh(omega_m/w_c) + b*omega_m;              % Friction
+    end
+
+    equations
+        assert(n_nom > 0, 'n_nom must be positive')
+        assert(J > 0, 'J must be positive')
+        assert(tau_c >= 0 && b >= 0, 'tau_c and b must not be negative')
+        assert(tau_brk >= tau_c, 'tau_brk must not be smaller than tau_c')
+        assert(w_brk > 0, 'w_brk must be positive')
+        assert(rho >= 0 && rho_nom > 0, 'rho must not be negative and rho_nom must be positive')
+        assert(P_nom/n_nom > tau_c + b*n_nom, 'The friction takes more than P_nom at n_nom')
+
+        omega_m == S.w;
+        J*omega_m.der == tau_l - tau_air - tau_fric;
+
+        omega_m_out == omega_m;
+        tau_load_out == tau_air + tau_fric;
+        tau_air_out == tau_air;
+        tau_fric_out == tau_fric;
+        pload_out == (tau_air + tau_fric)*omega_m;
+    end
+end

@@ -1,0 +1,71 @@
+A. structure
+   ports: S on the left, the outputs on the right                               6 in the expected order                              OK
+   parameters                                                                   10 in the expected order                             OK
+   equations = variables + outputs                                              got 7, expected 7                                    OK
+   equations with a derivative                                                  1 in the expected order                              OK
+   initial targets                                                              1 in the expected order                              OK
+   library: name of the block                                                   got propeller, expected propeller                    OK
+   library: ports                                                               6 in the expected order                              OK
+   library: parameters, values and units                                        10 in the expected order                             OK
+   library: variables                                                           2 in the expected order                              OK
+   library: initial target of omega_m                                           got ('0', 'High'), expected ('0', 'High')            OK
+B. laws of the fans
+   rated point: torque at the shaft = 22 kW/1500 rpm [Nm]                       got 140.056, expected 140.056                        OK
+   rated point: power [W]                                                       got 22000, expected 22000                            OK
+   torque of the air with the square of the speed, both directions [Nm]         largest difference 0 on values up to 199             OK
+   friction at these speeds: tau_c [Nm]                                         largest difference 0 on values up to 2               OK
+   power = torque x speed, with the cube of the speed [W]                       largest difference 7.3e-12 on values up to 3.79e+04  OK
+   speed at the output [rad/s]                                                  largest difference 0 on values up to 188             OK
+   rated point with another friction, viscous too: power [W]                    got 22000, expected 22000                            OK
+   friction from -2 to 2 rad/s, against the law of Rotational Friction [Nm]     largest difference 0 on values up to 12              OK
+   largest torque up to 5 rad/s = tau_brk [Nm]                                  got 7.00006, expected 7                              OK
+     at the speed w_brk [rad/s]                                                 got 0.1, expected 0.1                                OK
+   density in the header at 20 degC and 0 m [kg/m^3]                            got 1.2, expected 1.20412                            OK
+   density in the header at -10 degC and 0 m [kg/m^3]                           got 1.34, expected 1.34139                           OK
+   density in the header at -10 degC and 2000 m [kg/m^3]                        got 1.05, expected 1.0524                            OK
+   -10 degC: torque of the air x rho/rho_nom                                    largest difference 5.7e-14 on values up to 222       OK
+     at the rated speed the power grows by 12 %                                 got 1.11614, expected 1.12                           OK
+   wind of -300 rpm, cold air: no torque at that speed [Nm]                     got -8.88178e-16, expected 0                         OK
+     the same torque of the wind at every speed [Nm]                            largest difference 1.8e-15 on values up to 8.41      OK
+   wind of -150 rpm, cold air: no torque at that speed [Nm]                     got 0, expected 0                                    OK
+     the same torque of the wind at every speed [Nm]                            largest difference 3.6e-15 on values up to 3.68      OK
+   wind of 400 rpm, cold air: no torque at that speed [Nm]                      got -4.44089e-16, expected 0                         OK
+     the same torque of the wind at every speed [Nm]                            largest difference 2e-14 on values up to 13.3        OK
+   header: half of the speed, torque [Nm]                                       got 36.5141, expected 36.5                           OK
+   header: half of the speed, power [kW]                                        got 2.86781, expected 2.9                            OK
+   header: torque of the air at the rated point [Nm]                            got 138.056, expected 138                            OK
+   header: 1475 rpm, power [kW]                                                 got 20.9284, expected 21                             OK
+   header: 5 % and 40 % of the rated torque [Nm]                                largest difference 0.023 on values up to 56          OK
+C. measurements
+   63x22 inch propeller, from 839 to 2291 rpm: torque within 3 % of the largest largest difference 1.9 on values up to 63.9          OK
+     exponent of the measured torque                                            got 2.07988, expected 2                              OK
+   propeller in the wind: torque within 6 % of the torque without wind          largest difference 0.056 on values up to 0.905       OK
+D. runs in time
+   start with 200 Nm: speed against the closed form [rad/s]                     largest difference 0.0042 on values up to 183        OK
+     energy from the shaft = air + friction + kinetic [J]                       largest difference 1.3e-08 on values up to 1.02e+05  OK
+   coast-down from 1500 rpm: speed against the closed form [rad/s]              largest difference 3.4e-05 on values up to 157       OK
+     header: half of the speed after J*w_nom^2/P_nom [s]                        got 2.20151, expected 2.24309                        OK
+     header: deceleration x inertia at 30 rpm = tau_c [Nm]                      got 2.05522, expected 2                              OK
+   90 % of tau_brk on the shaft for 10 s: the fan creeps, below w_brk           got True, expected True                              OK
+   110 % of tau_brk: the fan starts, speed after 10 s [rad/s]                   got 22.4572, expected 22.752                         OK
+   wind of -200 rpm, 4.5 Nm: the fan does not start                             got True, expected True                              OK
+   wind of -300 rpm, 7.5 Nm: it starts and arrives at -300 rpm                  got -299.983, expected -300                          OK
+E. direct start of a motor of 22 kW, 4 poles, with the default fan
+   motor at 1475 rpm: torque [Nm] and current [A] of the catalogue              largest difference 0.31 on values up to 142          OK
+     breakdown torque/rated torque                                              got 3.07843, expected 3                              OK
+   integration: steps of 100 us against 200 us                                  largest difference 0.00018 on values up to 2.5e+03   OK
+   end of the start: speed of the steady state [rpm]                            got 1476.27, expected 1476.26                        OK
+     torque of the motor = load [Nm]                                            got 135.684, expected 135.722                        OK
+   steady state: 1476.3 rpm, 135.7 Nm, 39.3 A, 20.98 kW at the shaft
+      t [ms]      iu [A]   motor [Nm]    load [Nm]  speed [rpm]
+          50     -83.190      162.447        2.028       21.297
+         100      99.244      128.364        2.167       52.173
+         250     -95.780     -134.214        2.722      108.505
+         500     102.520      157.902        5.078      223.965
+        1000     101.175      153.502       17.211      497.906
+        1500     118.659      216.461       43.995      827.299
+        2000     156.508      404.036      108.706     1318.735
+        2500      44.921      135.684      135.722     1476.266
+   values written in test_propeller.m                                           largest difference 5e-05 on values up to 2.5e+03     OK
+
+54 checks, all passed
