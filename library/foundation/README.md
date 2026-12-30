@@ -495,10 +495,16 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   `check_propeller.py` (python3 + numpy, output in `check_propeller_output.txt`) reads the equations from
   the `.ssc` and compares them with the laws of the fans, with the measured torque of a 63x22 inch
   propeller (within 3 %), with wind tunnel data for the law of the wind (within 6 %) and with closed forms
-  for the start and the coast-down. `propeller.test_propeller` runs the same cases in Simscape, and the
-  direct start of a 22 kW motor (`im_uvw_2`) with this fan, with a variable step or, with
-  `test_propeller([], 1e-5)`, with the fixed-step local solver. The block library `propeller_lib.slx` is
-  not in the repository yet: build it with `ssc_build propeller` from `mechanics`.
+  for the start and the coast-down, and checks that the built library is that of the file.
+  `propeller.test_propeller` runs the same cases in Simscape, and the direct start of a 22 kW motor
+  (`im_uvw_2`) with this fan, with a variable step, with the fixed-step local solver
+  (`test_propeller([], 1e-5)`) or with the built library (`test_propeller([], 0, 'library')`). In MATLAB
+  R2026b all 25 checks pass in the three ways: current, torque and speed of the start agree with the
+  Python script within 0.01 % with the variable step and within 0.5 % with steps of 10 µs.
+
+  To start with the fan already turning, write its speed both in the fan and in the motor: with 300 rpm in
+  only one of the two Simscape gives two warnings and both start from a speed in between (240 rpm if it is
+  in the motor, 60 rpm if it is in the fan).
 
 ## `hydro`
 
