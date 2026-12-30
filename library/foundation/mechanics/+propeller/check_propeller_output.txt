@@ -1,9 +1,9 @@
 A. structure
-   ports: S on the left, the outputs on the right                               6 names in the expected order                        OK
-   parameters                                                                   10 names in the expected order                       OK
+   ports: S on the left, the outputs on the right                               6 in the expected order                              OK
+   parameters                                                                   10 in the expected order                             OK
    equations = variables + outputs                                              got 7, expected 7                                    OK
-   equations with a derivative                                                  1 names in the expected order                        OK
-   initial targets                                                              1 names in the expected order                        OK
+   equations with a derivative                                                  1 in the expected order                              OK
+   initial targets                                                              1 in the expected order                              OK
    propeller_lib.slx is not there yet: ssc_build propeller, in MATLAB, in the folder above
 B. laws of the fans
    rated point: torque at the shaft = 22 kW/1500 rpm [Nm]                       got 140.056, expected 140.056                        OK

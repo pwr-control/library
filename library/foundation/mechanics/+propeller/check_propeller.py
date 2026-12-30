@@ -43,7 +43,7 @@ def check(label, got, expected, tol=None):
     if tol is None:
         ok, text = got == expected, f'got {got}, expected {expected}'
         if ok and isinstance(got, list):
-            text = f'{len(got)} names in the expected order'
+            text = f'{len(got)} in the expected order'
     else:
         err = float(np.max(np.abs(np.asarray(got, float) - np.asarray(expected, float))))
         ok = err <= tol
@@ -117,8 +117,9 @@ def library(c):
     check('library: ports', [(p.find("P[@Name='PortId']").text, {'lconn': 'left', 'rconn': 'right'}[p.get('Type')])
                              for p in block.iter('Port')], c.sides)
     mask = {m.get('Name'): m.findtext('Value') for m in block.iter('MaskParameter')}
-    check('library: parameters, values and units', {n: (mask.get(n), mask.get(n + '_unit')) for n in c.default},
-          c.default)
+    value = lambda n, v, u: f'{n} = {v} {u}'.replace('N*m/(rad/s)', 'N*m*s/rad')     # as ssc_build writes this unit
+    check('library: parameters, values and units', [value(n, mask.get(n), mask.get(n + '_unit')) for n in c.default],
+          [value(n, *vu) for n, vu in c.default.items()])
     check('library: variables', [n[:-9] for n in mask if n.endswith('_priority')], c.names('variables'))
     check('library: initial target of omega_m', (mask.get('omega_m'), mask.get('omega_m_priority')), ('0', 'High'))
 
