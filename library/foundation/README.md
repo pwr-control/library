@@ -500,11 +500,12 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   (`im_uvw_2`) with this fan, with a variable step, with the fixed-step local solver
   (`test_propeller([], 1e-5)`) or with the built library (`test_propeller([], 0, 'library')`). In MATLAB
   R2026b all 25 checks pass in the three ways: current, torque and speed of the start agree with the
-  Python script within 0.01 % with the variable step and within 0.5 % with steps of 10 µs.
+  Python script within 0.01 % of their largest value with the variable step and within 0.5 % with steps
+  of 10 µs.
 
-  To start with the fan already turning, write its speed both in the fan and in the motor: with 300 rpm in
-  only one of the two Simscape gives two warnings and both start from a speed in between (240 rpm if it is
-  in the motor, 60 rpm if it is in the fan).
+  To start with the fan already turning, write its speed both in the fan and in the motor. With the speed
+  in only one of the two, Simscape gives two warnings and both start from a speed in between: in the trial
+  with `im_uvw_2` and 300 rpm, from 240 rpm if it was in the motor and from 60 rpm if it was in the fan.
 
 ## `hydro`
 
