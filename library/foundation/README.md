@@ -473,6 +473,32 @@ Single-block power stages of the compact converter blocks of [`../masked_models`
   scheduled from outside.
 - **`differential_gear`** — Three-shaft differential with an elastic mesh, inertia and viscous
   friction on all three shafts.
+- **`propeller`** — Fan or propeller on the shaft of a motor, the load for the drive models. The torque
+  of the air grows with the square of the speed and the power with the cube; the constant comes from the
+  rated point, by default 22 kW at 1500 rpm (140 Nm, friction included), so no data of the blades are
+  needed. The friction has a breakaway torque that the motor must overcome to start the fan, with the
+  continuous law of the Simscape block Rotational Friction. Density of the air as a parameter (at -10 °C
+  the same fan takes 12 % more torque), and wind that turns the fan by itself, also backwards, for the
+  start of a motor that already turns. One port, the shaft, and five outputs: speed, torque of the load,
+  of the air and of the friction, power.
+
+  Inertia (2 kg·m²), breakaway torque (7 Nm) and friction (2 Nm) are assumptions: the header of the
+  component says how to measure them. Impellers of 800 to 900 mm have from 0.8 to 4.9 kg·m² in the
+  catalogues of [LTG](https://ltg.de/wp-content/uploads/2023/10/Axial-Radialventilatoren-VAN-VAH-VAR-VRK-VRS.pdf)
+  (VAR 800 and 900) and of
+  [New York Blower](https://www.nyb.com/wp-content/uploads/2026/02/673-Vaneaxial-Fixed-Pitch-Fans.pdf)
+  (sizes 32 and 36). For the breakaway torque of axial fans the
+  [application paper AP03902001E](https://www.eaton.com/content/dam/eaton/products/industrialcontrols-drives-automation-sensors/ds7-soft-start-controller/soft-starter-basics-and-fomulas-ap03902001e.pdf)
+  of Eaton gives 40 % of the rated torque (table 3), 56 Nm here: a value for the choice of the motor,
+  to be tried when the start is studied.
+
+  `check_propeller.py` (python3 + numpy, output in `check_propeller_output.txt`) reads the equations from
+  the `.ssc` and compares them with the laws of the fans, with the measured torque of a 63x22 inch
+  propeller (within 3 %), with wind tunnel data for the law of the wind (within 6 %) and with closed forms
+  for the start and the coast-down. `propeller.test_propeller` runs the same cases in Simscape, and the
+  direct start of a 22 kW motor (`im_uvw_2`) with this fan, with a variable step or, with
+  `test_propeller([], 1e-5)`, with the fixed-step local solver. The block library `propeller_lib.slx` is
+  not in the repository yet: build it with `ssc_build propeller` from `mechanics`.
 
 ## `hydro`
 
