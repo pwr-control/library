@@ -169,7 +169,7 @@ What to keep in mind:
   follows more slowly: in the transients of `inv_psm_sensorless` its largest error goes from 0.03 to 0.05 pu.
   With the machine alone (0.21 s) they cost too much, 17° instead of 9° after the start;
 - in Simulink the function has run in `inv_psm_sensorless` of the repository `modelization-and-control`, with
-  the IGBT. It has not been tried on a machine yet.
+  the IGBT and with the SiC. It has not been tried on a machine yet.
 
 ## Grid synchronization
 
