@@ -165,8 +165,9 @@ What to keep in mind:
   not turn moves the flux by `2·u/fb_p`. With `fb_p` 0.4 it is 3 to 5° with the IGBT and 8° with the SiC, and
   the other results of the check stay the same. Above 0.4 the dead time, if not compensated, counts more.
   With a large inertia (the turbine, 4.5 s) the poles of the PLL can also be four times lower: 1 to 3° with
-  the IGBT, 4 to 5° with the SiC, and the other results with the turbine change by 1° at most. With the
-  machine alone (0.21 s) they cost too much, 17° instead of 9° after the start;
+  the IGBT, 4 to 5° with the SiC, and the other results with the turbine change by 1° at most. The speed
+  follows more slowly: in the transients of `inv_psm_sensorless` its largest error goes from 0.03 to 0.05 pu.
+  With the machine alone (0.21 s) they cost too much, 17° instead of 9° after the start;
 - in Simulink the function has run in `inv_psm_sensorless` of the repository `modelization-and-control`, with
   the IGBT. It has not been tried on a machine yet.
 
