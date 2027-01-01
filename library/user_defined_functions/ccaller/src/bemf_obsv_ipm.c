@@ -79,10 +79,12 @@ static void start_change(volatile BEMF_OBSV_IPM *f, const int start_state)
 	f->start_samples = 0.0f;
 	f->i_q_start = 0.0f;
 	f->travel = 0.0f;
-	f->mean_w = 0.0f;
-	f->mean_e = 0.0f;
-	f->mean_ww = 0.0f;
-	f->mean_we = 0.0f;
+	f->mean_x_alpha = 0.0f;
+	f->mean_x_beta = 0.0f;
+	f->mean_y_alpha = 0.0f;
+	f->mean_y_beta = 0.0f;
+	f->mean_xx = 0.0f;
+	f->mean_xy = 0.0f;
 }
 
 static void injection_reset(volatile BEMF_OBSV_IPM *f)
@@ -156,6 +158,8 @@ void bemf_obsv_ipm_reset(volatile BEMF_OBSV_IPM *f)
 	injection_reset(f);
 	f->emf_alpha = 0.0f;
 	f->emf_beta = 0.0f;
+	f->emf_flt_alpha = 0.0f;
+	f->emf_flt_beta = 0.0f;
 	start_change(f, injection ? BEMF_OBSV_IPM_LISTEN : BEMF_OBSV_IPM_RUN);
 	f->i_d_hat = 0.0f;
 	f->i_q_hat = 0.0f;
@@ -228,28 +232,126 @@ static void turn(volatile BEMF_OBSV_IPM *f)
 	f->theta_hat = f->theta_hat > 0.0f ? f->theta_hat - MATH_PI : f->theta_hat + MATH_PI;
 }
 
-/* from an unknown angle to the north of the magnets. emf_q: back-EMF of the last period along the estimated q axis; i: current at
-   this sample; dtheta: angle turned by the estimated frame up to the next one */
-static void start_process(volatile BEMF_OBSV_IPM *f, const float emf_q, const float i_alpha, const float i_beta, const float dtheta)
+/* straight line y = slope*x + constant through the samples of two vectors: their means. gain 1/n: all with the same weight */
+static void line_add(volatile BEMF_OBSV_IPM *f, const float gain, const float x_alpha, const float x_beta, const float y_alpha,
+	const float y_beta)
 {
-	const float omega = f->omega_hat;
-	float n, var, flux;
+	f->mean_x_alpha = f->mean_x_alpha + gain * (x_alpha - f->mean_x_alpha);
+	f->mean_x_beta = f->mean_x_beta + gain * (x_beta - f->mean_x_beta);
+	f->mean_y_alpha = f->mean_y_alpha + gain * (y_alpha - f->mean_y_alpha);
+	f->mean_y_beta = f->mean_y_beta + gain * (y_beta - f->mean_y_beta);
+	f->mean_xx = f->mean_xx + gain * (x_alpha*x_alpha + x_beta*x_beta - f->mean_xx);
+	f->mean_xy = f->mean_xy + gain * (x_alpha*y_alpha + x_beta*y_beta - f->mean_xy);
+}
+
+/* mean_weight 1: any constant; less than 1: a small constant is preferred. xx_min: change of x below which y tells nothing, squared */
+static float line_slope(volatile BEMF_OBSV_IPM *f, const float mean_weight, const float xx_min)
+{
+	const float xx = f->mean_x_alpha * f->mean_x_alpha + f->mean_x_beta * f->mean_x_beta;
+	const float xy = f->mean_x_alpha * f->mean_y_alpha + f->mean_x_beta * f->mean_y_beta;
+	return (f->mean_xy - mean_weight * xy)/(f->mean_xx - mean_weight * xx + xx_min);
+}
+
+/* the estimated frame goes to this angle at the next sample; i: current at this sample */
+static void frame_set(volatile BEMF_OBSV_IPM *f, const float theta, const float omega, const float i_alpha, const float i_beta)
+{
+	const float theta_now = theta - omega * f->motorc_omega_bez * f->ts;
+	const float cos_theta = cosf(theta_now);
+	const float sin_theta = sinf(theta_now);
+
+	f->theta_hat = theta > MATH_PI ? theta - MATH_2PI : (theta < -MATH_PI ? theta + MATH_2PI : theta);
+	f->omega_hat = omega;
+	f->omega_hat_flt = omega;
+	f->i_d_hat = cos_theta * i_alpha + sin_theta * i_beta;
+	f->i_q_hat = cos_theta * i_beta - sin_theta * i_alpha;
+}
+
+/* theta_hat is that of the magnets: the flux starts from them */
+static void start_run(volatile BEMF_OBSV_IPM *f, const float i_alpha, const float i_beta)
+{
+	start_change(f, BEMF_OBSV_IPM_RUN);
+	f->psi_r_alpha_hat = f->motorc_psi_m_norm * cosf(f->theta_hat);
+	f->psi_r_beta_hat = f->motorc_psi_m_norm * sinf(f->theta_hat);
+	f->psi_r_alpha_hat_hat = f->psi_r_alpha_hat;
+	f->psi_r_beta_hat_hat = f->psi_r_beta_hat;
+	f->psi_lq_alpha_hat = f->motorc_lq_norm * i_alpha;
+	f->psi_lq_beta_hat = f->motorc_lq_norm * i_beta;
+	f->psi_s_alpha_hat = f->psi_r_alpha_hat + f->psi_lq_alpha_hat;
+	f->psi_s_beta_hat = f->psi_r_beta_hat + f->psi_lq_beta_hat;
+}
+
+void bemf_obsv_ipm_start(volatile BEMF_OBSV_IPM *f, volatile float theta, volatile float omega, volatile float i_alpha,
+	volatile float i_beta)
+{
+	frame_set(f, theta, omega, i_alpha, i_beta);
+	start_run(f, i_alpha, i_beta);
+}
+
+/* angle of the magnets that, turning at this speed, give this back-EMF */
+static float emf_angle(const float e_alpha, const float e_beta, const float omega)
+{
+	return omega < 0.0f ? atan2f(e_alpha, -e_beta) : atan2f(-e_alpha, e_beta);
+}
+
+/* is the rotor turning? The back-EMF e of magnets that turn is a vector that turns; with no current the dead time and the offset of the
+   sensors add a constant to it. The change of e in a sample, turned back by 90 degrees, is on a straight line whatever the constant:
+       omega*omega_bez*ts*(e - constant)
+   emf: back-EMF of the last period; i: current at this sample */
+static void listen_process(volatile BEMF_OBSV_IPM *f, const float emf_alpha, const float emf_beta, const float i_alpha, const float i_beta)
+{
+	const float h = f->motorc_omega_bez * f->ts;
+	const float g = fminf(BEMF_OBSV_IPM_LISTEN_FILTER * h, 0.5f);
+	/* times omega: angle from the filtered e to the next sample */
+	const float delay = h/g + 0.5f * h;
+	const float omega_min = fmaxf(f->omega_hf_2, BEMF_OBSV_IPM_LISTEN_OMEGA);
+	const float last_alpha = f->emf_flt_alpha;
+	const float last_beta = f->emf_flt_beta;
+	const float e_alpha = last_alpha + g * (emf_alpha - last_alpha);
+	const float e_beta = last_beta + g * (emf_beta - last_beta);
+	float omega, slope, r_alpha, r_beta, r_min;
+
+	f->emf_flt_alpha = e_alpha;
+	f->emf_flt_beta = e_beta;
+	/* weight of the samples: the square of the time. In the first ones the regulators are still bringing the current to zero */
+	line_add(f, fminf(3.0f/f->start_samples, 1.0f), last_alpha, last_beta, e_beta - last_beta, last_alpha - e_alpha);
+
+	if (f->start_samples * h * omega_min < BEMF_OBSV_IPM_LISTEN_ANGLE) {
+		/* in the meantime a frame for the regulators, with the whole of e along q: the constant too needs a voltage against it.
+		   mean_xy: area swept by e, negative if it turns backwards */
+		omega = sqrtf(e_alpha*e_alpha + e_beta*e_beta)/f->motorc_psi_m_norm;
+		omega = f->mean_xy < 0.0f ? -omega : omega;
+		frame_set(f, emf_angle(e_alpha, e_beta, omega) + omega * delay, omega, i_alpha, i_beta);
+		return;
+	}
+
+	slope = line_slope(f, 1.0f, 1.0e-6f);
+	omega = slope/h;
+	if (fabsf(omega) > omega_min) {
+		/* e without the constant: large enough, or the slope is that of noise and dead time */
+		r_alpha = e_alpha - f->mean_x_alpha + f->mean_y_alpha/slope;
+		r_beta = e_beta - f->mean_x_beta + f->mean_y_beta/slope;
+		r_min = 0.75f * omega_min * f->motorc_psi_m_norm;
+		if (r_alpha*r_alpha + r_beta*r_beta > r_min*r_min) {
+			bemf_obsv_ipm_start(f, emf_angle(r_alpha, r_beta, omega) + omega * delay, omega, i_alpha, i_beta);
+			return;
+		}
+	}
+	frame_set(f, THETA_START, 0.0f, i_alpha, i_beta);
+	start_change(f, BEMF_OBSV_IPM_FIND);
+}
+
+/* from an unknown angle to the north of the magnets. emf: back-EMF of the last period, emf_q: its part along the estimated q axis;
+   i: current at this sample; dtheta: angle turned by the estimated frame up to the next one */
+static void start_process(volatile BEMF_OBSV_IPM *f, const float emf_alpha, const float emf_beta, const float emf_q, const float i_alpha,
+	const float i_beta, const float dtheta)
+{
+	float n, flux;
 
 	f->start_samples = f->start_samples + 1.0f;
 	n = f->start_samples;
 
 	if (f->start_state == BEMF_OBSV_IPM_LISTEN) {
-		if (n * f->ts * f->motorc_omega_bez * limit(f->bemf_obsv_fb_p_1, 0.05f, 0.25f) > BEMF_OBSV_IPM_LISTEN_TIME) {
-			if (fabsf(omega) > f->omega_hf_2) {
-				f->omega_hat_flt = omega;
-				start_change(f, BEMF_OBSV_IPM_RUN);
-			} else {
-				f->theta_hat = THETA_START;
-				f->omega_hat = 0.0f;
-				f->omega_hat_flt = 0.0f;
-				start_change(f, BEMF_OBSV_IPM_FIND);
-			}
-		}
+		listen_process(f, emf_alpha, emf_beta, i_alpha, i_beta);
 		return;
 	}
 
@@ -260,18 +362,14 @@ static void start_process(volatile BEMF_OBSV_IPM *f, const float emf_q, const fl
 		return;
 	}
 
-	/* straight line emf_q = flux*omega + constant through all the samples: the constant takes the errors of rs and of the inverter */
+	/* emf_q = flux*omega + constant: the constant takes the errors of rs and of the inverter */
 	f->i_q_start = f->i_q_push * limit(n * f->hf_level_step, 0.0f, 1.0f);
 	f->travel = f->travel + dtheta;
-	f->mean_w = f->mean_w + (omega - f->mean_w)/n;
-	f->mean_e = f->mean_e + (emf_q - f->mean_e)/n;
-	f->mean_ww = f->mean_ww + (omega*omega - f->mean_ww)/n;
-	f->mean_we = f->mean_we + (omega*emf_q - f->mean_we)/n;
+	line_add(f, 1.0f/n, f->omega_hat, 0.0f, emf_q, 0.0f);
 	if (fabsf(f->travel) < BEMF_OBSV_IPM_TRAVEL)
 		return;
 
-	var = f->mean_ww - (1.0f - BEMF_OBSV_IPM_MEAN) * f->mean_w * f->mean_w;
-	flux = (f->mean_we - (1.0f - BEMF_OBSV_IPM_MEAN) * f->mean_w * f->mean_e)/(var + BEMF_OBSV_IPM_OMEGA_MIN*BEMF_OBSV_IPM_OMEGA_MIN);
+	flux = line_slope(f, 1.0f - BEMF_OBSV_IPM_MEAN, BEMF_OBSV_IPM_OMEGA_MIN*BEMF_OBSV_IPM_OMEGA_MIN);
 	if (fabsf(flux) < 0.5f * f->motorc_psi_m_norm) {
 		/* the rotor turns but its flux is not that of the data: again from the beginning */
 		if (fabsf(f->travel) > 20.0f * BEMF_OBSV_IPM_TRAVEL) {
@@ -283,14 +381,7 @@ static void start_process(volatile BEMF_OBSV_IPM *f, const float emf_q, const fl
 	if (flux < 0.0f) {
 		turn(f);
 	}
-	start_change(f, BEMF_OBSV_IPM_RUN);
-	/* the flux starts from that of the magnets */
-	f->psi_r_alpha_hat = f->motorc_psi_m_norm * cosf(f->theta_hat);
-	f->psi_r_beta_hat = f->motorc_psi_m_norm * sinf(f->theta_hat);
-	f->psi_r_alpha_hat_hat = f->psi_r_alpha_hat;
-	f->psi_r_beta_hat_hat = f->psi_r_beta_hat;
-	f->psi_s_alpha_hat = f->psi_r_alpha_hat + f->motorc_lq_norm * i_alpha;
-	f->psi_s_beta_hat = f->psi_r_beta_hat + f->motorc_lq_norm * i_beta;
+	start_run(f, i_alpha, i_beta);
 }
 
 float bemf_obsv_ipm_process(volatile BEMF_OBSV_IPM *f, volatile float u_alpha, volatile float u_beta, volatile float i_alpha,
@@ -349,9 +440,7 @@ float bemf_obsv_ipm_process(volatile BEMF_OBSV_IPM *f, volatile float u_alpha, v
 	   fb_p*|k_q|*omega/(omega^2 + fb_omega^2) away from the gain of the PLL, with this fb_omega never more than 1/1.4 */
 	const float u_fb = bemf_obsv_fb_p * psi_a_error - bemf_obsv_p * (cos_theta * f->psi_s_alpha_hat + sin_theta * f->psi_s_beta_hat);
 	const float fb_omega = fmaxf(BEMF_OBSV_IPM_FB_OMEGA, 0.7f * bemf_obsv_fb_p * fabsf(k_q));
-	/* not in LISTEN: while the flux grows from zero u_fb is large and would push the PLL away from zero speed */
-	const float fb_compensation = f->start_state == BEMF_OBSV_IPM_LISTEN ? 0.0f : f->fb_compensation;
-	const float dtheta_fb = limit(fb_compensation * u_fb / psi_a * omega_hat / (omega_hat * omega_hat + fb_omega * fb_omega),
+	const float dtheta_fb = limit(f->fb_compensation * u_fb / psi_a * omega_hat / (omega_hat * omega_hat + fb_omega * fb_omega),
 						-BEMF_OBSV_IPM_FB_LIMIT, BEMF_OBSV_IPM_FB_LIMIT);
 
 	const float theta_bemf_hat = atan2f(psi_a_beta_hat, psi_a_alpha_hat);
@@ -407,7 +496,8 @@ float bemf_obsv_ipm_process(volatile BEMF_OBSV_IPM *f, volatile float u_alpha, v
 	f->omega_hat_flt = omega_hat_hat * f->omega_flt_g0 + omega_hat_flt * f->omega_flt_g1;
 
 	if (f->start_state != BEMF_OBSV_IPM_RUN) {
-		start_process(f, cos_theta * emf_beta - sin_theta * emf_alpha, i_alpha, i_beta, theta_hat_hat_unbounded - theta_hat);
+		start_process(f, emf_alpha, emf_beta, cos_theta * emf_beta - sin_theta * emf_alpha, i_alpha, i_beta,
+			theta_hat_hat_unbounded - theta_hat);
 	}
 
 	return omega_hat;

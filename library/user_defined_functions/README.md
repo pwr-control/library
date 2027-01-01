@@ -84,7 +84,9 @@ and `fb_compensation = 0` the two functions give the same numbers, bit by bit.
   asks for a current (`i_q_start`) until the rotor has turned by half an electrical radian, in one
   direction or the other, and takes the sign from the back-EMF. In the check the rotor turns by 30 to
   120 electrical degrees before the speed control stops it, 0.5° to 2° of the shaft with 60 pole pairs.
-  If the rotor is already turning, the flux finds it first.
+  If the rotor is already turning faster than `omega_hf_2`, its back-EMF gives speed and angle first, with
+  the current at zero. Dead time and offset of the sensors then add a constant voltage to it: the function
+  separates the part that turns from the constant.
 - **`fb_compensation`.** `fb_p` lets an error of `psi_m`, `rs` or of the inverter move the angle; with
   1 this angle is calculated and given back, with 0 all is as in `bemf_obsv`.
 
@@ -97,8 +99,15 @@ Around the block:
 - `start_state` 0, 1 and 2 (rotor turning?, axis of the magnets, north or south): references of the
   current zero along d and `i_q_start` along q, speed regulator at zero. 3: angle known, speed or torque
   control;
+- in `start_state` 0 `theta_hat` and the speed are not yet those of the rotor: they are those of a frame
+  with the whole back-EMF along q. With `omega_pu_hat_flt·psi_m` added to the voltage along q, as with any
+  field-oriented control, the current stays small from the first samples: 0.25 pu at most with the rotor at
+  1 pu. Here the back-EMF may need all the voltage: room for `hf_voltage` is to be kept only in 1 and 2, and
+  in 3 below `1.1·omega_hf_2`;
 - `theta_hat` is the angle at the next sample; for the inverse Park add `0.5·omega·omega_bez·ts`;
-- `reset` stays at 1 while the PWM is off.
+- `reset` stays at 1 while the PWM is off;
+- C code that already knows angle and speed calls `bemf_obsv_ipm_start()` after `bemf_obsv_ipm_ts()`, and
+  there is no start.
 
 `check/bemf_obsv_ipm_drive.c` is an example with regulators and machine.
 
@@ -113,7 +122,7 @@ Around the block:
 | `hf_voltage` | 0.8 pu with `ld/lq` 0.74, 0.4 pu with 0.42 | less saliency needs more voltage; 0: no injection |
 | `hf_frequency` | 500 Hz with `ts` 125 µs, 1 kHz with 50 µs | rounded to a period of 8 to 64 samples, multiple of 4 |
 | `hf_pll_omega` | 60 rad/s | |
-| `omega_hf_1`, `omega_hf_2` | 0.1, 0.2 pu | |
+| `omega_hf_1`, `omega_hf_2` | 0.1, 0.2 pu | `start_state` 0 lasts `4/(omega_hf_2·omega_bez)`, 0.21 s here |
 | `i_q_push` | 0.5 pu | more than friction and load at standstill |
 
 Filters, tables and gains of the injection follow from `ts` and from these values: with another
@@ -123,15 +132,17 @@ change.
 `check/check_bemf_obsv_ipm.py` compiles the C code and runs it with a 288 kW, 15 r/min, 120-pole
 machine in two versions, `ld/lq` 0.74 and 0.42, with an IGBT inverter at 4 kHz and a SiC one at 10 kHz;
 its output is in `check_bemf_obsv_ipm_output.txt`. The current sensors have noise, offset and an error of
-gain; the inverter is the bridge with carrier, dead time and diodes in the starts from standstill, in the
-reversals, at constant speed with load and in the random runs, its mean voltage in the other ones:
+gain; the inverter is the bridge with carrier, dead time and diodes in the starts from standstill and with the
+rotor already turning, in the reversals, at constant speed with load and in the random runs, its mean
+voltage in the other ones:
 
 - start from standstill at every angle of the rotor: the angle is known after 0.5 s with the machine
   alone (0.21 s to the rated speed), 0.8 s with a turbine (4.5 s). Then 1 pu of load at standstill and a
-  reversal at 0.3 pu with an error below 10°; with the rotor already turning, up to ±1 pu, below 9°;
-- from 1 to −1 pu with a step of the speed reference, at the largest torque: 17° with the machine alone,
+  reversal at 0.3 pu with an error below 10°;
+- rotor already turning, up to ±1 pu: error of 8° at most when the angle becomes known, 5° from 50 ms later;
+- from 1 to −1 pu with a step of the speed reference, at the largest torque: 16° with the machine alone,
   6° with 1 s to the rated speed;
-- at constant speed, from 0 to 1 pu with 1 pu of load, no error of the mean speed (below 2·10⁻⁴ pu, the
+- at constant speed, from 0 to 1 pu with 1 pu of load, no error of the mean speed (2·10⁻⁴ pu at most, the
   noise of the measure) and 0.5° of mean error of the angle;
 - at 0.3 pu with 1 pu of load: `rs` wrong by 20 % 0.6°, `psi_m` wrong by 5 % 0.2°, dead time not
   compensated 2.4°, `lq` wrong by 10 % 3.5°. `lq` is the value to know well;
@@ -147,8 +158,8 @@ What to keep in mind:
   waits;
 - `ld` and `lq` are constant. Saturation is not considered: where `lq` falls with the load, the angle
   has the error of a wrong `lq`;
-- with no current at all (no load, no friction) the dead time hides the back-EMF: the angle can move by
-  up to the voltage lost in the dead time over the speed, 7° at 0.3 pu with the SiC inverter above;
+- with no current at all (no load, no friction) the dead time hides the back-EMF: with the SiC inverter above
+  the angle can be wrong by 15° at 0.3 pu and 10° at 0.5 pu. 0.05 pu of current are enough for 3°;
 - the check is C and Python: the function has not been tried in Simulink or on a machine yet.
 
 ## Grid synchronization

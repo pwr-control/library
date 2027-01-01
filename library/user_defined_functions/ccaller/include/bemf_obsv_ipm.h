@@ -24,9 +24,11 @@
  * PLL: alone below omega_hf_1, together with the error of the flux up to omega_hf_2, where the flux remains alone. A period has a
  * whole number of samples, a multiple of 4: the filters follow from it, so with another ts only ts and hf_frequency change.
  *
- * Start (only with injection). First the flux alone: if the rotor is turning faster than omega_hf_2 the angle is known. If not, the
- * injection finds the axis of the magnets, but north and south look the same to it: the function asks for the current i_q_start, the
- * rotor moves, and the back-EMF against the speed gives the flux of the magnets with its sign.
+ * Start (only with injection). First the back-EMF alone, with no current: if the rotor is turning faster than omega_hf_2 it gives speed
+ * and angle, without the constant error that dead time and sensors add to it. In the meantime theta_hat and omega_hat are not those of
+ * the rotor: the whole back-EMF is along their q axis, and the regulators can keep the current at zero from the first samples.
+ * If the rotor is slower, the injection finds the axis of the magnets, but north and south look the same to it: the function asks for
+ * the current i_q_start, the rotor moves, and the back-EMF against the speed gives the flux of the magnets with its sign.
  */
 
 #include <math.h>
@@ -40,7 +42,9 @@
 #define BEMF_OBSV_IPM_HF_SAMPLES_MAX	64
 #define BEMF_OBSV_IPM_HF_FADE			10.0f	/* periods of the injection to switch it on and off */
 #define BEMF_OBSV_IPM_HF_LIMIT			0.5f	/* largest error of the angle from the injection [rad] */
-#define BEMF_OBSV_IPM_LISTEN_TIME		4.0f	/* time to see if the rotor is turning, times omega_bez and fb_p_1 (0.05 to 0.25) */
+#define BEMF_OBSV_IPM_LISTEN_ANGLE		4.0f	/* time to see if the rotor is turning: angle that it makes at omega_hf_2 [rad] */
+#define BEMF_OBSV_IPM_LISTEN_OMEGA		0.1f	/* smallest speed seen from the back-EMF alone, if omega_hf_2 is lower [pu] */
+#define BEMF_OBSV_IPM_LISTEN_FILTER		4.0f	/* bandwidth of the filter on the back-EMF in that time [pu] */
 #define BEMF_OBSV_IPM_FIND_TIME			12.0f	/* time to find the axis, times hf_pll_omega */
 #define BEMF_OBSV_IPM_TRAVEL			0.5f	/* angle that the rotor must turn to tell north from south [rad, electrical] */
 #define BEMF_OBSV_IPM_OMEGA_MIN			0.01f	/* change of speed below which the back-EMF tells nothing [pu] */
@@ -122,10 +126,14 @@ typedef struct bemf_obsv_ipm_s {
 	float			travel;							/* angle turned by the rotor [rad] */
 	float			emf_alpha;						/* u - rs*i of the last sample */
 	float			emf_beta;						/*  */
-	float			mean_w;							/* means: speed, back-EMF along q, their products */
-	float			mean_e;							/*  */
-	float			mean_ww;						/*  */
-	float			mean_we;						/*  */
+	float			emf_flt_alpha;					/* back-EMF, filtered */
+	float			emf_flt_beta;					/*  */
+	float			mean_x_alpha;					/* straight line y = slope*x + constant: means of x, y, x*x, x*y */
+	float			mean_x_beta;					/*  */
+	float			mean_y_alpha;					/*  */
+	float			mean_y_beta;					/*  */
+	float			mean_xx;						/*  */
+	float			mean_xy;						/*  */
 	/* outputs */
 	float			i_d_hat;						/* current in the estimated frame without the injection */
 	float			i_q_hat;						/*  */
@@ -147,6 +155,9 @@ void bemf_obsv_ipm_init(volatile BEMF_OBSV_IPM *f, volatile float bemf_obsv_fb_p
 void bemf_obsv_ipm_ts(volatile BEMF_OBSV_IPM *f, volatile float ts);
 
 void bemf_obsv_ipm_reset(volatile BEMF_OBSV_IPM *f);
+
+/* after ts, instead of the start: angle at the next sample and speed are already known. i: current at this sample */
+void bemf_obsv_ipm_start(volatile BEMF_OBSV_IPM *f, volatile float theta, volatile float omega, volatile float i_alpha, volatile float i_beta);
 
 void bemf_obsv_ipm_update(volatile BEMF_OBSV_IPM *f, volatile float bemf_obsv_fb_p_1, volatile float bemf_obsv_p_1,
 		volatile float bemf_obsv_fb_p_2, volatile float bemf_obsv_p_2);

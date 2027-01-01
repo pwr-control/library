@@ -17,7 +17,8 @@ Tuning, the same everywhere: see params(). Amplitude of the injection 0.8 pu (ve
   A. with ld = lq, without injection and with fb_compensation = 0 the outputs are those of bemf_obsv, bit by bit;
   B. start from standstill at 12 angles of the rotor, 1 pu of load at standstill, 0.3 pu, reversal to -0.3 pu: with the mean
      voltage of the inverter and with the switches, machine alone (0.21 s to the rated speed) and with a turbine (4.5 s);
-  C. start with the rotor already turning, 0.05 to 1 pu in the two directions;
+  C. start with the rotor already turning, 0.05 to 1 pu in the two directions (switches): the angle when it becomes known, the
+     angle after it, the current while the observer looks at the back-EMF;
   D. constant speed from 0 to 1 pu: error of speed and angle, with 1 pu of load in the two directions (switches) and without
      load (mean voltage: with the switches and no current the dead time hides the back-EMF);
   E. constant speed 0.3 pu, 1 pu of load, one wrong value at a time: error of the angle with fb_compensation = 1 and 0;
@@ -28,9 +29,12 @@ Tuning, the same everywhere: see params(). Amplitude of the injection 0.8 pu (ve
   I. what it cannot do: a speed imposed from outside below 0.05 pu, where north and south cannot be told apart;
   J. more saliency, less flux and more fb_p (ld 0.3, lq 1.2, psi_m 0.7 pu, fb_p 0.4), motor and generator: the angle given back
      by fb_compensation must not make the PLL unstable;
-  K. start from standstill with fb_p from 0.05 to 1: a rotor at standstill must never look like one that turns.
+  K. start from standstill with fb_p from 0.05 to 1;
+  L. the observer alone while it looks for a rotor that turns: no current and, between the reference of the voltage and the voltage
+     of the machine, a constant error of 0.05 pu in any direction. It is that of the dead time of the SiC inverter when the offset
+     of the sensors keeps the currents of the three phases away from zero.
 
-Run:  python3 check_bemf_obsv_ipm.py      (gcc and numpy, about a minute with 4 processors)
+Run:  python3 check_bemf_obsv_ipm.py      (gcc and numpy, 75 s with 4 processors)
 The output is kept in check_bemf_obsv_ipm_output.txt.
 """
 import ctypes as ct
@@ -69,6 +73,8 @@ def load(path):
     d, i, f = (np.ctypeslib.ndpointer(t, flags='C') for t in (float, np.int32, np.float32))
     lib.drive_run.argtypes = [ct.POINTER(Drive), ct.c_int, d, d, d, i, d]
     lib.drive_run.restype = None
+    lib.listen_run.argtypes = [ct.POINTER(Drive), ct.c_double, ct.c_double, d]
+    lib.listen_run.restype = None
     lib.compare_run.argtypes = [f, ct.c_int, f]
 
 
@@ -154,7 +160,10 @@ def run_B(v, inv, switches, t_a, theta):
 
 
 def run_C(v, inv, w, theta):
-    return result(*run(params(v, inv, theta_0=theta, omega_0=w, t_a=4.5), 1.6, w))
+    """known: error of the angle when start_state becomes RUN; i_0: largest current while it is 0."""
+    t, x = run(params(v, inv, True, theta_0=theta, omega_0=w, t_a=4.5), 1.2, w)
+    k = np.argmax(x[:, STATE] == RUN)
+    return dict(result(t, x), known=np.degrees(x[k, ERR]), i_0=np.hypot(x[:, I_D], x[:, I_Q])[x[:, STATE] == 0].max())
 
 
 def run_D(v, inv, w, load_):
@@ -214,6 +223,13 @@ def run_K(v, inv, fb_p, theta):
     return result(*run(params(v, inv, fb_p_1=fb_p, fb_p_2=fb_p, theta_0=theta, t_a=0.5), 3.5, ([0, 2.0, 2.6, 9], [0, 0, 0.3, 0.3])))
 
 
+def run_L(inv, w, theta, angle):
+    out = np.zeros(4)
+    d = params(2, inv, theta_0=theta, omega_0=w)
+    lib.listen_run(ct.byref(Drive(**d)), 0.05*math.cos(angle), 0.05*math.sin(angle), out)
+    return dict(turning=out[0] == RUN, known=np.degrees(out[2]), dw=out[3])
+
+
 WRONG = [('all the values right', {}), ('rs 20 % too low', dict(rs=0.8)), ('rs 20 % too high', dict(rs=1.2)),
          ('psi_m 5 % too low', dict(psi_m=0.95)), ('psi_m 5 % too high', dict(psi_m=1.05)),
          ('dead time not compensated', dict(dead=0.0)), ('lq 10 % too low', dict(lq=0.9)), ('lq 10 % too high', dict(lq=1.1))]
@@ -228,6 +244,7 @@ HARD = [('load 0.3 pu from the beginning, 4.5 s', dict(t_a=4.5), (0.3, -0.3), 0.
         ('rotor locked for 2 s', dict(t_a=0.5), (0.0,), 2.0),
         ('first angle at 90 degrees from the magnets', dict(t_a=0.5, i_noise=0.0, i_offset=0.0, i_gain=0.0), (0.0,), 0.0)]
 FB_P = (0.05, 0.1, 0.4, 0.7, 1.0)
+ALONE = {'0 to 0.17': (0.0, 0.1, 0.17), '0.23 to 0.4': (0.23, 0.3, 0.4), '0.5 to 1.3': (0.5, 0.7, 1.0, 1.3)}
 N_A, N_F = 30, 20
 
 
@@ -245,6 +262,8 @@ def jobs():
         a += [('H', (v, inv, t_a), (v, inv, t_a, *w, x)) for t_a in (0.214, 1.0) for w in STEPS for x in (0.5, -0.5)]
         a += [('I', (v, inv, w), (v, inv, w, th)) for w in SLOW for th in ANGLES[::3] + 0.2]
         a += [('K', fb_p, (v, inv, fb_p, th)) for fb_p in FB_P for th in ANGLES[::3] + 0.2]
+    a += [('L', (inv, k), (inv, s*w, th, y)) for inv in INVERTERS for k, x in ALONE.items() for w in x for s in (1, -1)
+          for th in ANGLES[::2] + 0.1 for y in ANGLES[::2]]
     return a + [('J', x, (w, x)) for x in (1.0, -1.0) for w in (0.15, 0.2, 0.25, 0.3, 0.4)]
 
 
@@ -287,8 +306,11 @@ def main():
 
     print('\nC. rotor already turning, from -1 to 1 pu, 4 angles')
     for c in ALL:
-        check('version %d %-4s largest error of the angle, %d runs [deg]' % (*c, len(r['C', c])), most('C', c, 'worst'), 15.0, '%.1f')
-        check('version %d %-4s time of the start [s]' % c, most('C', c, 'start'), 1.0, '%.2f')
+        name = 'version %d %-4s ' % c
+        check(name + 'error of the angle when it becomes known, %d runs [deg]' % len(r['C', c]), most('C', c, 'known'), 12.0, '%.1f')
+        check(name + 'largest error from 50 ms later [deg]', most('C', c, 'worst'), 12.0, '%.1f')
+        check(name + 'time of the start [s]', most('C', c, 'start'), 1.0, '%.2f')
+        check(name + 'largest current in start_state 0 [pu]', most('C', c, 'i_0'), 0.3, '%.2f')
 
     print('\nD. constant speed, load 0 and +-1 pu: the largest of the three')
     print('   %-45s' % 'speed [pu]' + ''.join('%8g' % w for w in SPEEDS))
@@ -343,6 +365,17 @@ def main():
     for x in FB_P:
         check('fb_p %.2f: time of the start, %d runs [s]' % (x, len(r['K', x])), max(y['start'] for y in r['K', x]), 2.0, '%.2f')
         check('fb_p %.2f: largest error [deg]' % x, max(y['worst'] for y in r['K', x]), 12.0, '%.1f')
+
+    print('\nL. the observer alone with a constant error of the voltage, 0.05 pu, and no current')
+    for inv in INVERTERS:
+        for k, speeds in ALONE.items():
+            x = r['L', (inv, k)]
+            if speeds[0] == 0.0:
+                check('%-4s %s pu: runs of %d in which the rotor seems to turn' % (inv, k, len(x)), sum(y['turning'] for y in x), 0, '%d')
+                continue
+            check('%-4s %s pu: runs of %d in which it does not' % (inv, k, len(x)), sum(not y['turning'] for y in x), 0, '%d')
+            check('%-4s %s pu: largest error of the angle [deg]' % (inv, k), max(abs(y['known']) for y in x), 6.0, '%.1f')
+            check('%-4s %s pu: largest error of the speed [pu]' % (inv, k), max(abs(y['dw']) for y in x), 0.02, '%.3f')
 
     print('\n%s' % ('all the checks passed' if not failed else '%d checks FAILED' % failed))
     return 1 if failed else 0

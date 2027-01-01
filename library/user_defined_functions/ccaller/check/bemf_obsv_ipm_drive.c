@@ -6,6 +6,7 @@
  * bemf_obsv_ipm; it is also an example of how to use its outputs. Per unit, time in seconds. The voltage is applied one sample
  * after its calculation, by an inverter of two kinds: its mean value in the sample with the error of the dead time, or the switches
  * of the bridge with carrier, dead time and ideal diodes.
+ * listen_run(): the observer alone while it looks for a rotor that turns, without current.
  * compare_run(): bemf_obsv and bemf_obsv_ipm with the same inputs.
  */
 
@@ -137,6 +138,18 @@ static void mtpa(const drive_t *d, const double i_s, double *i_d, double *i_q)
 	*i_q = copysign(sqrt(fmax(i_s*i_s - *i_d * *i_d, 0.0)), i_s);
 }
 
+static BEMF_OBSV_IPM_OUTPUT observer(const drive_t *d, const int reset, const double u_a, const double u_b, const double i_a,
+	const double i_b)
+{
+	const double scale = d->m_scale*d->u_dc;
+
+	return bemf_obsv_ipm_process_simulink(reset != 0, (float)(u_a/scale), (float)(u_b/scale), (float)i_a, (float)i_b,
+		(float)d->u_dc, (float)d->ts, (float)d->fb_p_1, (float)d->p_1, (float)d->fb_p_2, (float)d->p_2, (float)d->omega_bez,
+		(float)d->m_scale, (float)d->o_rs, (float)d->o_ld, (float)d->o_lq, (float)d->o_psi_m, (float)d->k_omega, (float)d->k_theta,
+		(float)d->comp_omega, (float)d->fb_comp, (float)d->fcut, (float)d->hf_voltage, (float)d->hf_frequency,
+		(float)d->hf_pll_omega, (float)d->omega_hf_1, (float)d->omega_hf_2, (float)d->i_q_push);
+}
+
 /* n samples; speed reference (where it is not a number: no speed control, current i_s_ref), load torque, rotor locked.
    out: n rows with omega, omega_hat, omega_hat_flt, error of the angle, i_d, i_q, torque, start_state, weight, dtheta_hf, |u|, i_q_hat */
 void drive_run(const drive_t *d, const int n, const double *omega_ref, const double *i_s_ref, const double *load, const int *locked,
@@ -158,11 +171,7 @@ void drive_run(const drive_t *d, const int n, const double *omega_ref, const dou
 		const double a2 = d->i_lsb > 0.0 ? d->i_lsb*floor(m2/d->i_lsb + 0.5) : m2;
 		const double i_am = a1, i_bm = (a1 + 2.0*a2)/sqrt(3.0);
 
-		const BEMF_OBSV_IPM_OUTPUT o = bemf_obsv_ipm_process_simulink(k == 0, (float)(u_a/scale), (float)(u_b/scale), (float)i_am, (float)i_bm,
-			(float)d->u_dc, (float)d->ts, (float)d->fb_p_1, (float)d->p_1, (float)d->fb_p_2, (float)d->p_2, (float)d->omega_bez,
-			(float)d->m_scale, (float)d->o_rs, (float)d->o_ld, (float)d->o_lq, (float)d->o_psi_m, (float)d->k_omega, (float)d->k_theta,
-			(float)d->comp_omega, (float)d->fb_comp, (float)d->fcut, (float)d->hf_voltage, (float)d->hf_frequency,
-			(float)d->hf_pll_omega, (float)d->omega_hf_1, (float)d->omega_hf_2, (float)d->i_q_push);
+		const BEMF_OBSV_IPM_OUTPUT o = observer(d, k == 0, u_a, u_b, i_am, i_bm);
 
 		double *row = out + k*COLUMNS;
 		row[0] = x.omega;
@@ -204,7 +213,8 @@ void drive_run(const drive_t *d, const int n, const double *omega_ref, const dou
 		const double e_d = i_d_ref - o.i_d_hat, e_q = i_q_ref - o.i_q_hat;
 		double u_d = g*d->c_ld*e_d + x_d - w*d->c_lq*o.i_q_hat;
 		double u_q = g*d->c_lq*e_q + x_q + w*(d->c_ld*o.i_d_hat + d->c_psi_m);
-		const double room = d->u_max - (o.start_state < 3.0f || fabs(o.omega_pu_hat_flt) < 1.1*d->omega_hf_2 ? d->hf_voltage : 0.0);
+		const int injection = o.start_state > 0.0f && (o.start_state < 3.0f || fabs(o.omega_pu_hat_flt) < 1.1*d->omega_hf_2);
+		const double room = d->u_max - (injection ? d->hf_voltage : 0.0);
 		const double u = sqrt(u_d*u_d + u_q*u_q);
 		const double r = u > room ? room/u : 1.0;
 		u_d = r*u_d;
@@ -229,6 +239,30 @@ void drive_run(const drive_t *d, const int n, const double *omega_ref, const dou
 		const double angle = o.theta_hat + 0.5*o.omega_pu_hat*d->omega_bez*d->ts;
 		u_a = cos(angle)*u_d - sin(angle)*u_q;
 		u_b = sin(angle)*u_d + cos(angle)*u_q;
+	}
+}
+
+/* a rotor that turns at constant speed and regulators that keep the current at zero: the voltage is the back-EMF and a constant, the
+   error of the inverter. Until start_state changes; out: the new start_state, time, error of the angle and of the speed */
+void listen_run(const drive_t *d, const double u_error_a, const double u_error_b, double *out)
+{
+	const double h = d->omega_bez*d->ts, dtheta = h*d->omega_0;
+	double theta = d->theta_0;
+	unsigned int seed = 1u;
+	int k;
+
+	for (k = 0; k < 100000; k++, theta += dtheta) {
+		const double u_a = d->psi_m*(cos(theta + dtheta) - cos(theta))/h + u_error_a;
+		const double u_b = d->psi_m*(sin(theta + dtheta) - sin(theta))/h + u_error_b;
+		const double i_a = d->i_noise*noise(&seed), i_b = d->i_noise*noise(&seed);
+		const BEMF_OBSV_IPM_OUTPUT o = observer(d, k == 0, u_a, u_b, i_a, i_b);
+
+		out[0] = o.start_state;
+		out[1] = k*d->ts;
+		out[2] = remainder(o.theta_hat - theta - dtheta, 2.0*PI);
+		out[3] = o.omega_pu_hat_flt - d->omega_0;
+		if (o.start_state > 0.0f)
+			break;
 	}
 }
 
