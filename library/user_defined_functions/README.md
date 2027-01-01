@@ -160,7 +160,12 @@ What to keep in mind:
   has the error of a wrong `lq`;
 - with no current at all (no load, no friction) the dead time hides the back-EMF: with the SiC inverter above
   the angle can be wrong by 15° at 0.3 pu and 10° at 0.5 pu. 0.05 pu of current are enough for 3°;
-- the check is C and Python: the function has not been tried in Simulink or on a machine yet.
+- for the same reason, with less than 0.01 pu of current at the rated speed (the DC source is missing) the
+  angle oscillates by 9 to 10° at the electrical frequency: the part of the error of the inverter that does
+  not turn moves the flux by `2·u/fb_p`. With `fb_p` 0.4 it is 3 to 5° with the IGBT and 8° with the SiC, and
+  the other results of the check stay the same. Above 0.4 the dead time, if not compensated, counts more;
+- in Simulink the function has run in `inv_psm_sensorless` of the repository `modelization-and-control`, with
+  the IGBT. It has not been tried on a machine yet.
 
 ## Grid synchronization
 
