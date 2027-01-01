@@ -11,7 +11,7 @@ Machine: 288 kW, 15 r/min, 120 poles; base 439.3 V, 437.0 A (peak of a phase), 9
     version 2   lq 0.767 pu, ld/lq 0.42
 Inverters, both with 1070 V of DC link:
     IGBT        4 kHz, sampling time 125 us, dead time 3 us, injection at 500 Hz
-    SiC         10 kHz, sampling time 50 us, dead time 1.5 us, injection at 1 kHz
+    SiC         10 kHz, sampling time 50 us, dead time 1.5 us, injection at 500 Hz
 Tuning, the same everywhere: see params(). Amplitude of the injection 0.8 pu (version 1), 0.4 pu (version 2).
 
   A. with ld = lq, without injection and with fb_compensation = 0 the outputs are those of bemf_obsv, bit by bit;
@@ -56,7 +56,7 @@ NAMES = '''rs ld lq psi_m omega_bez t_a friction coulomb theta_0 omega_0 ts u_ma
 i_offset i_gain c_rs c_ld c_lq c_psi_m omega_c kp ki i_max c_dead o_rs o_ld o_lq o_psi_m fb_p_1 p_1 fb_p_2 p_2 k_omega
 k_theta comp_omega fb_comp fcut hf_voltage hf_frequency hf_pll_omega omega_hf_1 omega_hf_2 i_q_push m_scale u_dc
 filtered'''.split()
-INVERTERS = {'IGBT': (4e3, 3e-6, 500.0), 'SiC': (10e3, 1.5e-6, 1000.0)}
+INVERTERS = {'IGBT': (4e3, 3e-6, 500.0), 'SiC': (10e3, 1.5e-6, 500.0)}
 ALL = [(v, inv) for v in (1, 2) for inv in INVERTERS]
 W, W_HAT, W_FLT, ERR, I_D, I_Q, TORQUE, STATE, WEIGHT = range(9)
 RUN = 3

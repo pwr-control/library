@@ -120,14 +120,13 @@ Around the block:
 | `fb_compensation` | 1 | |
 | `omega_flt_fcut` | 20 Hz | for a speed control on `omega_pu_hat_flt` |
 | `hf_voltage` | 0.8 pu with `ld/lq` 0.74, 0.4 pu with 0.42 | less saliency needs more voltage; 0: no injection |
-| `hf_frequency` | 500 Hz with `ts` 125 µs, 1 kHz with 50 µs | rounded to a period of 8 to 64 samples, multiple of 4 |
+| `hf_frequency` | 500 Hz | rounded to a period of 8 to 64 samples, multiple of 4. With `ts` 50 µs 1 kHz works too: half the current of the injection, but 2.3° of noise in the angle at standstill instead of 1.4° |
 | `hf_pll_omega` | 60 rad/s | |
 | `omega_hf_1`, `omega_hf_2` | 0.1, 0.2 pu | `start_state` 0 lasts `4/(omega_hf_2·omega_bez)`, 0.21 s here |
 | `i_q_push` | 0.5 pu | more than friction and load at standstill |
 
 Filters, tables and gains of the injection follow from `ts` and from these values: with another
-switching frequency only `ts`, `hf_frequency`, `phase_compensation_omega` and the gains of the PLL
-change.
+switching frequency only `ts`, `phase_compensation_omega` and the gains of the PLL change.
 
 `check/check_bemf_obsv_ipm.py` compiles the C code and runs it with a 288 kW, 15 r/min, 120-pole
 machine in two versions, `ld/lq` 0.74 and 0.42, with an IGBT inverter at 4 kHz and a SiC one at 10 kHz;
@@ -143,11 +142,11 @@ voltage in the other ones:
 - from 1 to −1 pu with a step of the speed reference, at the largest torque: 16° with the machine alone,
   6° with 1 s to the rated speed;
 - at constant speed, from 0 to 1 pu with 1 pu of load, no error of the mean speed (2·10⁻⁴ pu at most, the
-  noise of the measure) and 0.5° of mean error of the angle;
+  noise of the measure) and 0.4° of mean error of the angle;
 - at 0.3 pu with 1 pu of load: `rs` wrong by 20 % 0.6°, `psi_m` wrong by 5 % 0.2°, dead time not
   compensated 2.4°, `lq` wrong by 10 % 3.5°. `lq` is the value to know well;
 - 80 random runs with `rs` wrong by up to 30 %, `ld` and `lq` by 10 %, `psi_m` by 5 % and the dead time
-  compensated from 0 to 100 %: the angle is never lost, the largest error is 14°.
+  compensated from 0 to 100 %: the angle is never lost, the largest error is 13°.
 
 What to keep in mind:
 
