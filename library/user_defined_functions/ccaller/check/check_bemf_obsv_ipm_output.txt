@@ -2,72 +2,72 @@ A. the same as bemf_obsv with ld = lq, hf_voltage = 0, fb_compensation = 0
    outputs that differ, 30 sets of parameters, 45000 samples                        0   limit 0       OK
 
 B. start from standstill at 12 angles, 1 pu of load at standstill, 0.3 pu, -0.3 pu
-   version 1 IGBT mean     0.2 s: time of the start [s]                          0.46   limit 1.00    OK
-   version 1 IGBT mean     0.2 s: largest speed before it [pu]                   0.17   limit 0.25    OK
-   version 1 IGBT mean     0.2 s: largest error of the angle after it [deg]       9.4   limit 12.0    OK
-   version 1 IGBT switches 0.2 s: time of the start [s]                          0.46   limit 1.00    OK
-   version 1 IGBT switches 0.2 s: largest speed before it [pu]                   0.17   limit 0.25    OK
+   version 1 IGBT mean     0.2 s: time of the start [s]                          0.50   limit 1.00    OK
+   version 1 IGBT mean     0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
+   version 1 IGBT mean     0.2 s: largest error of the angle after it [deg]       9.1   limit 12.0    OK
+   version 1 IGBT switches 0.2 s: time of the start [s]                          0.50   limit 1.00    OK
+   version 1 IGBT switches 0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
    version 1 IGBT switches 0.2 s: largest error of the angle after it [deg]       9.2   limit 12.0    OK
-   version 1 IGBT switches 4.5 s: time of the start [s]                          0.70   limit 1.00    OK
+   version 1 IGBT switches 4.5 s: time of the start [s]                          0.76   limit 1.00    OK
    version 1 IGBT switches 4.5 s: largest speed before it [pu]                   0.04   limit 0.10    OK
-   version 1 IGBT switches 4.5 s: largest error of the angle after it [deg]       5.1   limit 12.0    OK
-   version 1 SiC  mean     0.2 s: time of the start [s]                          0.44   limit 1.00    OK
+   version 1 IGBT switches 4.5 s: largest error of the angle after it [deg]       4.9   limit 12.0    OK
+   version 1 SiC  mean     0.2 s: time of the start [s]                          0.50   limit 1.00    OK
    version 1 SiC  mean     0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
-   version 1 SiC  mean     0.2 s: largest error of the angle after it [deg]       7.4   limit 12.0    OK
-   version 1 SiC  switches 0.2 s: time of the start [s]                          0.44   limit 1.00    OK
+   version 1 SiC  mean     0.2 s: largest error of the angle after it [deg]       7.7   limit 12.0    OK
+   version 1 SiC  switches 0.2 s: time of the start [s]                          0.50   limit 1.00    OK
    version 1 SiC  switches 0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
-   version 1 SiC  switches 0.2 s: largest error of the angle after it [deg]       7.7   limit 12.0    OK
-   version 1 SiC  switches 4.5 s: time of the start [s]                          0.73   limit 1.00    OK
+   version 1 SiC  switches 0.2 s: largest error of the angle after it [deg]       8.0   limit 12.0    OK
+   version 1 SiC  switches 4.5 s: time of the start [s]                          0.78   limit 1.00    OK
    version 1 SiC  switches 4.5 s: largest speed before it [pu]                   0.04   limit 0.10    OK
-   version 1 SiC  switches 4.5 s: largest error of the angle after it [deg]       5.2   limit 12.0    OK
-   version 2 IGBT mean     0.2 s: time of the start [s]                          0.46   limit 1.00    OK
-   version 2 IGBT mean     0.2 s: largest speed before it [pu]                   0.17   limit 0.25    OK
-   version 2 IGBT mean     0.2 s: largest error of the angle after it [deg]       8.4   limit 12.0    OK
-   version 2 IGBT switches 0.2 s: time of the start [s]                          0.46   limit 1.00    OK
-   version 2 IGBT switches 0.2 s: largest speed before it [pu]                   0.17   limit 0.25    OK
-   version 2 IGBT switches 0.2 s: largest error of the angle after it [deg]       8.2   limit 12.0    OK
-   version 2 IGBT switches 4.5 s: time of the start [s]                          0.70   limit 1.00    OK
+   version 1 SiC  switches 4.5 s: largest error of the angle after it [deg]       5.4   limit 12.0    OK
+   version 2 IGBT mean     0.2 s: time of the start [s]                          0.50   limit 1.00    OK
+   version 2 IGBT mean     0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
+   version 2 IGBT mean     0.2 s: largest error of the angle after it [deg]       8.3   limit 12.0    OK
+   version 2 IGBT switches 0.2 s: time of the start [s]                          0.50   limit 1.00    OK
+   version 2 IGBT switches 0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
+   version 2 IGBT switches 0.2 s: largest error of the angle after it [deg]       8.1   limit 12.0    OK
+   version 2 IGBT switches 4.5 s: time of the start [s]                          0.75   limit 1.00    OK
    version 2 IGBT switches 4.5 s: largest speed before it [pu]                   0.04   limit 0.10    OK
-   version 2 IGBT switches 4.5 s: largest error of the angle after it [deg]       6.8   limit 12.0    OK
-   version 2 SiC  mean     0.2 s: time of the start [s]                          0.44   limit 1.00    OK
+   version 2 IGBT switches 4.5 s: largest error of the angle after it [deg]       7.5   limit 12.0    OK
+   version 2 SiC  mean     0.2 s: time of the start [s]                          0.50   limit 1.00    OK
    version 2 SiC  mean     0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
-   version 2 SiC  mean     0.2 s: largest error of the angle after it [deg]       6.7   limit 12.0    OK
-   version 2 SiC  switches 0.2 s: time of the start [s]                          0.44   limit 1.00    OK
-   version 2 SiC  switches 0.2 s: largest speed before it [pu]                   0.17   limit 0.25    OK
-   version 2 SiC  switches 0.2 s: largest error of the angle after it [deg]       6.8   limit 12.0    OK
-   version 2 SiC  switches 4.5 s: time of the start [s]                          0.71   limit 1.00    OK
+   version 2 SiC  mean     0.2 s: largest error of the angle after it [deg]       7.0   limit 12.0    OK
+   version 2 SiC  switches 0.2 s: time of the start [s]                          0.50   limit 1.00    OK
+   version 2 SiC  switches 0.2 s: largest speed before it [pu]                   0.16   limit 0.25    OK
+   version 2 SiC  switches 0.2 s: largest error of the angle after it [deg]       7.7   limit 12.0    OK
+   version 2 SiC  switches 4.5 s: time of the start [s]                          0.77   limit 1.00    OK
    version 2 SiC  switches 4.5 s: largest speed before it [pu]                   0.04   limit 0.10    OK
    version 2 SiC  switches 4.5 s: largest error of the angle after it [deg]       8.5   limit 12.0    OK
 
 C. rotor already turning, from -1 to 1 pu, 4 angles
-   version 1 IGBT largest error of the angle, 56 runs [deg]                      11.4   limit 15.0    OK
-   version 1 IGBT time of the start [s]                                          0.68   limit 1.00    OK
-   version 1 SiC  largest error of the angle, 56 runs [deg]                      11.5   limit 15.0    OK
-   version 1 SiC  time of the start [s]                                          0.72   limit 1.00    OK
-   version 2 IGBT largest error of the angle, 56 runs [deg]                      11.5   limit 15.0    OK
-   version 2 IGBT time of the start [s]                                          0.66   limit 1.00    OK
-   version 2 SiC  largest error of the angle, 56 runs [deg]                      11.6   limit 15.0    OK
-   version 2 SiC  time of the start [s]                                          0.70   limit 1.00    OK
+   version 1 IGBT largest error of the angle, 72 runs [deg]                       8.4   limit 15.0    OK
+   version 1 IGBT time of the start [s]                                          0.72   limit 1.00    OK
+   version 1 SiC  largest error of the angle, 72 runs [deg]                       8.5   limit 15.0    OK
+   version 1 SiC  time of the start [s]                                          0.76   limit 1.00    OK
+   version 2 IGBT largest error of the angle, 72 runs [deg]                       8.4   limit 15.0    OK
+   version 2 IGBT time of the start [s]                                          0.71   limit 1.00    OK
+   version 2 SiC  largest error of the angle, 72 runs [deg]                       8.5   limit 15.0    OK
+   version 2 SiC  time of the start [s]                                          0.74   limit 1.00    OK
 
 D. constant speed, load 0 and +-1 pu: the largest of the three
    speed [pu]                                          0    0.02    0.05     0.1    0.15    0.19    0.25     0.5    0.75       1
-   version 1 IGBT speed, mean [pu]                 5e-05   8e-05   5e-05   1e-04   9e-05   4e-05   2e-05   2e-05   2e-05   2e-05
-   version 1 IGBT angle, mean [deg]                 0.20    0.37    0.32    0.37    0.08    0.05    0.03    0.03    0.04    0.04
-   version 1 IGBT angle, half of its range [deg]    2.30    2.88    3.48    2.95    2.60    1.00    1.74    1.53    1.38    1.38
-   version 1 SiC  speed, mean [pu]                 2e-04   1e-04   1e-04   2e-04   9e-05   7e-05   5e-05   5e-05   5e-05   5e-05
-   version 1 SiC  angle, mean [deg]                 0.32    0.34    0.39    0.45    0.12    0.10    0.05    0.05    0.05    0.05
-   version 1 SiC  angle, half of its range [deg]    2.57    3.74    4.27    3.89    3.13    1.67    1.91    1.62    1.63    1.58
-   version 2 IGBT speed, mean [pu]                 4e-05   4e-05   6e-05   1e-04   1e-04   5e-05   2e-05   2e-05   2e-05   2e-05
-   version 2 IGBT angle, mean [deg]                 0.20    0.16    0.16    0.20    0.17    0.11    0.08    0.11    0.14    0.17
-   version 2 IGBT angle, half of its range [deg]    2.14    2.51    2.91    2.66    2.47    1.40    1.74    1.51    1.40    1.38
-   version 2 SiC  speed, mean [pu]                 1e-04   1e-04   1e-04   1e-04   4e-05   6e-05   5e-05   5e-05   5e-05   5e-05
-   version 2 SiC  angle, mean [deg]                 0.22    0.18    0.25    0.17    0.17    0.12    0.08    0.09    0.10    0.11
-   version 2 SiC  angle, half of its range [deg]    2.20    3.52    3.54    3.39    2.87    2.13    1.94    1.62    1.65    1.61
-   mean error of the speed, injection alone, up to 0.05 pu [pu]               1.8e-04   limit 3.0e-04 OK
-   mean error of the speed, injection and flux, 0.1 to 0.19 pu [pu]           1.7e-04   limit 6.0e-04 OK
-   mean error of the speed, flux alone, from 0.25 pu [pu]                     5.5e-05   limit 1.0e-04 OK
-   mean error of the angle [deg]                                                 0.45   limit 0.60    OK
-   half of the range of the angle [deg]                                          4.27   limit 6.00    OK
+   version 1 IGBT speed, mean [pu]                 1e-04   2e-05   3e-05   1e-04   1e-04   3e-05   2e-05   2e-05   3e-05   2e-05
+   version 1 IGBT angle, mean [deg]                 0.37    0.33    0.32    0.37    0.09    0.06    0.03    0.04    0.04    0.04
+   version 1 IGBT angle, half of its range [deg]    2.46    3.01    3.98    2.67    2.38    1.03    1.74    1.52    1.38    1.39
+   version 1 SiC  speed, mean [pu]                 1e-04   9e-05   1e-04   2e-04   9e-05   7e-05   5e-05   5e-05   5e-05   5e-05
+   version 1 SiC  angle, mean [deg]                 0.44    0.35    0.38    0.38    0.12    0.10    0.05    0.05    0.05    0.05
+   version 1 SiC  angle, half of its range [deg]    2.13    3.62    3.88    3.71    2.92    1.71    1.91    1.63    1.63    1.59
+   version 2 IGBT speed, mean [pu]                 3e-05   2e-05   4e-05   1e-04   1e-04   4e-05   2e-05   2e-05   2e-05   2e-05
+   version 2 IGBT angle, mean [deg]                 0.20    0.17    0.16    0.18    0.14    0.11    0.08    0.11    0.14    0.17
+   version 2 IGBT angle, half of its range [deg]    1.83    2.61    3.37    2.44    2.53    1.42    1.75    1.51    1.40    1.39
+   version 2 SiC  speed, mean [pu]                 1e-04   1e-04   1e-04   1e-04   5e-05   6e-05   5e-05   5e-05   5e-05   5e-05
+   version 2 SiC  angle, mean [deg]                 0.30    0.17    0.20    0.20    0.19    0.13    0.08    0.09    0.10    0.11
+   version 2 SiC  angle, half of its range [deg]    2.03    3.34    3.30    3.42    3.04    2.09    1.93    1.61    1.64    1.60
+   mean error of the speed, injection alone, up to 0.05 pu [pu]               1.5e-04   limit 3.0e-04 OK
+   mean error of the speed, injection and flux, 0.1 to 0.19 pu [pu]           1.8e-04   limit 6.0e-04 OK
+   mean error of the speed, flux alone, from 0.25 pu [pu]                     5.4e-05   limit 1.0e-04 OK
+   mean error of the angle [deg]                                                 0.44   limit 0.60    OK
+   half of the range of the angle [deg]                                          3.98   limit 6.00    OK
 
 E. 0.3 pu, 1 pu of load, one wrong value in observer and control: error of the angle [deg], fb_compensation 1 (0)
                                   version 1 IGBT   version 1 SiC    version 2 IGBT   version 2 SiC 
@@ -77,35 +77,35 @@ E. 0.3 pu, 1 pu of load, one wrong value in observer and control: error of the a
    psi_m 5 % too low              -0.05 ( 1.94)    -0.08 ( 1.84)    -0.09 ( 1.62)    -0.09 ( 1.57) 
    psi_m 5 % too high             -0.11 (-1.84)    -0.14 (-1.94)    -0.14 (-1.75)    -0.15 (-1.81) 
    dead time not compensated       0.59 ( 5.43)     0.70 ( 6.65)     1.87 ( 6.04)     2.35 ( 7.40) 
-   lq 10 % too low                 2.40 ( 2.67)     2.37 ( 2.57)     3.36 ( 4.14)     3.35 ( 4.08) 
-   lq 10 % too high               -2.46 (-2.54)    -2.49 (-2.64)    -3.52 (-4.33)    -3.52 (-4.38) 
+   lq 10 % too low                 2.40 ( 2.67)     2.37 ( 2.57)     3.36 ( 4.14)     3.36 ( 4.08) 
+   lq 10 % too high               -2.46 (-2.54)    -2.48 (-2.64)    -3.52 (-4.33)    -3.52 (-4.38) 
    largest with a wrong rs, fb_compensation 1 [deg]                              0.62   limit 1.00    OK
    largest with a wrong psi_m, fb_compensation 1 [deg]                           0.15   limit 1.00    OK
    largest with a wrong dead, fb_compensation 1 [deg]                            2.35   limit 3.00    OK
    largest with a wrong lq, fb_compensation 1 [deg]                              3.52   limit 4.00    OK
-   mean error of the speed in all these cases [pu]                            3.7e-05   limit 2.0e-04 OK
+   mean error of the speed in all these cases [pu]                            3.6e-05   limit 2.0e-04 OK
 
 F. random runs with wrong values and switches, 20 for each case
-   version 1 IGBT largest error of the angle [deg], median 6.8                   12.8   limit 20.0    OK
-   version 1 SiC  largest error of the angle [deg], median 5.4                   13.6   limit 20.0    OK
-   version 2 IGBT largest error of the angle [deg], median 5.4                   10.0   limit 20.0    OK
-   version 2 SiC  largest error of the angle [deg], median 5.6                   11.7   limit 20.0    OK
+   version 1 IGBT largest error of the angle [deg], median 7.0                   13.2   limit 20.0    OK
+   version 1 SiC  largest error of the angle [deg], median 6.9                   13.4   limit 20.0    OK
+   version 2 IGBT largest error of the angle [deg], median 5.3                    9.8   limit 20.0    OK
+   version 2 SiC  largest error of the angle [deg], median 6.3                   11.8   limit 20.0    OK
 
 G. hard starts
    load 0.3 pu from the beginning, 4.5 s: largest error, 32 runs [deg]            5.2   limit 12.0    OK
-   load 0.3 pu from the beginning, 4.5 s: time of the start [s]                  1.68   limit 3.00    OK
+   load 0.3 pu from the beginning, 4.5 s: time of the start [s]                  1.35   limit 3.00    OK
    load 0.1 pu from the beginning, 0.5 s: largest error, 32 runs [deg]            5.5   limit 12.0    OK
-   load 0.1 pu from the beginning, 0.5 s: time of the start [s]                  0.64   limit 3.00    OK
-   friction at standstill 0.3 pu: largest error, 16 runs [deg]                    5.0   limit 12.0    OK
-   friction at standstill 0.3 pu: time of the start [s]                          0.55   limit 3.00    OK
-   rotor locked for 2 s: largest error, 16 runs [deg]                             4.8   limit 12.0    OK
-   rotor locked for 2 s: time of the start [s]                                   2.11   limit 3.00    OK
-   first angle at 90 degrees from the magnets: largest error, 8 runs [deg]        1.9   limit 12.0    OK
-   first angle at 90 degrees from the magnets: time of the start [s]             0.48   limit 3.00    OK
+   load 0.1 pu from the beginning, 0.5 s: time of the start [s]                  0.69   limit 3.00    OK
+   friction at standstill 0.3 pu: largest error, 16 runs [deg]                    6.2   limit 12.0    OK
+   friction at standstill 0.3 pu: time of the start [s]                          0.60   limit 3.00    OK
+   rotor locked for 2 s: largest error, 16 runs [deg]                             4.6   limit 12.0    OK
+   rotor locked for 2 s: time of the start [s]                                   2.12   limit 3.00    OK
+   first angle at 90 degrees from the magnets: largest error, 8 runs [deg]        2.0   limit 12.0    OK
+   first angle at 90 degrees from the magnets: time of the start [s]             0.54   limit 3.00    OK
 
 H. through zero speed at the largest torque
-   0.2 s to the rated speed, up to 10 pu/s: largest error, 32 runs [deg]         13.9   limit 20.0    OK
-   1.0 s to the rated speed, up to 2 pu/s: largest error, 32 runs [deg]           6.4   limit 12.0    OK
+   0.2 s to the rated speed, up to 10 pu/s: largest error, 32 runs [deg]         16.5   limit 20.0    OK
+   1.0 s to the rated speed, up to 2 pu/s: largest error, 32 runs [deg]           5.9   limit 12.0    OK
 
 I. speed imposed from outside: runs of 16 in which the angle is known after 2 s
    0.01 pu: 0
@@ -114,9 +114,25 @@ I. speed imposed from outside: runs of 16 in which the angle is known after 2 s
    of these, turned by 180 degrees                                                  0   limit 0       OK
    0.05 pu: 0
    of these, turned by 180 degrees                                                  0   limit 0       OK
-   0.07 pu: 14
+   0.07 pu: 16
    of these, turned by 180 degrees                                                  0   limit 0       OK
    0.10 pu: 16
    of these, turned by 180 degrees                                                  0   limit 0       OK
+
+J. ld 0.3, lq 1.2, psi_m 0.7 pu, fb_p 0.4, load 1 pu, constant speed from 0.15 to 0.4 pu
+   motor: largest error of the angle, 5 runs [deg]                                1.4   limit 5.0     OK
+   generator: largest error of the angle, 5 runs [deg]                            1.9   limit 5.0     OK
+
+K. start from standstill with other values of fb_p, then 0.3 pu: time of the start and largest error of the angle after it
+   fb_p 0.05: time of the start, 16 runs [s]                                     1.18   limit 2.00    OK
+   fb_p 0.05: largest error [deg]                                                 4.9   limit 12.0    OK
+   fb_p 0.10: time of the start, 16 runs [s]                                     0.75   limit 2.00    OK
+   fb_p 0.10: largest error [deg]                                                 4.6   limit 12.0    OK
+   fb_p 0.40: time of the start, 16 runs [s]                                     0.49   limit 2.00    OK
+   fb_p 0.40: largest error [deg]                                                 5.2   limit 12.0    OK
+   fb_p 0.70: time of the start, 16 runs [s]                                     0.49   limit 2.00    OK
+   fb_p 0.70: largest error [deg]                                                 5.2   limit 12.0    OK
+   fb_p 1.00: time of the start, 16 runs [s]                                     0.49   limit 2.00    OK
+   fb_p 1.00: largest error [deg]                                                 5.4   limit 12.0    OK
 
 all the checks passed

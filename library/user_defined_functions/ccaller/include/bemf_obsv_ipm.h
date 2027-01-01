@@ -34,13 +34,13 @@
 
 #define BEMF_OBSV_IPM_UPDATE_TH			0.5f	/* speed of the change of gains, as in bemf_obsv */
 #define BEMF_OBSV_IPM_UPDATE_HY			0.25f
-#define BEMF_OBSV_IPM_FB_OMEGA			0.05f	/* speed below which fb_compensation fades out [pu] */
+#define BEMF_OBSV_IPM_FB_OMEGA			0.05f	/* speed below which fb_compensation fades out [pu]; 0.7*fb_p*|k| if it is larger */
 #define BEMF_OBSV_IPM_FB_LIMIT			0.25f	/* largest angle of fb_compensation [rad] */
 #define BEMF_OBSV_IPM_HF_SAMPLES_MIN	8		/* samples in a period of the injection, multiples of 4 */
 #define BEMF_OBSV_IPM_HF_SAMPLES_MAX	64
 #define BEMF_OBSV_IPM_HF_FADE			10.0f	/* periods of the injection to switch it on and off */
 #define BEMF_OBSV_IPM_HF_LIMIT			0.5f	/* largest error of the angle from the injection [rad] */
-#define BEMF_OBSV_IPM_LISTEN_TIME		3.0f	/* time to see if the rotor is turning, times fb_p_1*omega_bez */
+#define BEMF_OBSV_IPM_LISTEN_TIME		4.0f	/* time to see if the rotor is turning, times omega_bez and fb_p_1 (0.05 to 0.25) */
 #define BEMF_OBSV_IPM_FIND_TIME			12.0f	/* time to find the axis, times hf_pll_omega */
 #define BEMF_OBSV_IPM_TRAVEL			0.5f	/* angle that the rotor must turn to tell north from south [rad, electrical] */
 #define BEMF_OBSV_IPM_OMEGA_MIN			0.01f	/* change of speed below which the back-EMF tells nothing [pu] */

@@ -239,7 +239,7 @@ static void start_process(volatile BEMF_OBSV_IPM *f, const float emf_q, const fl
 	n = f->start_samples;
 
 	if (f->start_state == BEMF_OBSV_IPM_LISTEN) {
-		if (n * f->ts * f->motorc_omega_bez * fmaxf(f->bemf_obsv_fb_p_1, 0.05f) > BEMF_OBSV_IPM_LISTEN_TIME) {
+		if (n * f->ts * f->motorc_omega_bez * limit(f->bemf_obsv_fb_p_1, 0.05f, 0.25f) > BEMF_OBSV_IPM_LISTEN_TIME) {
 			if (fabsf(omega) > f->omega_hf_2) {
 				f->omega_hat_flt = omega;
 				start_change(f, BEMF_OBSV_IPM_RUN);
@@ -316,7 +316,8 @@ float bemf_obsv_ipm_process(volatile BEMF_OBSV_IPM *f, volatile float u_alpha, v
 	const float dl = f->motorc_lq_norm - f->motorc_ld_norm;
 	const float psi_a = fmaxf(f->motorc_psi_m_norm - dl * i_d, 0.2f * f->motorc_psi_m_norm);
 	const float psi_a_error = psi_a - (cos_theta * f->psi_r_alpha_hat + sin_theta * f->psi_r_beta_hat);
-	const float psi_a_error_q = dl * i_q / psi_a * psi_a_error;
+	const float k_q = dl * i_q / psi_a;
+	const float psi_a_error_q = k_q * psi_a_error;
 	const float psi_a_alpha = psi_a * cos_theta;
 	const float psi_a_beta = psi_a * sin_theta;
 
@@ -344,10 +345,14 @@ float bemf_obsv_ipm_process(volatile BEMF_OBSV_IPM *f, volatile float u_alpha, v
 	const float psi_a_beta_hat = f->psi_r_beta_hat;
 
 	/* fb_p and p act as a voltage that the machine does not have: at constant speed its part along the flux turns the flux back by
-	   voltage/omega. fb_compensation = 1 gives this angle back */
+	   voltage/omega. fb_compensation = 1 gives this angle back. It contains psi_a, so i_d and theta_hat: in a generator it takes
+	   fb_p*|k_q|*omega/(omega^2 + fb_omega^2) away from the gain of the PLL, with this fb_omega never more than 1/1.4 */
 	const float u_fb = bemf_obsv_fb_p * psi_a_error - bemf_obsv_p * (cos_theta * f->psi_s_alpha_hat + sin_theta * f->psi_s_beta_hat);
-	const float dtheta_fb = limit(f->fb_compensation * u_fb / psi_a * omega_hat / (omega_hat * omega_hat +
-						BEMF_OBSV_IPM_FB_OMEGA*BEMF_OBSV_IPM_FB_OMEGA), -BEMF_OBSV_IPM_FB_LIMIT, BEMF_OBSV_IPM_FB_LIMIT);
+	const float fb_omega = fmaxf(BEMF_OBSV_IPM_FB_OMEGA, 0.7f * bemf_obsv_fb_p * fabsf(k_q));
+	/* not in LISTEN: while the flux grows from zero u_fb is large and would push the PLL away from zero speed */
+	const float fb_compensation = f->start_state == BEMF_OBSV_IPM_LISTEN ? 0.0f : f->fb_compensation;
+	const float dtheta_fb = limit(fb_compensation * u_fb / psi_a * omega_hat / (omega_hat * omega_hat + fb_omega * fb_omega),
+						-BEMF_OBSV_IPM_FB_LIMIT, BEMF_OBSV_IPM_FB_LIMIT);
 
 	const float theta_bemf_hat = atan2f(psi_a_beta_hat, psi_a_alpha_hat);
 	const float theta_bemf_compensated_hat = theta_bemf_hat + f->phase_compensation_omega * omega_hat_flt + dtheta_fb;

@@ -104,7 +104,7 @@ Around the block:
 
 | Parameter | Value used in the check | |
 | --- | --- | --- |
-| `fb_p_1`, `fb_p_2` | 0.2 | |
+| `fb_p_1`, `fb_p_2` | 0.2 | the check also starts with values from 0.05 to 1 |
 | `p_1`, `p_2` | 0 | with the injection and with `fb_compensation = 1` |
 | `kalman_omega`, `kalman_theta` | poles at 1 and 4 times `omega_bez` | as in the models with `bemf_obsv` |
 | `phase_compensation_omega` | `2·omega_bez·ts` | two samples of delay of the flux |
@@ -127,9 +127,9 @@ gain; the inverter is the bridge with carrier, dead time and diodes in the start
 reversals, at constant speed with load and in the random runs, its mean voltage in the other ones:
 
 - start from standstill at every angle of the rotor: the angle is known after 0.5 s with the machine
-  alone (0.21 s to the rated speed), 0.7 s with a turbine (4.5 s). Then 1 pu of load at standstill and a
-  reversal at 0.3 pu with an error below 10°; with the rotor already turning, up to ±1 pu, below 12°;
-- from 1 to −1 pu with a step of the speed reference, at the largest torque: 14° with the machine alone,
+  alone (0.21 s to the rated speed), 0.8 s with a turbine (4.5 s). Then 1 pu of load at standstill and a
+  reversal at 0.3 pu with an error below 10°; with the rotor already turning, up to ±1 pu, below 9°;
+- from 1 to −1 pu with a step of the speed reference, at the largest torque: 17° with the machine alone,
   6° with 1 s to the rated speed;
 - at constant speed, from 0 to 1 pu with 1 pu of load, no error of the mean speed (below 2·10⁻⁴ pu, the
   noise of the measure) and 0.5° of mean error of the angle;

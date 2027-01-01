@@ -25,7 +25,10 @@ Tuning, the same everywhere: see params(). Amplitude of the injection 0.8 pu (ve
      noise, offset, inertia, friction, two speeds and two loads;
   G. hard starts: active load, large friction, rotor locked for 2 s, first angle at 90 degrees from the magnets;
   H. through zero speed at the largest torque (switches): steps of the reference from 1 to -1 pu and back, 0 and 0.15 pu;
-  I. what it cannot do: a speed imposed from outside below 0.05 pu, where north and south cannot be told apart.
+  I. what it cannot do: a speed imposed from outside below 0.05 pu, where north and south cannot be told apart;
+  J. more saliency, less flux and more fb_p (ld 0.3, lq 1.2, psi_m 0.7 pu, fb_p 0.4), motor and generator: the angle given back
+     by fb_compensation must not make the PLL unstable;
+  K. start from standstill with fb_p from 0.05 to 1: a rotor at standstill must never look like one that turns.
 
 Run:  python3 check_bemf_obsv_ipm.py      (gcc and numpy, about a minute with 4 processors)
 The output is kept in check_bemf_obsv_ipm_output.txt.
@@ -202,9 +205,19 @@ def run_I(v, inv, w, theta):
     return dict(r, known=x[-1, STATE] == RUN, right=abs(r['mean']) < 30)
 
 
+def run_J(w, load_):
+    d = params(2, 'IGBT', ld=0.3, lq=1.2, psi_m=0.7, fb_p_1=0.4, fb_p_2=0.4, theta_0=1.0, t_a=1.0)
+    return result(*run(d, 5.0, ([0, 1.0, 1.8, 9], [0, 0, w, w]), load_=([0, 2.0, 2.5, 9], [0, 0, load_, load_])), last=1.0)
+
+
+def run_K(v, inv, fb_p, theta):
+    return result(*run(params(v, inv, fb_p_1=fb_p, fb_p_2=fb_p, theta_0=theta, t_a=0.5), 3.5, ([0, 2.0, 2.6, 9], [0, 0, 0.3, 0.3])))
+
+
 WRONG = [('all the values right', {}), ('rs 20 % too low', dict(rs=0.8)), ('rs 20 % too high', dict(rs=1.2)),
          ('psi_m 5 % too low', dict(psi_m=0.95)), ('psi_m 5 % too high', dict(psi_m=1.05)),
          ('dead time not compensated', dict(dead=0.0)), ('lq 10 % too low', dict(lq=0.9)), ('lq 10 % too high', dict(lq=1.1))]
+TURNING = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5, 0.7, 1.0)
 SLOW = (0.01, 0.03, 0.05, 0.07, 0.1)
 SPEEDS = (0.0, 0.02, 0.05, 0.1, 0.15, 0.19, 0.25, 0.5, 0.75, 1.0)
 STEPS = ((1.0, -1.0), (-1.0, 1.0), (1.0, 0.0), (1.0, 0.15))
@@ -214,6 +227,7 @@ HARD = [('load 0.3 pu from the beginning, 4.5 s', dict(t_a=4.5), (0.3, -0.3), 0.
         ('friction at standstill 0.3 pu', dict(t_a=0.5, coulomb=0.3), (0.0,), 0.0),
         ('rotor locked for 2 s', dict(t_a=0.5), (0.0,), 2.0),
         ('first angle at 90 degrees from the magnets', dict(t_a=0.5, i_noise=0.0, i_offset=0.0, i_gain=0.0), (0.0,), 0.0)]
+FB_P = (0.05, 0.1, 0.4, 0.7, 1.0)
 N_A, N_F = 30, 20
 
 
@@ -221,7 +235,7 @@ def jobs():
     a = [('A', s, (s,)) for s in range(N_A)]
     for v, inv in ALL:
         a += [('B', (v, inv, sw, t_a), (v, inv, sw, t_a, th)) for sw, t_a in ((False, 0.214), (True, 0.214), (True, 4.5)) for th in ANGLES]
-        a += [('C', (v, inv), (v, inv, s*w, th)) for w in (0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1.0) for s in (1, -1) for th in ANGLES[::3] + 0.2]
+        a += [('C', (v, inv), (v, inv, s*w, th)) for w in TURNING for s in (1, -1) for th in ANGLES[::3] + 0.2]
         a += [('D', (v, inv, w), (v, inv, w, x)) for w in SPEEDS for x in (0.0, 1.0, -1.0)]
         a += [('E', (v, inv, name, c), (v, inv, wrong, c)) for name, wrong in WRONG for c in (1.0, 0.0)]
         a += [('F', (v, inv), (v, inv, s)) for s in range(N_F)]
@@ -230,7 +244,8 @@ def jobs():
             a += [('G', (v, inv, name), (v, inv, dict(change, theta_0=x), y, locked)) for x in th for y in loads]
         a += [('H', (v, inv, t_a), (v, inv, t_a, *w, x)) for t_a in (0.214, 1.0) for w in STEPS for x in (0.5, -0.5)]
         a += [('I', (v, inv, w), (v, inv, w, th)) for w in SLOW for th in ANGLES[::3] + 0.2]
-    return a
+        a += [('K', fb_p, (v, inv, fb_p, th)) for fb_p in FB_P for th in ANGLES[::3] + 0.2]
+    return a + [('J', x, (w, x)) for x in (1.0, -1.0) for w in (0.15, 0.2, 0.25, 0.3, 0.4)]
 
 
 # ---------------------------------------------------------------------------- what comes out
@@ -318,6 +333,16 @@ def main():
         x = [y for c in ALL for y in r['I', (*c, w)]]
         print('   %.2f pu: %d' % (w, sum(y['known'] for y in x)))
         check('of these, turned by 180 degrees', sum(y['known'] and not y['right'] for y in x), 0, '%d')
+
+    print('\nJ. ld 0.3, lq 1.2, psi_m 0.7 pu, fb_p 0.4, load 1 pu, constant speed from 0.15 to 0.4 pu')
+    for x, name in ((1.0, 'motor'), (-1.0, 'generator')):
+        check('%s: largest error of the angle, %d runs [deg]' % (name, len(r['J', x])),
+              max(abs(y['mean']) + y['ripple'] for y in r['J', x]), 5.0, '%.1f')
+
+    print('\nK. start from standstill with other values of fb_p, then 0.3 pu: time of the start and largest error of the angle after it')
+    for x in FB_P:
+        check('fb_p %.2f: time of the start, %d runs [s]' % (x, len(r['K', x])), max(y['start'] for y in r['K', x]), 2.0, '%.2f')
+        check('fb_p %.2f: largest error [deg]' % x, max(y['worst'] for y in r['K', x]), 12.0, '%.1f')
 
     print('\n%s' % ('all the checks passed' if not failed else '%d checks FAILED' % failed))
     return 1 if failed else 0
