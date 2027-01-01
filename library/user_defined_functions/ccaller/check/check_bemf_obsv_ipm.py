@@ -24,7 +24,8 @@ Tuning, the same everywhere: see params(). Amplitude of the injection 0.8 pu (ve
   F. random runs with the switches: wrong rs (30 %), ld and lq (10 %), psi_m (5 %), dead time compensated from 0 to 100 %,
      noise, offset, inertia, friction, two speeds and two loads;
   G. hard starts: active load, large friction, rotor locked for 2 s, first angle at 90 degrees from the magnets;
-  H. what it cannot do: a speed imposed from outside below 0.05 pu, where north and south cannot be told apart.
+  H. through zero speed at the largest torque (switches): steps of the reference from 1 to -1 pu and back, 0 and 0.15 pu;
+  I. what it cannot do: a speed imposed from outside below 0.05 pu, where north and south cannot be told apart.
 
 Run:  python3 check_bemf_obsv_ipm.py      (gcc and numpy, about a minute with 4 processors)
 The output is kept in check_bemf_obsv_ipm_output.txt.
@@ -188,7 +189,14 @@ def run_G(v, inv, change, load_, locked):
     return result(*run(params(v, inv, **change), t, ([0, 1.0 + locked, t - 1.0, t], [0, 0, 0.2, 0.2]), load_=load_, locked=locked))
 
 
-def run_H(v, inv, w, theta):
+def run_H(v, inv, t_a, w1, w2, load_):
+    t, x = run(params(v, inv, True, theta_0=1.0, t_a=t_a), 4.0, ([0, 1.0, 1.001, 2.5, 2.501, 99], [0, 0, w1, w1, w2, w2]),
+               load_=([0, 1.9, 1.901, 99], [0, 0, load_, load_]))
+    k = t > 2.45
+    return dict(result(t[k] - t[k][0], x[k]), rate=np.abs(np.diff(x[k, W])).max()/t[1])
+
+
+def run_I(v, inv, w, theta):
     t, x = run(params(v, inv, theta_0=theta, omega_0=w, t_a=1e6, coulomb=0.0), 2.0)
     r = result(t, x)
     return dict(r, known=x[-1, STATE] == RUN, right=abs(r['mean']) < 30)
@@ -199,6 +207,7 @@ WRONG = [('all the values right', {}), ('rs 20 % too low', dict(rs=0.8)), ('rs 2
          ('dead time not compensated', dict(dead=0.0)), ('lq 10 % too low', dict(lq=0.9)), ('lq 10 % too high', dict(lq=1.1))]
 SLOW = (0.01, 0.03, 0.05, 0.07, 0.1)
 SPEEDS = (0.0, 0.02, 0.05, 0.1, 0.15, 0.19, 0.25, 0.5, 0.75, 1.0)
+STEPS = ((1.0, -1.0), (-1.0, 1.0), (1.0, 0.0), (1.0, 0.15))
 ANGLES = np.arange(12)*np.pi/6
 HARD = [('load 0.3 pu from the beginning, 4.5 s', dict(t_a=4.5), (0.3, -0.3), 0.0),
         ('load 0.1 pu from the beginning, 0.5 s', dict(t_a=0.5), (0.1, -0.1), 0.0),
@@ -219,7 +228,8 @@ def jobs():
         for name, change, loads, locked in HARD:
             th = ANGLES[::3] + 0.2 if 'first' not in name else 0.3 + np.pi/2*np.array([1, -1]) + 1e-3
             a += [('G', (v, inv, name), (v, inv, dict(change, theta_0=x), y, locked)) for x in th for y in loads]
-        a += [('H', (v, inv, w), (v, inv, w, th)) for w in SLOW for th in ANGLES[::3] + 0.2]
+        a += [('H', (v, inv, t_a), (v, inv, t_a, *w, x)) for t_a in (0.214, 1.0) for w in STEPS for x in (0.5, -0.5)]
+        a += [('I', (v, inv, w), (v, inv, w, th)) for w in SLOW for th in ANGLES[::3] + 0.2]
     return a
 
 
@@ -297,9 +307,15 @@ def main():
         check('%s: largest error, %d runs [deg]' % (name, len(x)), max(y['worst'] for y in x), 12.0, '%.1f')
         check('%s: time of the start [s]' % name, max(y['start'] for y in x), 3.0, '%.2f')
 
-    print('\nH. speed imposed from outside: runs of %d in which the angle is known after 2 s' % (4*len(ALL)))
+    print('\nH. through zero speed at the largest torque')
+    for t_a in (0.214, 1.0):
+        x = [y for c in ALL for y in r['H', (*c, t_a)]]
+        check('%.1f s to the rated speed, up to %.0f pu/s: largest error, %d runs [deg]' % (t_a, max(y['rate'] for y in x), len(x)),
+              max(y['worst'] for y in x), 20.0 if t_a < 1 else 12.0, '%.1f')
+
+    print('\nI. speed imposed from outside: runs of %d in which the angle is known after 2 s' % (4*len(ALL)))
     for w in SLOW:
-        x = [y for c in ALL for y in r['H', (*c, w)]]
+        x = [y for c in ALL for y in r['I', (*c, w)]]
         print('   %.2f pu: %d' % (w, sum(y['known'] for y in x)))
         check('of these, turned by 180 degrees', sum(y['known'] and not y['right'] for y in x), 0, '%d')
 

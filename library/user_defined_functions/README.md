@@ -123,12 +123,14 @@ change.
 `check/check_bemf_obsv_ipm.py` compiles the C code and runs it with a 288 kW, 15 r/min, 120-pole
 machine in two versions, `ld/lq` 0.74 and 0.42, with an IGBT inverter at 4 kHz and a SiC one at 10 kHz;
 its output is in `check_bemf_obsv_ipm_output.txt`. The current sensors have noise, offset and an error of
-gain; the inverter is the bridge with carrier, dead time and diodes in the starts from standstill, at
-constant speed with load and in the random runs, its mean voltage in the other ones:
+gain; the inverter is the bridge with carrier, dead time and diodes in the starts from standstill, in the
+reversals, at constant speed with load and in the random runs, its mean voltage in the other ones:
 
-- start from standstill at every angle of the rotor in 0.44 to 0.73 s, then 1 pu of load at standstill
-  and a reversal at 0.3 pu with an error of the angle below 10°; with the rotor already turning, up
-  to ±1 pu, below 12°;
+- start from standstill at every angle of the rotor: the angle is known after 0.5 s with the machine
+  alone (0.21 s to the rated speed), 0.7 s with a turbine (4.5 s). Then 1 pu of load at standstill and a
+  reversal at 0.3 pu with an error below 10°; with the rotor already turning, up to ±1 pu, below 12°;
+- from 1 to −1 pu with a step of the speed reference, at the largest torque: 14° with the machine alone,
+  6° with 1 s to the rated speed;
 - at constant speed, from 0 to 1 pu with 1 pu of load, no error of the mean speed (below 2·10⁻⁴ pu, the
   noise of the measure) and 0.5° of mean error of the angle;
 - at 0.3 pu with 1 pu of load: `rs` wrong by 20 % 0.6°, `psi_m` wrong by 5 % 0.2°, dead time not

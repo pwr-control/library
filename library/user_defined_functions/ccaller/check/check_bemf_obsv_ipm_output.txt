@@ -103,7 +103,11 @@ G. hard starts
    first angle at 90 degrees from the magnets: largest error, 8 runs [deg]        1.9   limit 12.0    OK
    first angle at 90 degrees from the magnets: time of the start [s]             0.48   limit 3.00    OK
 
-H. speed imposed from outside: runs of 16 in which the angle is known after 2 s
+H. through zero speed at the largest torque
+   0.2 s to the rated speed, up to 10 pu/s: largest error, 32 runs [deg]         13.9   limit 20.0    OK
+   1.0 s to the rated speed, up to 2 pu/s: largest error, 32 runs [deg]           6.4   limit 12.0    OK
+
+I. speed imposed from outside: runs of 16 in which the angle is known after 2 s
    0.01 pu: 0
    of these, turned by 180 degrees                                                  0   limit 0       OK
    0.03 pu: 0
