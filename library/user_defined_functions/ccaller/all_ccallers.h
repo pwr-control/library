@@ -10,6 +10,8 @@
 #include "bemf_obsv_simulink.h"
 #include "bemf_obsv_load_est.h"
 #include "bemf_obsv_load_est_simulink.h"
+#include "bemf_obsv_ipm.h"
+#include "bemf_obsv_ipm_simulink.h"
 #include "dqvector_pi.h"
 #include "dqvector_pi_simulink.h"
 #include "sv_pwm_simulink.h"

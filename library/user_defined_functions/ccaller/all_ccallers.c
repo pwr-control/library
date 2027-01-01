@@ -10,6 +10,8 @@
 "bemf_obsv.c"
 "bemf_obsv_load_est_simulink.c"
 "bemf_obsv_load_est.c"
+"bemf_obsv_ipm_simulink.c"
+"bemf_obsv_ipm.c"
 "dqvector_pi.c"
 "dqvector_pi_simulink.c"
 "sv_pwm_simulink.c"
